@@ -40,7 +40,7 @@ Bright coral is a fill: buttons, selected segments, selected chips, badges, and 
 
 `apps/mobile/src/theme/theme.test.ts` checks these floors on every run.
 
-Event pins and the cluster color are `#FF6B4A`. The map does not draw a cluster layer; `CLUSTER_MARKER_COLOR` is that same coral so a cluster badge would match the pins. Incident pins stay `#C2410C`. Category colors remain on cover art only. Navy is the splash color and the page behind sign-in cards. Discover's map and lists stay on neutral greys.
+Event pins and event-only cluster bubbles are `#FF6B4A`, with navy count text. Incident-only clusters use `#C2410C` with white text. A cluster that mixes events and incidents uses navy `#14213D` with white text. Incident pins stay `#C2410C`. Category colors remain on cover art only. Navy is the splash color and the page behind sign-in cards. Discover's map and lists stay on neutral greys.
 
 ## Consequences
 

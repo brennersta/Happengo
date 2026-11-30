@@ -6,9 +6,10 @@ export const EVENT_TAG_COLORS: Record<EventTag, string> = {
   Tech: "#4f46e5", Nightlife: "#9333ea", Outdoor: "#15803d", Culture: "#b45309", Education: "#0f766e",
 };
 
-/** Event pins and cluster badges. The map has no cluster layer; this is the color one would use. */
+/** Event pins and event-only cluster bubbles. */
 export const EVENT_MARKER_COLOR = "#FF6B4A";
 export const CLUSTER_MARKER_COLOR = EVENT_MARKER_COLOR;
+export const MIXED_CLUSTER_COLOR = "#14213D";
 export const NEUTRAL_MARKER_COLOR = EVENT_MARKER_COLOR;
 export const INCIDENT_MARKER_COLOR = "#C2410C";
 export const MARKER_STROKE_COLOR = "#FFFFFF";

@@ -22,7 +22,9 @@ export function createWebMarker(
   const tag = item.tagLabel || item.mainTag;
   element.setAttribute("aria-label", `${item.title}${tag ? `, ${tag}` : ""}${item.happeningNow ? ", happening now" : ""}`);
   element.title = item.title;
-  element.addEventListener("click", () => {
+  element.addEventListener("click", (event) => {
+    event.stopPropagation();
+    event.stopImmediatePropagation();
     const point = map.project([item.coordinate.longitude, item.coordinate.latitude]);
     onMarkerPress?.(item.id, { x: point.x, y: point.y });
   });
@@ -57,5 +59,30 @@ export function createWebMarker(
 
   return new maplibre.Marker({ element, anchor: "bottom" })
     .setLngLat([item.coordinate.longitude, item.coordinate.latitude])
+    .addTo(map);
+}
+
+export function createClusterMarker(
+  maplibre: MapLibreModule,
+  map: MapLibreMap,
+  cluster: { longitude: number; latitude: number; count: number; fill: string; text: string; label: string },
+  onPress: () => void,
+  documentRef: Pick<Document, "createElement"> = document,
+): MapLibreMarker {
+  const size = Math.min(52, 34 + Math.min(cluster.count, 12));
+  const element = documentRef.createElement("button");
+  element.type = "button";
+  element.setAttribute("aria-label", cluster.label);
+  element.dataset.cluster = "true";
+  element.title = cluster.label;
+  element.addEventListener("click", (event) => {
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+    onPress();
+  });
+  element.style.cssText = `width:${size}px;height:${size}px;padding:0;border:2px solid ${MARKER_STROKE_COLOR};border-radius:50%;background:${cluster.fill};color:${cluster.text};font:800 14px/1 sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.28);cursor:pointer;`;
+  element.textContent = String(cluster.count);
+  return new maplibre.Marker({ element, anchor: "center" })
+    .setLngLat([cluster.longitude, cluster.latitude])
     .addTo(map);
 }
