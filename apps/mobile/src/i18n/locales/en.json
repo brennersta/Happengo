@@ -254,7 +254,7 @@
       "approval": "You approve each request."
     },
     "demoNotice": "Demo mode: events are temporary and visible only in this development session.",
-    "signInRequired": "Sign in is not connected yet. Choose an identity provider before creating real events.",
+    "signInRequired": "Sign in to create events",
     "createError": "The event could not be saved. Check the details and try again.",
     "creating": "Creating…",
     "submit": "Create event",
@@ -325,7 +325,8 @@
     "notConfigured": "Sign-in setup is waiting for the identity provider and app registration.",
     "discoveryError": "Could not load the sign-in provider configuration. Check the issuer URL and try again.",
     "signInError": "Sign-in could not be completed. Try again.",
-    "signIn": "Continue to sign in",
+    "signIn": "Sign in",
+    "sessionSignIn": "Sign in to continue",
     "goToSignIn": "Open sign-in",
     "signedIn": "You are signed in. Protected event actions can now use your account.",
     "signOut": "Sign out"

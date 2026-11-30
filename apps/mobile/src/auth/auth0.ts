@@ -10,7 +10,7 @@ let discoveryPromise: Promise<AuthSession.DiscoveryDocument> | null = null;
 export async function loadDiscovery(config = loadAuth0Configuration()): Promise<AuthSession.DiscoveryDocument> {
   if (!config) throw new Error("Auth0 is not configured.");
   if (!discoveryPromise) {
-    discoveryPromise = AuthSession.fetchDiscoveryAsync(config.issuer).catch((error: unknown) => {
+    discoveryPromise = AuthSession.fetchDiscoveryAsync(config.issuer.replace(/\/+$/, "")).catch((error: unknown) => {
       discoveryPromise = null;
       throw error;
     });
@@ -62,10 +62,19 @@ const manager = createTokenManager({
   refresh: (token) => refreshTokens(token),
 });
 
+let sessionVersion = 0;
+export const getSessionVersion = () => sessionVersion;
+
 export const auth: AuthClient = {
   getAccessToken: manager.getAccessToken,
-  establishSession: manager.establishSession,
-  signOut: manager.signOut,
+  establishSession(tokens) {
+    sessionVersion += 1;
+    return manager.establishSession(tokens);
+  },
+  signOut() {
+    sessionVersion += 1;
+    return manager.signOut();
+  },
 };
 
 export function auth0RequestConfig(config: Auth0Configuration) {

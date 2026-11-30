@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
 import * as AuthSession from "expo-auth-session";
 import { useTranslation } from "react-i18next";
+import { useQueryClient } from "@tanstack/react-query";
 import { auth, exchangeAuthorizationCode, loadDiscovery, auth0RequestConfig } from "./auth0";
 import { loadAuth0Configuration } from "./auth0Config";
 import { isDemoBuild } from "@/mocks/config";
@@ -13,6 +14,7 @@ export function SignInButton({ onSignedIn }: { onSignedIn?: () => void }) {
 
 function Auth0SignInButton({ onSignedIn }: { onSignedIn?: () => void }) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const config = useMemo(() => loadAuth0Configuration(), []);
   const [discovery, setDiscovery] = useState<AuthSession.DiscoveryDocument | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -65,6 +67,7 @@ function Auth0SignInButton({ onSignedIn }: { onSignedIn?: () => void }) {
             }
             const tokens = await exchangeAuthorizationCode(code, request.codeVerifier, request.redirectUri, config);
             await auth.establishSession(tokens);
+            queryClient.setQueryData(["profile-session"], true);
             onSignedIn?.();
           }).catch(() => setError(true)).finally(() => setProcessing(false));
         }}

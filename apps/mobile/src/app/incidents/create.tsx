@@ -5,6 +5,8 @@ import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { auth } from "@/auth";
+import { CreateSignInGate } from "@/auth/CreateSignInGate";
+import { SignInButton } from "@/auth/SignInButton";
 import { fetchClient } from "@/api/client";
 import { mocksEnabled } from "@/mocks/config";
 import { AddressSearch } from "@/geocoding/AddressSearch";
@@ -21,6 +23,15 @@ type Category = components["schemas"]["IncidentCategory"];
 const categories: Category[] = ["fire", "traffic_collision", "other"];
 
 export default function CreateIncidentScreen() {
+  const { t } = useTranslation();
+  return (
+    <CreateSignInGate message={t("incidents.errors.signIn")}>
+      <CreateIncidentForm />
+    </CreateSignInGate>
+  );
+}
+
+function CreateIncidentForm() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -77,7 +88,7 @@ export default function CreateIncidentScreen() {
     const cleanDescription = description.trim();
     if (!cleanDescription || cleanDescription.length > 500) { setError("description"); return; }
     if (!location || !address.trim()) { setError("location"); return; }
-    const token = await auth.getAccessToken();
+    const token = await auth.getAccessToken().catch(() => null);
     if (!token && !demo) { setError("signIn"); return; }
     setSaving(true);
     try {
@@ -88,6 +99,7 @@ export default function CreateIncidentScreen() {
         longitude: location.longitude,
         latitude: location.latitude,
       } });
+      if (result.response.status === 401 && !demo) return;
       if (result.error || !result.data) {
         setError(result.response.status === 429 ? "limit" : "save");
         return;
@@ -137,6 +149,7 @@ export default function CreateIncidentScreen() {
         <Text style={styles.helper}>{t("incidents.mapHelp")}</Text>
         <View style={styles.map}><Map center={TALLINN} zoom={11} styleUrl={mapStyleUrl()} focus={focus} markers={location ? [{ id: "incident-draft", title: t(`incidents.categories.${category}`), coordinate: location, kind: "incident", incidentCategory: category }] : []} onMapPress={(next) => void chooseMapLocation(next)} /></View>
         {error ? <Text accessibilityRole="alert" style={styles.error}>{t(`incidents.errors.${error}`)}</Text> : null}
+        {error === "signIn" ? <SignInButton onSignedIn={() => setError(null)} /> : null}
         <GradientButton label={t("incidents.submit")} busy={saving || resolvingAddress} disabled={saving || resolvingAddress} onPress={() => void submit()} />
       </View>
     </ScrollView>

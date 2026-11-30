@@ -5,6 +5,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { auth } from "@/auth";
+import { CreateSignInGate } from "@/auth/CreateSignInGate";
+import { SignInButton } from "@/auth/SignInButton";
 import { fetchClient } from "@/api/client";
 import { mocksEnabled } from "@/mocks/config";
 import { AddressSearch } from "@/geocoding/AddressSearch";
@@ -25,6 +27,15 @@ type Visibility = components["schemas"]["EventVisibility"];
 type ApprovalMode = components["schemas"]["ApprovalMode"];
 
 export default function CreateEventScreen() {
+  const { t } = useTranslation();
+  return (
+    <CreateSignInGate message={t("createEvent.signInRequired")}>
+      <CreateEventContent />
+    </CreateSignInGate>
+  );
+}
+
+function CreateEventContent() {
   const { t } = useTranslation();
   const { id: eventId } = useLocalSearchParams<{ id?: string }>();
   const editEventQuery = useQuery({
@@ -171,14 +182,14 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
       setValidationError(result.error);
       return;
     }
-    const accessToken = await auth.getAccessToken();
+    const accessToken = await auth.getAccessToken().catch(() => null);
     if (!accessToken && !isDemo) {
       setSubmitError("signInRequired");
       return;
     }
     setSubmitting(true);
     try {
-      const { data, error } = editing
+      const { data, error, response } = editing
         ? await fetchClient.PATCH("/v1/events/{eventId}", {
           params: { path: { eventId: eventId! } },
           body: {
@@ -195,6 +206,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
           },
         })
         : await fetchClient.POST("/v1/events", { body: result.request });
+      if (response.status === 401 && !isDemo) return;
       if (error || !data) {
         setSubmitError("createError");
         return;
@@ -293,6 +305,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
             ) : null}
             {validationError && validationError !== "tags" ? <Text accessibilityRole="alert" style={styles.error}>{t(`createEvent.errors.${validationError}`)}</Text> : null}
             {submitError ? <Text accessibilityRole="alert" style={styles.error}>{t(`createEvent.${submitError}`)}</Text> : null}
+            {submitError === "signInRequired" ? <SignInButton onSignedIn={() => setSubmitError(null)} /> : null}
             <GradientButton
               label={t(editing ? "createEvent.saveChanges" : "createEvent.submit")}
               onPress={() => void submit()}
