@@ -2,7 +2,7 @@
 
 ASP.NET Core on .NET 10. One project, feature folders, EF Core, PostgreSQL with PostGIS. Product rules live in the ADRs, especially [0003](../docs/adr/0003-data-model.md), [0005](../docs/adr/0005-authentication.md), [0006](../docs/adr/0006-geo-queries.md), and [0007](../docs/adr/0007-privacy-enforcement.md). This README is how to run the process.
 
-The identity provider is not chosen. Development keeps the placeholder issuer `https://idp.example.com/` and audience `happengo-api` in `appsettings.Development.json`. The database password is not in that file. Production fails at startup when `ConnectionStrings:Happengo` is missing or still points at the local database, and when `Authentication:Authority` is missing or still the placeholder. The API never names a vendor.
+The API defaults to the Auth0 issuer `https://login.happengo.app/` and audience `https://api.happengo` in `appsettings.json`. Production fails at startup when `ConnectionStrings:Happengo` is missing or still points at the local database, and when `Authentication:Authority` is missing or uses the old development placeholder.
 
 `ForwardedHeaders:KnownNetworks` and `ForwardedHeaders:KnownProxies` list the proxies whose `X-Forwarded-For` is trusted. Both are empty unless you set them, so a client cannot spoof the address used by the rate limiter.
 

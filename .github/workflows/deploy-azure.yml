@@ -19,7 +19,7 @@ jobs:
     environment: azure-mvp
     env:
       RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-      AUTH_AUTHORITY: https://dev-equhw2rovyslke8n.eu.auth0.com/
+      AUTH_AUTHORITY: https://login.happengo.app/
       AUTH_AUDIENCE: https://api.happengo
       MODERATOR_IDS: ${{ vars.MODERATOR_USER_IDS }}
       WEB_ORIGIN: ${{ vars.HAPPENGO_WEB_ORIGIN }}

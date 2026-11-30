@@ -1,6 +1,6 @@
 param location string = 'northeurope'
 param image string
-param authAuthority string = 'https://dev-equhw2rovyslke8n.eu.auth0.com/'
+param authAuthority string = 'https://login.happengo.app/'
 param authAudience string = 'https://api.happengo'
 param moderatorUserIds array = []
 @description('Comma-separated browser origins allowed by the API.')
