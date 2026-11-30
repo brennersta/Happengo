@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { auth, exchangeAuthorizationCode, loadDiscovery, auth0RequestConfig } from "./auth0";
 import { loadAuth0Configuration } from "./auth0Config";
 import { isDemoBuild } from "@/mocks/config";
+import { theme } from "@/theme/theme";
 
 export function SignInButton({ onSignedIn }: { onSignedIn?: () => void }) {
   if (isDemoBuild()) return null;
@@ -73,7 +74,7 @@ function Auth0SignInButton({ onSignedIn }: { onSignedIn?: () => void }) {
         }}
         style={[styles.button, disabled && styles.disabled]}
       >
-        {processing ? <ActivityIndicator color="white" /> : <Text style={styles.buttonText}>{t("auth.signIn")}</Text>}
+        {processing ? <ActivityIndicator color={theme.navy} /> : <Text style={styles.buttonText}>{t("auth.signIn")}</Text>}
       </Pressable>
     </>
   );
@@ -82,7 +83,7 @@ function Auth0SignInButton({ onSignedIn }: { onSignedIn?: () => void }) {
 const styles = StyleSheet.create({
   muted: { color: "#69697d", fontSize: 14, lineHeight: 20 },
   error: { color: "#a33333", fontSize: 13, lineHeight: 18 },
-  button: { minHeight: 46, alignItems: "center", justifyContent: "center", borderRadius: 11, backgroundColor: "#5b5bd6", paddingHorizontal: 16, marginTop: 8 },
-  buttonText: { color: "white", fontSize: 15, fontWeight: "700" },
+  button: { minHeight: 46, alignItems: "center", justifyContent: "center", borderRadius: 11, backgroundColor: theme.primary, paddingHorizontal: 16, marginTop: 8 },
+  buttonText: { color: theme.navy, fontSize: 15, fontWeight: "700" },
   disabled: { opacity: 0.5 },
 });

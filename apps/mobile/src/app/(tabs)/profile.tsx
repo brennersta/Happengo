@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { auth } from "@/auth";
 import { SignInButton } from "@/auth/SignInButton";
+import { Wordmark } from "@/brand/Wordmark";
+import { theme } from "@/theme/theme";
 import i18n, { locales, resolveLocale, saveLocale, type AppLocale } from "@/i18n";
 import { fetchClient } from "@/api/client";
 
@@ -146,6 +148,7 @@ export default function ProfileScreen() {
           </>
         ) : (
           <>
+            <Wordmark variant="dark" />
             <Text style={styles.body}>{t("auth.intro")}</Text>
             <SignInButton onSignedIn={() => void onSignedIn()} />
           </>
@@ -162,17 +165,17 @@ const styles = StyleSheet.create({
   body: { color: "#69697d", fontSize: 15, lineHeight: 22 },
   label: { color: "#34344b", fontSize: 14, fontWeight: "600", marginTop: 8 },
   input: { minHeight: 46, borderWidth: 1, borderColor: "#d8d8e5", borderRadius: 10, paddingHorizontal: 12, color: "#202038", fontSize: 15 },
-  actionButton: { minHeight: 44, justifyContent: "center", alignItems: "center", borderRadius: 10, backgroundColor: "#5b5bd6" },
-  actionText: { color: "white", fontWeight: "700" },
+  actionButton: { minHeight: 44, justifyContent: "center", alignItems: "center", borderRadius: 10, backgroundColor: theme.primary },
+  actionText: { color: theme.navy, fontWeight: "700" },
   disabled: { opacity: 0.45 },
   localeRow: { flexDirection: "row", gap: 10 },
   sharingRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 4 },
   sharingCopy: { flex: 1, gap: 2 },
   localeButton: { flex: 1, minHeight: 44, justifyContent: "center", alignItems: "center", borderRadius: 10, borderWidth: 1, borderColor: "#d8d8e5" },
-  localeSelected: { borderColor: "#5b5bd6", backgroundColor: "#eeeeff" },
+  localeSelected: { borderColor: theme.primary, backgroundColor: "#FFF1ED" },
   localeText: { color: "#55556b", fontWeight: "600" },
-  localeTextSelected: { color: "#3730a3" },
+  localeTextSelected: { color: theme.navy },
   error: { color: "#a33333", fontSize: 13, lineHeight: 18 },
-  signOutButton: { minHeight: 44, justifyContent: "center", alignItems: "center", borderRadius: 10, backgroundColor: "#eeeeff", marginTop: 6 },
-  signOutText: { color: "#3730a3", fontWeight: "700" },
+  signOutButton: { minHeight: 44, justifyContent: "center", alignItems: "center", borderRadius: 10, backgroundColor: "#FFF1ED", marginTop: 6 },
+  signOutText: { color: theme.navy, fontWeight: "700" },
 });

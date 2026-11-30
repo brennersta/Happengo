@@ -22,7 +22,7 @@ export function GradientButton({
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={accessibilityState} disabled={disabled || busy} onPress={onPress} style={[styles.gradientPress, (disabled || busy) && styles.disabled]}>
       <LinearGradient colors={theme.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.gradientFill}>
-        {busy ? <ActivityIndicator color="white" /> : <Text style={styles.gradientText}>{label}</Text>}
+        {busy ? <ActivityIndicator color={theme.navy} /> : <Text style={styles.gradientText}>{label}</Text>}
       </LinearGradient>
     </Pressable>
   );
@@ -66,12 +66,12 @@ export function CoverPlaceholder({ tag, style }: { tag?: string | null; style?: 
 const styles = StyleSheet.create({
   gradientPress: { borderRadius: 12, overflow: "hidden" },
   gradientFill: { minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 16, paddingVertical: 10 },
-  gradientText: { color: "white", fontSize: 15, fontWeight: "700" },
+  gradientText: { color: theme.navy, fontSize: 15, fontWeight: "700" },
   disabled: { opacity: 0.6 },
   header: { paddingHorizontal: 16, paddingVertical: 14 },
   chip: { borderRadius: 16, backgroundColor: theme.chip, paddingHorizontal: 12, paddingVertical: 7 },
-  chipSelected: { backgroundColor: "#E9E7FF" },
+  chipSelected: { backgroundColor: theme.primary },
   chipText: { color: theme.chipText, fontSize: 13, fontWeight: "600" },
-  chipTextSelected: { color: theme.brand },
+  chipTextSelected: { color: theme.navy },
   cover: { width: "100%", height: "100%" },
 });

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
+  <!-- Bold rounded coral pin. Height is 65% of the canvas (y 35–165) and centered. -->
+  <path id="pin" fill="#FF6B4A" d="M 61.08 111.1 A 48 48 0 1 1 138.92 111.1 C 120.19 137.04 100 139 100 165 C 100 139 79.81 137.04 61.08 111.1 Z"/>
+  <!-- Four-point sparkle, concave sides, centered in the pin head. -->
+  <path id="spark" fill="#FFFFFF" d="M 100 60 Q 105.2 77.8 123 83 Q 105.2 88.2 100 106 Q 94.8 88.2 77 83 Q 94.8 77.8 100 60 Z"/>
+</svg>

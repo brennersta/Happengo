@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { mocksEnabled } from "@/mocks/config";
+import { Wordmark } from "@/brand/Wordmark";
 import { theme } from "@/theme/theme";
 import { auth } from "./auth0";
 import { SignInButton } from "./SignInButton";
@@ -30,6 +31,7 @@ export function CreateSignInGate({ message, children }: { message: string; child
           <Pressable accessibilityRole="button" onPress={() => router.back()}>
             <Text style={styles.back}>‹ {t("eventDetail.back")}</Text>
           </Pressable>
+          <Wordmark variant="dark" />
           <Text accessibilityRole="header" style={styles.heading}>{message}</Text>
           <SignInButton onSignedIn={() => setSignedIn(true)} />
         </View>

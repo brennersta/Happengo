@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
   tab: { borderRadius: 12, backgroundColor: "white", paddingHorizontal: 14, paddingVertical: 8 },
   tabOn: { backgroundColor: theme.brand },
   tabText: { color: theme.muted, fontWeight: "700" },
-  tabTextOn: { color: "white" },
+  tabTextOn: { color: theme.navy },
   card: { backgroundColor: "white", borderRadius: 18, overflow: "hidden", ...theme.shadow },
   past: { opacity: 0.62 },
   pastTitle: { color: theme.muted },

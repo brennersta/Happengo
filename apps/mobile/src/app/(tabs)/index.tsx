@@ -22,6 +22,7 @@ import { mergeDiscoverItems, type DiscoverKind, type Incident } from "@/incident
 import { initialMapView } from "@/map/mapView";
 import { readSavedMapView, saveMapView } from "@/map/mapViewStorage";
 import { readGrantedDeviceLocation, requestDeviceLocation } from "@/map/deviceLocation";
+import { Wordmark } from "@/brand/Wordmark";
 import { theme, wideLayoutWidth } from "@/theme/theme";
 import { Chip, CoverPlaceholder, GradientButton, GradientHeader } from "@/theme/ui";
 
@@ -198,6 +199,7 @@ export default function DiscoverScreen() {
         ) : null}
         {showList ? (
           <View style={[styles.listPane, !wide && styles.listFull]}>
+            {!showMap ? <View style={styles.brandInline}><Wordmark variant="dark" /></View> : null}
             <Text style={[styles.listHeading, !showMap && styles.listHeadingUnderBar]}>{t("discover.itemsNearYou", { count: items.length })}</Text>
             {activeQuery.isError || (discoverKind !== "events" && incidentsQuery.isError) ? (
               <View style={styles.message}>
@@ -225,7 +227,8 @@ export default function DiscoverScreen() {
       </View>
 
       {createOptionsOpen ? <Pressable accessibilityRole="button" accessibilityLabel={t("createEvent.closeChoices")} onPress={() => setCreateOptionsOpen(false)} style={styles.createDismissLayer} /> : null}
-      <View style={[styles.toolbar, showList && wide && styles.toolbarShift, !showMap && styles.toolbarInline]} pointerEvents="box-none">
+      {showMap ? <View pointerEvents="none" style={styles.brandFloat}><View style={styles.brandChip}><Wordmark variant="dark" /></View></View> : null}
+      <View style={[styles.toolbar, showMap && wide && styles.toolbarBesideBrand, showMap && !wide && styles.toolbarBelowBrand, showList && wide && styles.toolbarShift, !showMap && styles.toolbarInline]} pointerEvents="box-none">
         <View style={styles.bar}>
           {wide ? <AddressSearch center={center} onSelect={choosePlace} /> : null}
           <View style={styles.segment}>
@@ -365,7 +368,7 @@ function FilterDrawer({
           <View style={styles.drawerHeader}>
             <Text style={styles.drawerTitle}>{t("discover.filters")}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel={t("discover.closeFilters")} onPress={onClose} style={styles.closeButton}>
-              <Ionicons name="close" size={18} color="white" />
+              <Ionicons name="close" size={18} color={theme.navy} />
             </Pressable>
           </View>
         </GradientHeader>
@@ -435,7 +438,12 @@ const styles = StyleSheet.create({
   listHeading: { color: theme.ink, fontSize: 20, fontWeight: "700", paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 },
   listHeadingUnderBar: { paddingTop: 8 },
   listContent: { padding: 16, paddingBottom: 110, gap: 12 },
+  brandFloat: { position: "absolute", top: 12, left: 12, zIndex: 5 },
+  brandChip: { borderRadius: 16, backgroundColor: "white", paddingHorizontal: 10, paddingVertical: 6, ...theme.shadow },
+  brandInline: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 2 },
   toolbar: { position: "absolute", top: 12, right: 12, left: 64, alignItems: "flex-end", gap: 8, zIndex: 4 },
+  toolbarBesideBrand: { left: 220 },
+  toolbarBelowBrand: { top: 68, left: 12 },
   toolbarShift: { right: 432 },
   toolbarInline: { position: "relative", top: 0, left: 0, right: 0, paddingHorizontal: 12, paddingTop: 12 },
   createDismissLayer: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, zIndex: 3 },
@@ -446,7 +454,7 @@ const styles = StyleSheet.create({
   segmentOn: { backgroundColor: "#1F1B2E" },
   iconButton: { width: 42, height: 42, borderRadius: 12, backgroundColor: "white", alignItems: "center", justifyContent: "center", ...theme.shadow },
   badge: { position: "absolute", top: -4, right: -4, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: theme.brand, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 },
-  badgeText: { color: "white", fontSize: 10, fontWeight: "700" },
+  badgeText: { color: theme.navy, fontSize: 10, fontWeight: "700" },
   createWrap: { ...theme.shadow, borderRadius: 12 },
   createMenu: { width: 260, maxWidth: "100%", alignSelf: "flex-end", padding: 12, gap: 10, borderRadius: 16, backgroundColor: "white", borderWidth: 1, borderColor: theme.line, ...theme.shadow },
   createMenuTitle: { color: theme.ink, fontSize: 14, fontWeight: "700" },
@@ -467,8 +475,8 @@ const styles = StyleSheet.create({
   cardTitle: { flex: 1, color: theme.ink, fontSize: 16, fontWeight: "700" },
   nowBadge: { color: theme.live, backgroundColor: theme.liveBg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, fontWeight: "700", overflow: "hidden" },
   meta: { color: theme.muted, fontSize: 12 },
-  friendsBadge: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 4, marginTop: 3, borderRadius: 10, backgroundColor: "#EEEEFF", paddingHorizontal: 7, paddingVertical: 3 },
-  friendsBadgeText: { color: theme.brand, fontSize: 11, fontWeight: "700" },
+  friendsBadge: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 4, marginTop: 3, borderRadius: 10, backgroundColor: "#FFF1ED", paddingHorizontal: 7, paddingVertical: 3 },
+  friendsBadgeText: { color: theme.navy, fontSize: 11, fontWeight: "700" },
   incidentCard: { borderColor: "#fed7aa", backgroundColor: "#fffaf5" },
   incidentThumb: { width: 52, height: 52, borderRadius: 13, backgroundColor: "#ffedd5", alignItems: "center", justifyContent: "center" },
   incidentLabel: { color: "#9a3412", fontSize: 15, fontWeight: "800" },
@@ -479,7 +487,7 @@ const styles = StyleSheet.create({
   scrim: { flex: 1, backgroundColor: "rgba(31,27,46,0.28)" },
   drawer: { width: 360, maxWidth: "100%", backgroundColor: "white", ...theme.shadow },
   drawerHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  drawerTitle: { color: "white", fontSize: 20, fontWeight: "700" },
+  drawerTitle: { color: theme.navy, fontSize: 20, fontWeight: "700" },
   closeButton: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
   drawerBody: { padding: 16, gap: 14, paddingBottom: 32 },
   section: { color: theme.ink, fontSize: 16, fontWeight: "700" },
