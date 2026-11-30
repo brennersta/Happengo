@@ -32,6 +32,21 @@
   pointer-events: none;
 }
 
+/* Signed-out backdrop keeps the license readable above the card and tab bar. */
+.happengo-map-backdrop.maplibregl-map .maplibregl-ctrl-bottom-right {
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: 8px;
+  left: 8px;
+  bottom: auto;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.happengo-map-backdrop.maplibregl-map .maplibregl-ctrl-attrib {
+  max-width: 100%;
+  white-space: normal;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .happengo-zoom-large.happengo-nav-inset .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group {
     transition: opacity 180ms linear;

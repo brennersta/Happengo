@@ -13,7 +13,7 @@ const nativePinLeft = 7;
 const nativePinTop = nativeMarkerHeight - 18.3848 - MARKER_PIN_SIZE / 2;
 const nativeAuraPosition = centeredAuraPosition(nativePinLeft, nativePinTop);
 
-export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationInset = null, largeZoomControls: _largeZoomControls = false, controlsHidden: _controlsHidden = false, onUserMove, markers = [], focus = null, selectedMarkerId = null, onMapIdle, onMapPress, onMarkerPress, onMarkerPositionChange }: HappengoMapProps) {
+export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationInset = null, largeZoomControls: _largeZoomControls = false, controlsHidden: _controlsHidden = false, onUserMove, interactive = true, markers = [], focus = null, selectedMarkerId = null, onMapIdle, onMapPress, onMarkerPress, onMarkerPositionChange }: HappengoMapProps) {
   const { t } = useTranslation();
   const cameraRef = useRef<CameraRef>(null);
   const mapRef = useRef<MapRef>(null);
@@ -57,7 +57,13 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
       mapStyle={styleUrl}
       style={styles.map}
       attribution
-      attributionPosition={{ bottom: 8, right: 8 }}
+      attributionPosition={interactive ? { bottom: 8, right: 8 } : { top: 8, right: 8 }}
+      dragPan={interactive}
+      touchZoom={interactive}
+      doubleTapZoom={interactive}
+      doubleTapHoldZoom={interactive}
+      touchRotate={interactive}
+      touchPitch={interactive}
       onRegionWillChange={(event) => {
         if (event.nativeEvent.userInteraction) onUserMove?.(true);
       }}
@@ -81,10 +87,10 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
           });
         }
       }}
-      onPress={(event) => onMapPress?.({
+      onPress={interactive ? (event) => onMapPress?.({
         longitude: event.nativeEvent.lngLat[0],
         latitude: event.nativeEvent.lngLat[1],
-      })}
+      }) : undefined}
     >
       <Camera
         ref={cameraRef}

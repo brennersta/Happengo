@@ -1,14 +1,16 @@
-import { useState } from "react";
-import { Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { AccessibilityInfo, findNodeHandle, Platform, Pressable, StyleSheet, Switch, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { auth } from "@/auth";
 import { SignInButton } from "@/auth/SignInButton";
+import { signedOutCardPlacement, signedOutDialogWidth, signedOutTabClearance } from "@/auth/signedOutMapCard";
 import { Wordmark } from "@/brand/Wordmark";
+import { LanguageSwitch } from "@/i18n/LanguageSwitch";
+import { MapBackdrop } from "@/map/MapBackdrop";
 import { useTheme, useThemedStyles, wordmarkVariant } from "@/theme/ThemeProvider";
 import { focusRing, type Palette } from "@/theme/theme";
-import { LanguageSwitch } from "@/i18n/LanguageSwitch";
 import { fetchClient } from "@/api/client";
 
 interface ProfileData { id: string; displayName: string | null; shareAttendanceWithFriends: boolean; isModerator: boolean }
@@ -17,6 +19,7 @@ export default function ProfileScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const { width } = useWindowDimensions();
   const [nameFocused, setNameFocused] = useState(false);
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -72,11 +75,36 @@ export default function ProfileScreen() {
 
   const nameValid = displayName.trim().length > 0 && displayName.trim().length <= 40;
   const nameChanged = Boolean(profile.data && displayName.trim() !== (profile.data.displayName ?? ""));
+  const signedOut = session.data !== true;
+  const placement = signedOutCardPlacement(width);
+  const cardRef = useRef<ComponentRef<typeof View>>(null);
+  const [cardFocused, setCardFocused] = useState(false);
 
-  return (
-    <View style={[styles.screen, session.data !== true && styles.brandScreen]}>
-      <View style={styles.card}>
-        <Text style={styles.title}>{t("tabs.profile")}</Text>
+  useEffect(() => {
+    if (session.data !== false) return;
+    const node = cardRef.current;
+    if (!node) return;
+    if (Platform.OS === "web") {
+      (node as unknown as { focus?: () => void }).focus?.();
+      return;
+    }
+    const handle = findNodeHandle(node);
+    if (handle != null) AccessibilityInfo.setAccessibilityFocus(handle);
+  }, [session.data]);
+
+  const card = (
+      <View
+        ref={signedOut ? cardRef : undefined}
+        onBlur={signedOut ? () => setCardFocused(false) : undefined}
+        onFocus={signedOut ? () => setCardFocused(true) : undefined}
+        style={[
+          styles.card,
+          signedOut ? (placement === "dialog" ? styles.cardDialog : styles.cardSheet) : styles.cardSignedIn,
+          signedOut && cardFocused && focusRing(theme.focus),
+        ]}
+        {...(signedOut && Platform.OS === "web" ? { tabIndex: -1 as const } : {})}
+      >
+        <Text accessibilityRole="header" style={styles.title}>{t("tabs.profile")}</Text>
         {session.isPending ? null : session.data ? (
           <>
             {profile.isPending ? <Text style={styles.body}>{t("profile.loading")}</Text> : profile.isError ? (
@@ -137,15 +165,31 @@ export default function ProfileScreen() {
           </>
         )}
       </View>
+  );
+
+  if (!signedOut) return <View style={styles.signedInScreen}>{card}</View>;
+
+  return (
+    <View style={styles.signedOutScreen}>
+      <MapBackdrop />
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrim }]} />
+      <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, styles.overlay, placement === "sheet" && styles.overlaySheet]}>
+        {card}
+      </View>
     </View>
   );
 }
 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
-    screen: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, backgroundColor: theme.page },
-    brandScreen: { backgroundColor: theme.navy },
-    card: { width: "100%", maxWidth: 460, gap: 10, borderRadius: 18, backgroundColor: theme.surface, padding: 22, ...theme.shadow },
+    signedInScreen: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, backgroundColor: theme.page },
+    signedOutScreen: { flex: 1, backgroundColor: theme.page },
+    overlay: { alignItems: "center", justifyContent: "center", paddingHorizontal: 20, paddingTop: 24, paddingBottom: signedOutTabClearance },
+    overlaySheet: { justifyContent: "flex-end" },
+    card: { width: "100%", gap: 10, borderRadius: 18, backgroundColor: theme.surface, padding: 22, ...theme.shadow },
+    cardSignedIn: { maxWidth: 460 },
+    cardSheet: { maxWidth: signedOutDialogWidth },
+    cardDialog: { width: signedOutDialogWidth, maxWidth: signedOutDialogWidth },
     title: { color: theme.ink, fontSize: 23, fontWeight: "700" },
     body: { color: theme.muted, fontSize: 15, lineHeight: 22 },
     label: { color: theme.ink, fontSize: 14, fontWeight: "600", marginTop: 8 },

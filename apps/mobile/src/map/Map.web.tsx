@@ -10,7 +10,7 @@ import { clusterColors, clusterGroup, clusterMaxZoom, clusterTarget, createMarke
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./attribution.css";
 
-export function Map({ center, zoom = 11, styleUrl, navigationInset = null, largeZoomControls = false, controlsHidden = false, onUserMove, markers = [], focus = null, selectedMarkerId = null, onMapIdle, onMapPress, onMarkerPress, onMarkerPositionChange }: HappengoMapProps) {
+export function Map({ center, zoom = 11, styleUrl, navigationInset = null, largeZoomControls = false, controlsHidden = false, onUserMove, interactive = true, markers = [], focus = null, selectedMarkerId = null, onMapIdle, onMapPress, onMarkerPress, onMarkerPositionChange }: HappengoMapProps) {
   const { t, i18n } = useTranslation();
   const hostRef = useRef<ComponentRef<typeof View>>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -71,12 +71,13 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset = null, large
           [-179.9, -85],
           [179.9, 85],
         ],
+        interactive,
       });
       mapRef.current = map;
       const inset = navigationInsetRef.current;
       applyNavigationInset(container, inset);
-      applyChromeClasses(container, largeZoomRef.current, controlsHiddenRef.current);
-      map.addControl(new maplibre.NavigationControl({ showCompass: false }), inset ? "bottom-right" : "top-left");
+      applyChromeClasses(container, largeZoomRef.current, controlsHiddenRef.current, !interactive);
+      if (interactive) map.addControl(new maplibre.NavigationControl({ showCompass: false }), inset ? "bottom-right" : "top-left");
       const reportBounds = (idle = false) => {
         const bounds = map?.getBounds();
         if (bounds) {
@@ -121,7 +122,7 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset = null, large
       markersRef.current = [];
       map?.remove();
     };
-  }, [center.latitude, center.longitude, styleUrl, zoom]);
+  }, [center.latitude, center.longitude, interactive, styleUrl, zoom]);
 
   useEffect(() => {
     navigationInsetRef.current = navigationInset;
@@ -129,8 +130,8 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset = null, large
     controlsHiddenRef.current = controlsHidden;
     const container = hostRef.current as unknown as HTMLElement | null;
     applyNavigationInset(container, navigationInset);
-    applyChromeClasses(container, largeZoomControls, controlsHidden);
-  }, [controlsHidden, largeZoomControls, navigationInset]);
+    applyChromeClasses(container, largeZoomControls, controlsHidden, !interactive);
+  }, [controlsHidden, interactive, largeZoomControls, navigationInset]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -256,10 +257,11 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset = null, large
   return <View ref={hostRef} style={styles.map} />;
 }
 
-function applyChromeClasses(container: HTMLElement | null, largeZoom: boolean, hidden: boolean) {
+function applyChromeClasses(container: HTMLElement | null, largeZoom: boolean, hidden: boolean, backdrop: boolean) {
   if (!container) return;
   container.classList.toggle("happengo-zoom-large", largeZoom);
   container.classList.toggle("happengo-chrome-hidden", hidden);
+  container.classList.toggle("happengo-map-backdrop", backdrop);
 }
 
 function applyNavigationInset(container: HTMLElement | null, inset: HappengoMapProps["navigationInset"]) {
