@@ -294,7 +294,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
               </Pressable>
             </View>
             {whenDraft.choice === "now" ? <Text style={styles.helper}>{t("createEvent.startNowHelp")}</Text> : (
-              <View style={styles.whenGrid}>
+              <View style={[styles.whenGrid, width < 360 && styles.whenGridStacked]}>
                 <DateTimeField label={t("createEvent.startDate")} mode="date" value={whenDraft.start.date} onChange={changeStartDate} />
                 <DateTimeField label={t("createEvent.startTime")} mode="time" value={whenDraft.start.time} onChange={changeStartTime} />
                 <DateTimeField label={t("createEvent.endDate")} mode="date" value={whenDraft.end.date} onChange={changeEndDate} />
@@ -307,10 +307,8 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
                 <Chip key={minutes} label={durationLabel(t, minutes)} selected={whenDraft.duration === minutes} onPress={() => setWhenDraft((current) => selectDuration(current, minutes))} />
               ))}
             </View>
-            {whenDraft.choice === "later" ? <Text style={styles.helper}>{t("createEvent.whenHelp")}</Text> : null}
             {scheduleError ? <Text accessibilityRole="alert" style={styles.error}>{t("createEvent.errors.end")}</Text> : null}
             <Text style={styles.label}>{t("createEvent.tags")}</Text>
-            <Text style={styles.helper}>{t("createEvent.tagsHelp")}</Text>
             <View style={styles.chips}>
               {EVENT_TAGS.map((tag) => {
                 const selected = tags.includes(tag);
@@ -514,7 +512,8 @@ function createStyles(theme: Palette) {
     card: { alignSelf: "stretch", backgroundColor: theme.surface, borderRadius: 18, padding: 16, gap: 8, ...theme.shadow },
     cardSide: { flex: 1, minWidth: 0 },
     field: { gap: 6 },
-    whenGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    whenGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, minWidth: 0, width: "100%" },
+    whenGridStacked: { flexDirection: "column" },
     modeRow: { flexDirection: "row", gap: 8 },
     mode: { flex: 1, minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface, alignItems: "center", justifyContent: "center", paddingHorizontal: 8, paddingVertical: 8 },
     modeOn: { backgroundColor: theme.primary, borderColor: theme.primary },
