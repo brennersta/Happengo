@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AccessibilityInfo, ActivityIndicator, Animated, Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "@tanstack/react-query";
@@ -24,7 +24,8 @@ import { initialMapView } from "@/map/mapView";
 import { readSavedMapView, saveMapView } from "@/map/mapViewStorage";
 import { readGrantedDeviceLocation, requestDeviceLocation } from "@/map/deviceLocation";
 import { Wordmark } from "@/brand/Wordmark";
-import { brandChipPaddingX, brandChipPaddingY, discoverCreateLabelFits, discoverFrame, discoverSearchCollapsed } from "@/map/discoverChrome";
+import { LanguageSwitch } from "@/i18n/LanguageSwitch";
+import { brandChipPaddingX, brandChipPaddingY, chromeMotion, chromeRevealDelayMs, discoverChromeHidden, discoverCreateLabelFits, discoverFrame, discoverSearchCollapsed, phoneFilterBadgeVisible, phoneLayoutWidth, phoneMapChrome, safeEdge } from "@/map/discoverChrome";
 import { useTheme, useThemedStyles, wordmarkVariant } from "@/theme/ThemeProvider";
 import { wideLayoutWidth, type Palette } from "@/theme/theme";
 import { Chip, CoverPlaceholder, GradientButton, GradientHeader } from "@/theme/ui";
@@ -42,6 +43,7 @@ export default function DiscoverScreen() {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const wide = width >= wideLayoutWidth;
+  const phone = width < phoneLayoutWidth;
   const [mode, setMode] = useState<"map" | "list">("map");
   const [initialView, setInitialView] = useState<SavedMapView | null>(null);
   const [locating, setLocating] = useState(false);
@@ -58,6 +60,11 @@ export default function DiscoverScreen() {
   const [applied, setApplied] = useState<DiscoverFilters>(emptyDiscoverFilters);
   const [discoverKind, setDiscoverKind] = useState<DiscoverKind>("all");
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [gesture, setGesture] = useState<"idle" | "moving" | "settling">("idle");
+  const [settleAt, setSettleAt] = useState<number | null>(null);
+  const reduceMotion = useReduceMotion();
+  const [chromeOpacity] = useState(() => new Animated.Value(1));
   const timeZoneId = useMemo(() => localTimeZone(), []);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000);
@@ -79,6 +86,18 @@ export default function DiscoverScreen() {
     const timer = setTimeout(() => setLocationDenied(false), 3500);
     return () => clearTimeout(timer);
   }, [locationDenied]);
+  const gestureRef = useRef(gesture);
+  const onUserMove = useCallback((active: boolean) => {
+    if (active) {
+      gestureRef.current = "moving";
+      setGesture("moving");
+      return;
+    }
+    if (gestureRef.current !== "moving") return;
+    gestureRef.current = "settling";
+    setGesture("settling");
+    setSettleAt(Date.now());
+  }, []);
   const onMapIdle = useCallback((next: MapBounds, zoom: number) => {
     setBounds(next);
     void saveMapView({
@@ -153,6 +172,32 @@ export default function DiscoverScreen() {
   const showCreateText = wide || discoverCreateLabelFits(frame.contentWidth, createLabel);
   const collapseSearch = !wide && discoverSearchCollapsed(frame.contentWidth);
   const showSearchField = wide || !collapseSearch || searchOpen;
+  const holdChrome = searchFocused || filtersOpen || createOptionsOpen;
+  const phoneStack = phoneMapChrome(phone && showMap && Platform.OS === "web");
+  const msSinceMoveEnd = gesture === "settling" ? 0 : null;
+  const chromeHidden = phone && showMap && discoverChromeHidden({
+    mapInteracting: gesture === "moving",
+    holdOpen: holdChrome,
+    msSinceMoveEnd,
+  });
+  const countReady = activeQuery.isFetched && (discoverKind === "events" || incidentsQuery.isFetched);
+  const filterBadge = phoneFilterBadgeVisible(discoverKind, applied);
+  useEffect(() => {
+    if (gesture !== "settling" || settleAt == null) return;
+    const wait = Math.max(0, chromeRevealDelayMs - (Date.now() - settleAt));
+    const timer = setTimeout(() => {
+      gestureRef.current = "idle";
+      setGesture("idle");
+    }, wait);
+    return () => clearTimeout(timer);
+  }, [gesture, settleAt]);
+  useEffect(() => {
+    Animated.timing(chromeOpacity, {
+      toValue: chromeHidden ? 0 : 1,
+      duration: chromeMotion(reduceMotion).durationMs,
+      useNativeDriver: false,
+    }).start();
+  }, [chromeHidden, chromeOpacity, reduceMotion]);
 
   function choosePlace(place: GeocodePlace) {
     setFocus({ longitude: place.longitude, latitude: place.latitude, key: Date.now() });
@@ -213,6 +258,7 @@ export default function DiscoverScreen() {
             <Ionicons name="options-outline" size={18} color={theme.ink} />
             {activeCount ? <View style={styles.badge}><Text style={styles.badgeText}>{activeCount}</Text></View> : null}
           </Pressable>
+          <LanguageSwitch variant="compact" />
           <View style={styles.createWrap}>
             <GradientButton label={showCreateText ? createLabel : "+"} accessibilityLabel={t("discover.create")} accessibilityState={{ expanded: createOptionsOpen }} onPress={() => setCreateOptionsOpen((open) => !open)} />
           </View>
@@ -241,9 +287,105 @@ export default function DiscoverScreen() {
       </View>
   );
 
+  const chromeMotionStyle = chromeMotion(reduceMotion).translate
+    ? {
+      opacity: chromeOpacity,
+      transform: [{ translateY: chromeOpacity.interpolate({ inputRange: [0, 1], outputRange: [-20, 0] }) }],
+    }
+    : { opacity: chromeOpacity };
+  const fabMotionStyle = chromeMotion(reduceMotion).translate
+    ? {
+      opacity: chromeOpacity,
+      transform: [{ translateX: chromeOpacity.interpolate({ inputRange: [0, 1], outputRange: [72, 0] }) }],
+    }
+    : { opacity: chromeOpacity };
+  const phoneTop = phone ? (
+    <Animated.View
+      pointerEvents={chromeHidden ? "none" : "box-none"}
+      style={[
+        styles.phoneTop,
+        showMap ? styles.phoneTopFloat : styles.phoneTopInline,
+        { paddingTop: frame.top, paddingLeft: safeEdge(8, insets.left, "left"), paddingRight: safeEdge(8, insets.right, "right") },
+        showMap ? chromeMotionStyle : null,
+      ]}
+    >
+      <View style={styles.phoneMark}>
+        <Image accessibilityLabel="Happengo" accessible alt="Happengo" resizeMode="contain" source={require("../../../assets/images/splash-icon.png")} style={styles.phoneMarkImage} />
+      </View>
+      <AddressSearch
+        pill
+        fill
+        center={center}
+        hint={t("discover.searchCompact")}
+        countLabel={countReady ? t("discover.searchCount", { count: items.length }) : undefined}
+        busy={activeQuery.isFetching || incidentsQuery.isFetching}
+        onFocusChange={setSearchFocused}
+        onSelect={choosePlace}
+      />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={filterBadge ? t("discover.filtersActive") : t("discover.filters")}
+        accessibilityState={{ expanded: filtersOpen }}
+        onPress={() => setFiltersOpen(true)}
+        style={styles.phoneIcon}
+      >
+        <Ionicons name="options-outline" size={22} color={theme.ink} />
+        {filterBadge ? <View style={styles.dot} /> : null}
+      </Pressable>
+    </Animated.View>
+  ) : null;
+  const phoneControls = phone ? (
+    <Animated.View pointerEvents={chromeHidden ? "none" : "box-none"} style={[styles.phoneControls, fabMotionStyle]}>
+      {showMap ? (
+        <View style={[styles.phoneLocateRow, { right: frame.locateRight, bottom: safeEdge(phoneStack.locateBottom, insets.bottom, "bottom"), maxWidth: Math.max(160, width - 28 - insets.left - insets.right) }]}>
+          {locationDenied ? <Text accessibilityLiveRegion="polite" style={styles.locationMessage}>{t("discover.locationDenied")}</Text> : null}
+          <Pressable accessibilityRole="button" accessibilityLabel={t("discover.locateMe")} disabled={locating} onPress={() => void locateMe()} style={styles.phoneIcon}>
+            {locating ? <ActivityIndicator size="small" color={theme.primaryText} /> : <Ionicons name="locate-outline" size={22} color={theme.primaryText} />}
+          </Pressable>
+        </View>
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t("discover.create")}
+        accessibilityState={{ expanded: createOptionsOpen }}
+        onPress={() => setCreateOptionsOpen((open) => !open)}
+        style={[styles.phoneFab, { right: frame.locateRight, bottom: safeEdge(phoneStack.createBottom, insets.bottom, "bottom") }]}
+      >
+        <Ionicons name="add" size={28} color={theme.onPrimary} />
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={mode === "map" ? t("discover.listView") : t("discover.mapView")}
+        accessibilityState={{ selected: mode === "list" }}
+        onPress={() => {
+          if (mode === "map") {
+            gestureRef.current = "idle";
+            setGesture("idle");
+            setMode("list");
+            return;
+          }
+          setMode("map");
+        }}
+        style={[styles.phoneIcon, styles.phoneFloating, { right: frame.locateRight, bottom: safeEdge(phoneStack.toggleBottom, insets.bottom, "bottom") }]}
+      >
+        <Ionicons name={mode === "map" ? "list-outline" : "map-outline"} size={22} color={theme.ink} />
+      </Pressable>
+      {createOptionsOpen ? (
+        <View style={[styles.createMenu, styles.phoneCreateMenu, { right: frame.locateRight, bottom: safeEdge(phoneStack.toggleBottom + phoneStack.size + 8, insets.bottom, "bottom") }]}>
+          <Text style={styles.createMenuTitle}>{t("createEvent.chooseKind")}</Text>
+          <GradientButton label={t("createEvent.eventChoice")} onPress={() => { setCreateOptionsOpen(false); router.push({ pathname: "/events/create", params: { type: "event" } }); }} />
+          <Pressable accessibilityRole="button" style={styles.incidentCreateOption} onPress={() => { setCreateOptionsOpen(false); router.push("/incidents/create" as never); }}>
+            <Text style={styles.incidentCreateOptionText}>{t("createEvent.incidentChoice")}</Text>
+          </Pressable>
+        </View>
+      ) : null}
+    </Animated.View>
+  ) : null;
+
   return (
     <View style={styles.screen}>
-      {!showMap ? (
+      {phone && !showMap ? phoneTop : null}
+      {!phone && !showMap ? (
         <View style={[styles.inlineHeader, { paddingTop: frame.top, paddingLeft: frame.left, paddingRight: frame.right }]}>
           <View style={styles.brandChip}><Wordmark variant={wordmarkVariant(theme)} /></View>
           {toolbar}
@@ -255,19 +397,19 @@ export default function DiscoverScreen() {
             const { width: nextWidth, height: nextHeight } = event.nativeEvent.layout;
             setMapSize((current) => current.width === nextWidth && current.height === nextHeight ? current : { width: nextWidth, height: nextHeight });
           }}>
-            {initialView ? <Map center={initialView.center} zoom={initialView.zoom} styleUrl={mapStyleUrl()} navigationInset={frame.zoom} markers={visibleMarkers} focus={focus} onMapIdle={onMapIdle}
+            {initialView ? <Map center={initialView.center} zoom={initialView.zoom} styleUrl={mapStyleUrl()} navigationInset={frame.zoom} largeZoomControls={phone} controlsHidden={chromeHidden} onUserMove={phone ? onUserMove : undefined} markers={visibleMarkers} focus={focus} onMapIdle={onMapIdle}
               selectedMarkerId={selectedMarkerId} onMarkerPress={selectMarker} onMarkerPositionChange={setSelectedMarkerPosition} /> : <View style={styles.mapLoading}><ActivityIndicator /></View>}
             {selectedItem && selectedMarkerPosition ? <MapMarkerPreview item={selectedItem} now={now} position={selectedMarkerPosition} mapSize={mapSize} onClose={clearSelectedMarker} onOpen={() => {
               if (selectedItem.kind === "incident") router.push({ pathname: "/incidents/[id]" as never, params: { id: selectedItem.value.id } });
               else router.push({ pathname: "/events/[id]", params: { id: selectedItem.value.id } });
             }} /> : null}
-            <View style={[styles.locationControl, { right: frame.locateRight, bottom: frame.locateBottom, maxWidth: Math.max(160, width - 28 - insets.left - insets.right) }]}>
+            {!phone ? <View style={[styles.locationControl, { right: frame.locateRight, bottom: frame.locateBottom, maxWidth: Math.max(160, width - 28 - insets.left - insets.right) }]}>
               {locationDenied ? <Text accessibilityLiveRegion="polite" style={styles.locationMessage}>{t("discover.locationDenied")}</Text> : null}
               <Pressable accessibilityRole="button" accessibilityLabel={t("discover.locateMe")} disabled={locating} onPress={() => void locateMe()} style={styles.locateButton}>
                 {locating ? <ActivityIndicator size="small" color={theme.primaryText} /> : <Ionicons name="locate-outline" size={18} color={theme.primaryText} />}
                 <Text numberOfLines={1} style={styles.locateText}>{t("discover.locateMe")}</Text>
               </Pressable>
-            </View>
+            </View> : null}
           </View>
         ) : null}
         {showList ? (
@@ -286,7 +428,7 @@ export default function DiscoverScreen() {
             ) : items.length === 0 ? (
               <Text style={styles.muted}>{t(discoverKind === "incidents" ? "incidents.empty" : filtered ? "discover.noMatches" : "discover.empty")}</Text>
             ) : (
-              <ScrollView contentContainerStyle={styles.listContent}>
+              <ScrollView contentContainerStyle={[styles.listContent, phone && styles.listContentPhone]}>
                 {items.map((item) => item.kind === "event" ? (
                   <EventCard key={`event:${item.value.id}`} event={item.value} now={now} onPress={() => router.push({ pathname: "/events/[id]", params: { id: item.value.id } })} />
                 ) : (
@@ -299,17 +441,27 @@ export default function DiscoverScreen() {
       </View>
 
       {createOptionsOpen ? <Pressable accessibilityRole="button" accessibilityLabel={t("createEvent.closeChoices")} onPress={() => setCreateOptionsOpen(false)} style={styles.createDismissLayer} /> : null}
-      {showMap ? <View pointerEvents="none" style={[styles.brandFloat, { top: frame.top, left: frame.left }]}><View style={styles.brandChip}><Wordmark variant={wordmarkVariant(theme)} /></View></View> : null}
-      {showMap ? toolbar : null}
+      {!phone && showMap ? <View pointerEvents="none" style={[styles.brandFloat, { top: frame.top, left: frame.left }]}><View style={styles.brandChip}><Wordmark variant={wordmarkVariant(theme)} /></View></View> : null}
+      {!phone && showMap ? toolbar : null}
+      {phone && showMap ? phoneTop : null}
+      {phoneControls}
 
       {filtersOpen ? (
         <FilterDrawer
+          presentation={phone ? "sheet" : "drawer"}
           draft={draft}
           counts={countSource}
+          kind={phone ? discoverKind : undefined}
+          onKind={phone ? (kind) => { setDiscoverKind(kind); clearSelectedMarker(); } : undefined}
           onChange={setDraft}
           onClose={() => setFiltersOpen(false)}
           onApply={() => { setApplied(draft); setFiltersOpen(false); }}
-          onClear={() => { setDraft(emptyDiscoverFilters); setApplied(emptyDiscoverFilters); setFiltersOpen(false); }}
+          onClear={() => {
+            setDraft(emptyDiscoverFilters);
+            setApplied(emptyDiscoverFilters);
+            if (phone) setDiscoverKind("all");
+            setFiltersOpen(false);
+          }}
         />
       ) : null}
     </View>
@@ -375,15 +527,21 @@ function relativeTime(value: string, locale: string): string {
 }
 
 function FilterDrawer({
+  presentation,
   draft,
   counts,
+  kind,
+  onKind,
   onChange,
   onClose,
   onApply,
   onClear,
 }: {
+  presentation: "drawer" | "sheet";
   draft: DiscoverFilters;
   counts: MapEvent[];
+  kind?: DiscoverKind;
+  onKind?: (kind: DiscoverKind) => void;
   onChange: (next: DiscoverFilters) => void;
   onClose: () => void;
   onApply: () => void;
@@ -392,19 +550,33 @@ function FilterDrawer({
   const { t } = useTranslation();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const sheet = presentation === "sheet";
   return (
-    <View style={styles.drawerScrim}>
+    <View style={[styles.drawerScrim, sheet && styles.sheetScrim]}>
       <Pressable accessibilityLabel={t("discover.closeFilters")} style={styles.scrim} onPress={onClose} />
-      <View accessibilityViewIsModal style={styles.drawer}>
+      <View accessibilityViewIsModal style={[styles.drawer, sheet && styles.sheet]}>
         <GradientHeader>
           <View style={styles.drawerHeader}>
             <Text style={styles.drawerTitle}>{t("discover.filters")}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={t("discover.closeFilters")} onPress={onClose} style={styles.closeButton}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t("discover.closeFilters")} onPress={onClose} style={[styles.closeButton, sheet && styles.sheetClose]}>
               <Ionicons name="close" size={18} color={theme.onPrimary} />
             </Pressable>
           </View>
         </GradientHeader>
-        <ScrollView contentContainerStyle={styles.drawerBody}>
+        <ScrollView contentContainerStyle={[styles.drawerBody, sheet && styles.sheetBody]}>
+          {sheet && kind && onKind ? (
+            <>
+              <Text style={styles.section}>{t("discover.kindLabel")}</Text>
+              <View style={[styles.kindSelector, styles.kindSelectorStretch]} accessibilityRole="tablist">
+                {(["events", "incidents", "all"] as const).map((option) => (
+                  <Pressable key={option} accessibilityRole="tab" accessibilityState={{ selected: kind === option }} onPress={() => onKind(option)} style={[styles.kindOption, styles.kindOptionGrow, kind === option && styles.kindOptionOn]}>
+                    <Text numberOfLines={1} style={[styles.kindText, kind === option && styles.kindTextOn]}>{t(`discover.kind.${option}`)}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            </>
+          ) : null}
+          {sheet ? <LanguageSwitch /> : null}
           <Text style={styles.section}>{t("discover.when")}</Text>
           <View style={styles.chips}>
             {(["now", "today", "weekend", "next7days"] as const).map((when) => (
@@ -454,6 +626,28 @@ function FilterDrawer({
       </View>
     </View>
   );
+}
+
+function useReduceMotion() {
+  const [reduce, setReduce] = useState(() => {
+    if (Platform.OS === "web" && typeof window !== "undefined" && typeof window.matchMedia === "function") {
+      return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    }
+    return false;
+  });
+  useEffect(() => {
+    if (Platform.OS === "web" && typeof window !== "undefined" && typeof window.matchMedia === "function") {
+      const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const onChange = () => setReduce(media.matches);
+      media.addEventListener("change", onChange);
+      return () => media.removeEventListener("change", onChange);
+    }
+    let mounted = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => { if (mounted) setReduce(enabled); });
+    const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduce);
+    return () => { mounted = false; subscription.remove(); };
+  }, []);
+  return reduce;
 }
 
 function createStyles(theme: Palette) {
@@ -535,5 +729,22 @@ function createStyles(theme: Palette) {
   switchThumbOn: { marginLeft: 18 },
   clearButton: { alignItems: "center", paddingVertical: 8 },
   clearText: { color: theme.primaryText, fontWeight: "700" },
+  phoneTop: { flexDirection: "row", alignItems: "center", gap: 6, zIndex: 6 },
+  phoneTopFloat: { position: "absolute", top: 0, left: 0, right: 0 },
+  phoneTopInline: { position: "relative" },
+  phoneMark: { width: 44, height: 44, borderRadius: 22, backgroundColor: theme.surface, alignItems: "center", justifyContent: "center", ...theme.shadow },
+  phoneMarkImage: { width: 32, height: 32 },
+  phoneIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: theme.surface, alignItems: "center", justifyContent: "center", ...theme.shadow },
+  phoneFloating: { position: "absolute" },
+  phoneFab: { position: "absolute", width: 44, height: 44, borderRadius: 22, backgroundColor: theme.primary, alignItems: "center", justifyContent: "center", ...theme.shadow },
+  phoneControls: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, zIndex: 5 },
+  phoneLocateRow: { position: "absolute", flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 8 },
+  phoneCreateMenu: { position: "absolute", zIndex: 6 },
+  dot: { position: "absolute", top: 8, right: 8, width: 10, height: 10, borderRadius: 5, backgroundColor: theme.primary, borderWidth: 2, borderColor: theme.surface },
+  listContentPhone: { paddingBottom: 280 },
+  sheetScrim: { flexDirection: "column", justifyContent: "flex-end", paddingBottom: 90 },
+  sheet: { width: "100%", maxHeight: "78%", borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: "hidden" },
+  sheetBody: { paddingBottom: 24 },
+  sheetClose: { width: 44, height: 44 },
   });
 }

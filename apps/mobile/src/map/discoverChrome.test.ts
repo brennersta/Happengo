@@ -1,4 +1,17 @@
-import { discoverCreateLabelFits, discoverFrame, discoverSearchCollapsed, zoomNavigationInset } from "./discoverChrome";
+import { emptyDiscoverFilters } from "@/events/discoverFilters";
+import {
+  chromeHideDurationMs,
+  chromeMotion,
+  chromeRevealDelayMs,
+  discoverChromeHidden,
+  discoverCreateLabelFits,
+  discoverFrame,
+  discoverSearchCollapsed,
+  phoneFilterBadgeVisible,
+  phoneMapChrome,
+  phoneZoomControlHeight,
+  zoomNavigationInset,
+} from "./discoverChrome";
 
 const flush = { top: 0, right: 0, bottom: 0, left: 0 };
 
@@ -24,4 +37,39 @@ test("a notched 320px width collapses the search and the Create label before the
   const tight = discoverFrame(320, { top: 0, right: 59, bottom: 0, left: 59 }, false, false);
   expect(discoverSearchCollapsed(tight.contentWidth)).toBe(true);
   expect(discoverCreateLabelFits(tight.contentWidth, "+ Criar")).toBe(false);
+});
+
+test("phone chrome hides during a gesture and for 600ms after the map goes idle", () => {
+  expect(chromeHideDurationMs).toBeGreaterThanOrEqual(150);
+  expect(chromeHideDurationMs).toBeLessThanOrEqual(200);
+  expect(chromeRevealDelayMs).toBe(600);
+  expect(discoverChromeHidden({ mapInteracting: false, holdOpen: false, msSinceMoveEnd: null })).toBe(false);
+  expect(discoverChromeHidden({ mapInteracting: true, holdOpen: false, msSinceMoveEnd: null })).toBe(true);
+  expect(discoverChromeHidden({ mapInteracting: true, holdOpen: true, msSinceMoveEnd: 0 })).toBe(false);
+  expect(discoverChromeHidden({ mapInteracting: false, holdOpen: true, msSinceMoveEnd: 0 })).toBe(false);
+  expect(discoverChromeHidden({ mapInteracting: false, holdOpen: false, msSinceMoveEnd: 599 })).toBe(true);
+  expect(discoverChromeHidden({ mapInteracting: false, holdOpen: false, msSinceMoveEnd: 600 })).toBe(false);
+  expect(chromeMotion(false)).toEqual({ durationMs: chromeHideDurationMs, translate: true });
+  expect(chromeMotion(true)).toEqual({ durationMs: chromeHideDurationMs, translate: false });
+});
+
+test("the phone filter dot tracks kind and filters that differ from the default", () => {
+  expect(phoneFilterBadgeVisible("all", emptyDiscoverFilters)).toBe(false);
+  expect(phoneFilterBadgeVisible("events", emptyDiscoverFilters)).toBe(true);
+  expect(phoneFilterBadgeVisible("incidents", emptyDiscoverFilters)).toBe(true);
+  expect(phoneFilterBadgeVisible("all", { ...emptyDiscoverFilters, happeningNow: true })).toBe(true);
+  expect(phoneFilterBadgeVisible("all", { ...emptyDiscoverFilters, when: "today" })).toBe(true);
+  expect(phoneFilterBadgeVisible("all", { ...emptyDiscoverFilters, tags: ["Music"] })).toBe(true);
+});
+
+test("phone floating buttons stack above zoom and clear the tab bar", () => {
+  const web = phoneMapChrome(true);
+  const native = phoneMapChrome(false);
+  expect(web.locateBottom).toBeGreaterThanOrEqual(84);
+  expect(web.zoomBottom).toBe(web.locateBottom + 44 + 12);
+  expect(web.createBottom).toBe(web.zoomBottom + phoneZoomControlHeight + 12);
+  expect(web.toggleBottom).toBe(web.createBottom + 44 + 12);
+  expect(native.createBottom).toBe(web.locateBottom + 44 + 12);
+  expect(native.toggleBottom).toBe(native.createBottom + 44 + 12);
+  expect(native.zoomHeight).toBe(0);
 });

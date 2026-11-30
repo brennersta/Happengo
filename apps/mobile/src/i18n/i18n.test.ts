@@ -1,7 +1,15 @@
-import i18n, { resolveLocale } from "./index";
+import i18n, { htmlLanguage, resolveLocale } from "./index";
 import { messageKeys } from "./catalog";
 import en from "./locales/en.json";
 import ptBR from "./locales/pt-BR.json";
+
+test("html lang uses the app locale, with the browser language as the fallback", () => {
+  expect(htmlLanguage("pt-BR")).toBe("pt-BR");
+  expect(htmlLanguage("pt_BR")).toBe("pt-BR");
+  expect(htmlLanguage("en-US")).toBe("en");
+  expect(htmlLanguage("fr-FR")).toBe("en");
+  expect(htmlLanguage(undefined)).toBe("en");
+});
 
 test("device locale maps to en or pt-BR, otherwise English", () => {
   expect(resolveLocale("pt-BR")).toBe("pt-BR");
@@ -30,6 +38,8 @@ test("tab labels and empty states are translated", async () => {
   );
 
   await i18n.changeLanguage("pt-BR");
+  expect(i18n.language).toBe("pt-BR");
+  expect(resolveLocale(i18n.resolvedLanguage ?? i18n.language)).toBe("pt-BR");
   expect(i18n.t("tabs.discover")).toBe("Descobrir");
   expect(i18n.t("tabs.myEvents")).toBe("Meus Eventos");
   expect(i18n.t("tabs.friends")).toBe("Amigos");
@@ -42,6 +52,17 @@ test("ICU plurals are available for later copy", async () => {
   i18n.addResource("en", "translation", "dev.icu", "{count, plural, one {# event} other {# events}}");
   expect(i18n.t("dev.icu", { count: 1 })).toBe("1 event");
   expect(i18n.t("dev.icu", { count: 2 })).toBe("2 events");
+});
+
+test("the phone search count sits beside the compact placeholder", async () => {
+  await i18n.changeLanguage("pt-BR");
+  expect(i18n.t("discover.searchCompact")).toBe("Buscar local…");
+  expect(i18n.t("discover.searchCount", { count: 9 })).toBe("· 9 eventos");
+  expect(i18n.t("discover.searchCount", { count: 1 })).toBe("· 1 evento");
+  await i18n.changeLanguage("en");
+  expect(i18n.t("discover.searchCompact")).toBe("Search place…");
+  expect(i18n.t("discover.searchCount", { count: 9 })).toBe("· 9 events");
+  expect(i18n.t("discover.searchCount", { count: 1 })).toBe("· 1 event");
 });
 
 test("Discover event count uses localized ICU plurals", async () => {

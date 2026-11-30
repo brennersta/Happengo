@@ -57,6 +57,7 @@
     "shareAttendanceHelp": "Seus amigos podem ver quando você vai a um evento.",
     "shareAttendanceError": "Não foi possível atualizar o compartilhamento da presença. Tente novamente.",
     "language": "Idioma",
+    "languageShort": { "en": "EN", "pt-BR": "PT" },
     "languageError": "Não foi possível salvar sua preferência de idioma.",
     "languages": {
       "en": "English",
@@ -132,6 +133,10 @@
     "listView": "Lista",
     "searchLabel": "Buscar um lugar",
     "searchPlaceholder": "Buscar local...",
+    "searchCompact": "Buscar local…",
+    "searchCount": "{count, plural, one {· # evento} other {· # eventos}}",
+    "kindLabel": "Mostrar",
+    "filtersActive": "Filtros ativos",
     "searchNoResults": "Nenhum lugar encontrado.",
     "searchError": "A busca de endereço não está disponível. Tente novamente.",
     "searchAttribution": "Search by Photon, data © OpenStreetMap contributors",

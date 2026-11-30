@@ -8,7 +8,7 @@ import { SignInButton } from "@/auth/SignInButton";
 import { Wordmark } from "@/brand/Wordmark";
 import { useTheme, useThemedStyles, wordmarkVariant } from "@/theme/ThemeProvider";
 import { focusRing, type Palette } from "@/theme/theme";
-import i18n, { locales, resolveLocale, saveLocale, type AppLocale } from "@/i18n";
+import { LanguageSwitch } from "@/i18n/LanguageSwitch";
 import { fetchClient } from "@/api/client";
 
 interface ProfileData { id: string; displayName: string | null; shareAttendanceWithFriends: boolean; isModerator: boolean }
@@ -35,7 +35,6 @@ export default function ProfileScreen() {
     enabled: session.data === true,
   });
   const [draft, setDraft] = useState<{ id: string; value: string } | null>(null);
-  const [languageError, setLanguageError] = useState(false);
   const displayName = profile.data
     ? (draft?.id === profile.data.id ? draft.value : profile.data.displayName ?? "")
     : "";
@@ -71,17 +70,6 @@ export default function ProfileScreen() {
     queryClient.removeQueries({ queryKey: ["my-profile"] });
   }
 
-  async function selectLocale(locale: AppLocale) {
-    setLanguageError(false);
-    try {
-      await saveLocale(locale);
-      await i18n.changeLanguage(locale);
-    } catch {
-      setLanguageError(true);
-    }
-  }
-
-  const locale = resolveLocale(i18n.resolvedLanguage ?? i18n.language);
   const nameValid = displayName.trim().length > 0 && displayName.trim().length <= 40;
   const nameChanged = Boolean(profile.data && displayName.trim() !== (profile.data.displayName ?? ""));
 
@@ -135,21 +123,7 @@ export default function ProfileScreen() {
                 {profile.data.isModerator ? <Pressable accessibilityRole="button" onPress={() => router.push("/moderation" as never)} style={styles.actionButton}><Text style={styles.actionText}>{t("moderation.title")}</Text></Pressable> : null}
               </>
             ) : null}
-            <Text style={styles.label}>{t("profile.language")}</Text>
-            <View style={styles.localeRow}>
-              {locales.map((item) => (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: locale === item }}
-                  key={item}
-                  onPress={() => void selectLocale(item)}
-                  style={[styles.localeButton, locale === item && styles.localeSelected]}
-                >
-                  <Text style={[styles.localeText, locale === item && styles.localeTextSelected]}>{t(`profile.languages.${item}`)}</Text>
-                </Pressable>
-              ))}
-            </View>
-            {languageError ? <Text accessibilityRole="alert" style={styles.error}>{t("profile.languageError")}</Text> : null}
+            <LanguageSwitch />
             <Pressable accessibilityRole="button" onPress={() => void signOut()} style={styles.signOutButton}>
               <Text style={styles.signOutText}>{t("auth.signOut")}</Text>
             </Pressable>
@@ -159,6 +133,7 @@ export default function ProfileScreen() {
             <Wordmark variant={wordmarkVariant(theme)} />
             <Text style={styles.body}>{t("auth.intro")}</Text>
             <SignInButton onSignedIn={() => void onSignedIn()} />
+            <LanguageSwitch />
           </>
         )}
       </View>
@@ -178,13 +153,8 @@ function createStyles(theme: Palette) {
     actionButton: { minHeight: 44, justifyContent: "center", alignItems: "center", borderRadius: 10, backgroundColor: theme.primary },
     actionText: { color: theme.onPrimary, fontWeight: "700" },
     disabled: { opacity: 0.45 },
-    localeRow: { flexDirection: "row", gap: 10 },
     sharingRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 4 },
     sharingCopy: { flex: 1, gap: 2 },
-    localeButton: { flex: 1, minHeight: 44, justifyContent: "center", alignItems: "center", borderRadius: 10, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface },
-    localeSelected: { borderColor: theme.primary, backgroundColor: theme.primarySubtle },
-    localeText: { color: theme.muted, fontWeight: "600" },
-    localeTextSelected: { color: theme.primaryText },
     error: { color: theme.danger, fontSize: 13, lineHeight: 18 },
     signOutButton: { minHeight: 44, justifyContent: "center", alignItems: "center", borderRadius: 10, backgroundColor: theme.primarySubtle, marginTop: 6 },
     signOutText: { color: theme.primaryText, fontWeight: "700" },

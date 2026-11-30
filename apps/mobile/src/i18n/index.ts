@@ -52,6 +52,16 @@ export async function readSavedLocale(): Promise<AppLocale | null> {
   }
 }
 
+/** BCP 47 tag for `<html lang>`. Unknown tags fall back the same way as the UI. */
+export function htmlLanguage(languageTag: string | null | undefined): AppLocale {
+  return resolveLocale(languageTag);
+}
+
+export function applyDocumentLanguage(languageTag: string | null | undefined): void {
+  if (Platform.OS !== "web" || typeof document === "undefined") return;
+  document.documentElement.lang = htmlLanguage(languageTag);
+}
+
 export async function saveLocale(locale: AppLocale): Promise<void> {
   if (!locales.includes(locale)) return;
   if (Platform.OS === "web") {

@@ -57,6 +57,7 @@
     "shareAttendanceHelp": "Friends can see when you are going to an event.",
     "shareAttendanceError": "Could not update attendance sharing. Try again.",
     "language": "Language",
+    "languageShort": { "en": "EN", "pt-BR": "PT" },
     "languageError": "Could not save your language preference.",
     "languages": {
       "en": "English",
@@ -132,6 +133,10 @@
     "listView": "List",
     "searchLabel": "Search for a place",
     "searchPlaceholder": "Search location...",
+    "searchCompact": "Search place…",
+    "searchCount": "{count, plural, one {· # event} other {· # events}}",
+    "kindLabel": "Show",
+    "filtersActive": "Filters on",
     "searchNoResults": "No places found.",
     "searchError": "Address search is unavailable. Try again.",
     "searchAttribution": "Search by Photon, data © OpenStreetMap contributors",

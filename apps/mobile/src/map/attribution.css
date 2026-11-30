@@ -16,3 +16,28 @@
   bottom: calc(var(--happengo-nav-bottom, 140px) + env(safe-area-inset-bottom, 0px));
   margin: 0;
 }
+
+.happengo-zoom-large.happengo-nav-inset .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group {
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.happengo-zoom-large.maplibregl-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group button {
+  width: 44px;
+  height: 44px;
+}
+
+.happengo-chrome-hidden.happengo-nav-inset .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group {
+  opacity: 0;
+  transform: translateX(72px);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .happengo-zoom-large.happengo-nav-inset .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group {
+    transition: opacity 180ms linear;
+  }
+
+  .happengo-chrome-hidden.happengo-nav-inset .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group {
+    transform: none;
+  }
+}
