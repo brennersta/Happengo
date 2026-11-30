@@ -20,7 +20,8 @@ import { uniqueFriendTags } from "@/friends/friendTags";
 import { addMinutes, DURATION_PRESETS, startNowSlot } from "@/events/whenPreset";
 import type { components } from "@happengo/api-client";
 import { EVENT_TAGS, type EventTag } from "@/map/markerStyle";
-import { theme, wideLayoutWidth } from "@/theme/theme";
+import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
+import { wideLayoutWidth, type Palette } from "@/theme/theme";
 import { Chip, GradientButton, GradientHeader } from "@/theme/ui";
 
 type Visibility = components["schemas"]["EventVisibility"];
@@ -59,6 +60,7 @@ function CreateEventContent() {
 
 function EditEventStatus({ message }: { message: string }) {
   const { t } = useTranslation();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   return (
     <View style={styles.fill}>
@@ -74,6 +76,7 @@ function EditEventStatus({ message }: { message: string }) {
 
 function CreateEventForm({ event }: { event: components["schemas"]["EventResponse"] | null }) {
   const { t, i18n } = useTranslation();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const editing = event !== null;
   const eventId = event?.id;
@@ -403,6 +406,8 @@ function durationLabel(t: (key: string) => string, minutes: number): string {
 }
 
 function Field(props: { label: string; value: string; onChangeText: (value: string) => void; multiline?: boolean; maxLength?: number }) {
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{props.label}</Text>
@@ -412,6 +417,8 @@ function Field(props: { label: string; value: string; onChangeText: (value: stri
         onChangeText={props.onChangeText}
         multiline={props.multiline}
         maxLength={props.maxLength}
+        placeholderTextColor={theme.muted}
+        selectionColor={theme.primary}
         style={[styles.input, props.multiline && styles.multiline]}
       />
     </View>
@@ -425,6 +432,8 @@ function SelectField({ label, value, helper, options, onChange }: {
   options: [string, string][];
   onChange: (value: string) => void;
 }) {
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [open, setOpen] = useState(false);
   return (
     <View style={styles.selectField}>
@@ -455,50 +464,52 @@ function SelectField({ label, value, helper, options, onChange }: {
   );
 }
 
-const styles = StyleSheet.create({
-  inviteTags: { gap: 8 },
-  fill: { flex: 1, backgroundColor: theme.page },
-  content: { padding: 20, paddingBottom: 48, gap: 14, width: "100%", maxWidth: 1100, alignSelf: "center" },
-  statusContent: { padding: 20, gap: 16 },
-  back: { alignSelf: "flex-start" },
-  backText: { color: theme.brand, fontSize: 15, fontWeight: "700" },
-  heading: { color: theme.brand, fontSize: 32, fontWeight: "800" },
-  demoNotice: { color: "#624314", backgroundColor: "#fff4d6", borderRadius: 10, padding: 12, fontSize: 13 },
-  columns: { gap: 16 },
-  columnsWide: { flexDirection: "row", alignItems: "flex-start" },
-  selects: { flexDirection: "row" },
-  card: { flex: 1, backgroundColor: "white", borderRadius: 18, padding: 16, gap: 8, ...theme.shadow },
-  field: { gap: 6 },
-  selectField: { gap: 6, flexGrow: 1, flexShrink: 1, minWidth: 0 },
-  label: { color: theme.ink, fontSize: 13, fontWeight: "700" },
-  helper: { color: theme.muted, fontSize: 12 },
-  input: { minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: theme.line, backgroundColor: "white", paddingHorizontal: 12, justifyContent: "center", color: theme.ink, fontSize: 15 },
-  inputText: { color: theme.ink, fontSize: 15 },
-  selectInput: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  choiceBackdrop: { flex: 1, justifyContent: "center", alignItems: "center", padding: 20, backgroundColor: "rgba(31,27,46,0.35)" },
-  optionsMenu: { width: "100%", maxWidth: 360, padding: 12, borderRadius: 14, backgroundColor: "white", ...theme.shadow },
-  choiceHeading: { color: theme.ink, fontSize: 16, fontWeight: "700", padding: 12 },
-  option: { minHeight: 42, justifyContent: "center", paddingHorizontal: 12, backgroundColor: "white" },
-  optionPressed: { backgroundColor: theme.chip },
-  multiline: { minHeight: 90, textAlignVertical: "top", paddingTop: 10 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  locationTitle: { color: theme.navy, fontSize: 18, fontWeight: "700" },
-  locationHelp: { color: theme.navy, fontSize: 13, marginTop: 4 },
-  locationBody: { gap: 12, marginTop: 12 },
-  locationButton: { alignSelf: "flex-start", minHeight: 40, justifyContent: "center", paddingHorizontal: 13, borderRadius: 20, backgroundColor: "#f4f2fb", borderWidth: 1, borderColor: theme.line },
-  locationButtonText: { color: theme.brand, fontSize: 13, fontWeight: "700" },
-  locationNoticeError: { color: theme.danger, fontSize: 12 },
-  map: { height: 280, borderRadius: 14, overflow: "hidden" },
-  error: { color: theme.danger, backgroundColor: "#fff0f0", borderRadius: 8, padding: 10, fontSize: 13 },
-  modalScrim: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "rgba(31,27,46,0.35)", alignItems: "center", justifyContent: "center", padding: 16 },
-  modal: { width: "100%", maxWidth: 460, backgroundColor: "white", borderRadius: 18, padding: 16, gap: 12, ...theme.shadow },
-  modalTitle: { color: theme.ink, fontSize: 18, fontWeight: "700" },
-  modeRow: { flexDirection: "row", gap: 8 },
-  mode: { flex: 1, minHeight: 40, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: theme.chip },
-  modeOn: { backgroundColor: theme.brand },
-  modeText: { color: theme.chipText, fontWeight: "700" },
-  modeTextOn: { color: theme.navy },
-  whenFields: { gap: 8 },
-  modalActions: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  clear: { color: theme.brand, fontWeight: "700" },
-});
+function createStyles(theme: Palette) {
+  return StyleSheet.create({
+    inviteTags: { gap: 8 },
+    fill: { flex: 1, backgroundColor: theme.page },
+    content: { padding: 20, paddingBottom: 48, gap: 14, width: "100%", maxWidth: 1100, alignSelf: "center" },
+    statusContent: { padding: 20, gap: 16 },
+    back: { alignSelf: "flex-start" },
+    backText: { color: theme.primaryText, fontSize: 15, fontWeight: "700" },
+    heading: { color: theme.primaryText, fontSize: 32, fontWeight: "800" },
+    demoNotice: { color: theme.warning, backgroundColor: theme.warningSubtle, borderRadius: 10, padding: 12, fontSize: 13 },
+    columns: { gap: 16 },
+    columnsWide: { flexDirection: "row", alignItems: "flex-start" },
+    selects: { flexDirection: "row" },
+    card: { flex: 1, backgroundColor: theme.surface, borderRadius: 18, padding: 16, gap: 8, ...theme.shadow },
+    field: { gap: 6 },
+    selectField: { gap: 6, flexGrow: 1, flexShrink: 1, minWidth: 0 },
+    label: { color: theme.ink, fontSize: 13, fontWeight: "700" },
+    helper: { color: theme.muted, fontSize: 12 },
+    input: { minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface, paddingHorizontal: 12, justifyContent: "center", color: theme.ink, fontSize: 15 },
+    inputText: { color: theme.ink, fontSize: 15 },
+    selectInput: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+    choiceBackdrop: { flex: 1, justifyContent: "center", alignItems: "center", padding: 20, backgroundColor: theme.scrim },
+    optionsMenu: { width: "100%", maxWidth: 360, padding: 12, borderRadius: 14, backgroundColor: theme.surface, ...theme.shadow },
+    choiceHeading: { color: theme.ink, fontSize: 16, fontWeight: "700", padding: 12 },
+    option: { minHeight: 42, justifyContent: "center", paddingHorizontal: 12, backgroundColor: theme.surface },
+    optionPressed: { backgroundColor: theme.chip },
+    multiline: { minHeight: 90, textAlignVertical: "top", paddingTop: 10 },
+    chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    locationTitle: { color: theme.onPrimary, fontSize: 18, fontWeight: "700" },
+    locationHelp: { color: theme.onPrimary, fontSize: 13, marginTop: 4 },
+    locationBody: { gap: 12, marginTop: 12 },
+    locationButton: { alignSelf: "flex-start", minHeight: 40, justifyContent: "center", paddingHorizontal: 13, borderRadius: 20, backgroundColor: theme.primarySubtle, borderWidth: 1, borderColor: theme.line },
+    locationButtonText: { color: theme.primaryText, fontSize: 13, fontWeight: "700" },
+    locationNoticeError: { color: theme.danger, fontSize: 12 },
+    map: { height: 280, borderRadius: 14, overflow: "hidden" },
+    error: { color: theme.danger, backgroundColor: theme.dangerSubtle, borderRadius: 8, padding: 10, fontSize: 13 },
+    modalScrim: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: theme.scrim, alignItems: "center", justifyContent: "center", padding: 16 },
+    modal: { width: "100%", maxWidth: 460, backgroundColor: theme.surface, borderRadius: 18, padding: 16, gap: 12, ...theme.shadow },
+    modalTitle: { color: theme.ink, fontSize: 18, fontWeight: "700" },
+    modeRow: { flexDirection: "row", gap: 8 },
+    mode: { flex: 1, minHeight: 40, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: theme.chip },
+    modeOn: { backgroundColor: theme.primary },
+    modeText: { color: theme.chipText, fontWeight: "700" },
+    modeTextOn: { color: theme.onPrimary },
+    whenFields: { gap: 8 },
+    modalActions: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+    clear: { color: theme.primaryText, fontWeight: "700" },
+  });
+}

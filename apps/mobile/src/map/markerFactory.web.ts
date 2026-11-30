@@ -1,6 +1,6 @@
 import type { Map as MapLibreMap, Marker as MapLibreMarker } from "maplibre-gl";
 import type { HappengoMapProps, MapMarker } from "./types";
-import { centeredAuraPosition, INCIDENT_MARKER_COLOR, incidentMarkerSymbol, LIVE_AURA_SIZE, liveAuraMode, MARKER_PIN_SIZE, markerColor } from "./markerStyle";
+import { centeredAuraPosition, EVENT_MARKER_COLOR, INCIDENT_MARKER_COLOR, incidentMarkerSymbol, LIVE_AURA_COLOR, LIVE_AURA_SIZE, liveAuraMode, MARKER_PIN_SIZE, MARKER_STROKE_COLOR } from "./markerStyle";
 
 type MapLibreModule = typeof import("maplibre-gl");
 
@@ -35,11 +35,12 @@ export function createWebMarker(
   const auraPosition = centeredAuraPosition(pinLeft, pinTop);
   aura.style.cssText = `position:absolute;left:${auraPosition.left}px;top:${auraPosition.top}px;width:${LIVE_AURA_SIZE}px;height:${LIVE_AURA_SIZE}px;border-radius:50%;pointer-events:none;`;
   const pin = documentRef.createElement("span");
-  pin.style.cssText = `position:absolute;left:${pinLeft}px;top:${pinTop}px;width:${MARKER_PIN_SIZE}px;height:${MARKER_PIN_SIZE}px;box-sizing:border-box;background:${item.kind === "incident" ? INCIDENT_MARKER_COLOR : markerColor(item.mainTag)};border:2px solid white;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 6px rgba(0,0,0,.28);pointer-events:none;`;
+  const pinColor = item.kind === "incident" ? INCIDENT_MARKER_COLOR : EVENT_MARKER_COLOR;
+  pin.style.cssText = `position:absolute;left:${pinLeft}px;top:${pinTop}px;width:${MARKER_PIN_SIZE}px;height:${MARKER_PIN_SIZE}px;box-sizing:border-box;background:${pinColor};border:2px solid ${MARKER_STROKE_COLOR};border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 6px rgba(0,0,0,.28);pointer-events:none;`;
   if (item.kind === "incident") {
     const symbol = documentRef.createElement("span");
     symbol.textContent = incidentMarkerSymbol(item.incidentCategory);
-    symbol.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;transform:rotate(45deg);font-size:12px;color:white;";
+    symbol.style.cssText = `position:absolute;left:0;top:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;transform:rotate(45deg);font-size:12px;color:${MARKER_STROKE_COLOR};`;
     pin.append(symbol);
   }
   wrapper.append(aura, pin);
@@ -47,11 +48,11 @@ export function createWebMarker(
 
   if (liveAuraMode(item.happeningNow, reduceMotion) === "pulse") {
     aura.animate(
-      [{ boxShadow: "0 0 0 0 rgba(24,168,121,.45)" }, { boxShadow: "0 0 0 12px rgba(24,168,121,0)" }],
+      [{ boxShadow: `0 0 0 0 ${LIVE_AURA_COLOR}73` }, { boxShadow: `0 0 0 12px ${LIVE_AURA_COLOR}00` }],
       { duration: 1600, iterations: Infinity },
     );
   } else if (item.happeningNow) {
-    aura.style.boxShadow = "0 0 0 4px rgba(24,168,121,.35)";
+    aura.style.boxShadow = `0 0 0 4px ${LIVE_AURA_COLOR}59`;
   }
 
   return new maplibre.Marker({ element, anchor: "bottom" })

@@ -4,7 +4,8 @@ import { useRouter } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { fetchClient } from "@/api/client";
-import { theme } from "@/theme/theme";
+import { useThemedStyles } from "@/theme/ThemeProvider";
+import type { Palette } from "@/theme/theme";
 import { GradientButton } from "@/theme/ui";
 
 type QueueItem = {
@@ -22,6 +23,7 @@ type QueueItem = {
 
 export default function ModerationScreen() {
   const { t } = useTranslation();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const queryClient = useQueryClient();
   const [reasons, setReasons] = useState<Record<string, string>>({});
@@ -78,18 +80,20 @@ export default function ModerationScreen() {
   </ScrollView></View>;
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.page },
-  content: { padding: 20, gap: 14, width: "100%", maxWidth: 800, alignSelf: "center", paddingBottom: 48 },
-  back: { color: theme.brand, fontSize: 15, fontWeight: "700" },
-  title: { color: theme.ink, fontSize: 26, fontWeight: "800" },
-  card: { backgroundColor: "white", borderRadius: 16, padding: 16, gap: 10, ...theme.shadow },
-  heading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  itemTitle: { color: theme.ink, fontSize: 18, fontWeight: "800", flexShrink: 1 },
-  priority: { color: "#9a3412", backgroundColor: "#ffedd5", borderRadius: 10, overflow: "hidden", paddingHorizontal: 9, paddingVertical: 5, fontSize: 12, fontWeight: "800" },
-  description: { color: theme.ink, lineHeight: 21 },
-  meta: { color: theme.muted },
-  resolved: { color: "#047857", fontWeight: "700" },
-  input: { minHeight: 44, borderWidth: 1, borderColor: theme.line, borderRadius: 10, paddingHorizontal: 12, color: theme.ink },
-  error: { color: theme.danger },
-});
+function createStyles(theme: Palette) {
+  return StyleSheet.create({
+    screen: { flex: 1, backgroundColor: theme.page },
+    content: { padding: 20, gap: 14, width: "100%", maxWidth: 800, alignSelf: "center", paddingBottom: 48 },
+    back: { color: theme.primaryText, fontSize: 15, fontWeight: "700" },
+    title: { color: theme.ink, fontSize: 26, fontWeight: "800" },
+    card: { backgroundColor: theme.surface, borderRadius: 16, padding: 16, gap: 10, ...theme.shadow },
+    heading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+    itemTitle: { color: theme.ink, fontSize: 18, fontWeight: "800", flexShrink: 1 },
+    priority: { color: theme.incidentText, backgroundColor: theme.incidentSubtle, borderRadius: 10, overflow: "hidden", paddingHorizontal: 9, paddingVertical: 5, fontSize: 12, fontWeight: "800" },
+    description: { color: theme.ink, lineHeight: 21 },
+    meta: { color: theme.muted },
+    resolved: { color: theme.success, fontWeight: "700" },
+    input: { minHeight: 44, borderWidth: 1, borderColor: theme.line, borderRadius: 10, paddingHorizontal: 12, color: theme.ink, backgroundColor: theme.surface },
+    error: { color: theme.danger },
+  });
+}

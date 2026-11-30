@@ -4,7 +4,8 @@ import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { mocksEnabled } from "@/mocks/config";
 import { Wordmark } from "@/brand/Wordmark";
-import { theme } from "@/theme/theme";
+import { useTheme, useThemedStyles, wordmarkVariant } from "@/theme/ThemeProvider";
+import type { Palette } from "@/theme/theme";
 import { auth } from "./auth0";
 import { SignInButton } from "./SignInButton";
 
@@ -13,6 +14,8 @@ export function CreateSignInGate({ message, children }: { message: string; child
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const router = useRouter();
   const { t } = useTranslation();
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   useEffect(() => {
     if (demo) return;
@@ -31,7 +34,7 @@ export function CreateSignInGate({ message, children }: { message: string; child
           <Pressable accessibilityRole="button" onPress={() => router.back()}>
             <Text style={styles.back}>‹ {t("eventDetail.back")}</Text>
           </Pressable>
-          <Wordmark variant="dark" />
+          <Wordmark variant={wordmarkVariant(theme)} />
           <Text accessibilityRole="header" style={styles.heading}>{message}</Text>
           <SignInButton onSignedIn={() => setSignedIn(true)} />
         </View>
@@ -40,9 +43,11 @@ export function CreateSignInGate({ message, children }: { message: string; child
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, justifyContent: "center", alignItems: "center", padding: 20, backgroundColor: theme.page },
-  card: { width: "100%", maxWidth: 460, padding: 20, gap: 12, borderRadius: 18, backgroundColor: "white", ...theme.shadow },
-  heading: { color: theme.ink, fontSize: 20, fontWeight: "700" },
-  back: { color: theme.brand, fontWeight: "700" },
-});
+function createStyles(theme: Palette) {
+  return StyleSheet.create({
+    screen: { flex: 1, justifyContent: "center", alignItems: "center", padding: 20, backgroundColor: theme.navy },
+    card: { width: "100%", maxWidth: 460, padding: 20, gap: 12, borderRadius: 18, backgroundColor: theme.surface, ...theme.shadow },
+    heading: { color: theme.ink, fontSize: 20, fontWeight: "700" },
+    back: { color: theme.primaryText, fontWeight: "700" },
+  });
+}

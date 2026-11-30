@@ -7,7 +7,8 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { fetchClient } from "@/api/client";
 import { auth } from "@/auth";
 import { mocksEnabled } from "@/mocks/config";
-import { theme } from "@/theme/theme";
+import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
+import type { Palette } from "@/theme/theme";
 import { GradientButton } from "@/theme/ui";
 import { ReportAction } from "@/reports/ReportAction";
 import type { components } from "@happengo/api-client";
@@ -16,6 +17,8 @@ type Vote = Exclude<components["schemas"]["IncidentVoteValue"], null>;
 
 export default function IncidentDetailScreen() {
   const { t, i18n } = useTranslation();
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const queryClient = useQueryClient();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -64,7 +67,7 @@ export default function IncidentDetailScreen() {
         {!incident.isActive ? <View accessibilityRole="alert" style={styles.closed}><Text style={styles.closedText}>{t("incidents.closed")}</Text></View> : null}
         <View style={styles.card}>
           <View style={styles.titleRow}>
-            <View style={styles.icon}><Ionicons name={incident.category === "fire" ? "flame" : incident.category === "traffic_collision" ? "car-sport" : "alert-circle"} size={28} color="#c2410c" /></View>
+            <View style={styles.icon}><Ionicons name={incident.category === "fire" ? "flame" : incident.category === "traffic_collision" ? "car-sport" : "alert-circle"} size={28} color={theme.incident} /></View>
             <Text style={styles.title}>{t(`incidents.categories.${incident.category}`)}</Text>
           </View>
           <Text style={styles.description}>{incident.description}</Text>
@@ -87,7 +90,10 @@ export default function IncidentDetailScreen() {
   </View>;
 }
 
-function Fact({ label, children }: { label: string; children: string }) { return <View style={styles.fact}><Text style={styles.factLabel}>{label}</Text><Text style={styles.factValue}>{children}</Text></View>; }
+function Fact({ label, children }: { label: string; children: string }) {
+  const styles = useThemedStyles(createStyles);
+  return <View style={styles.fact}><Text style={styles.factLabel}>{label}</Text><Text style={styles.factValue}>{children}</Text></View>;
+}
 function relative(value: string, locale: string): string {
   const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(value)) / 60_000));
   const fmt = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
@@ -97,30 +103,32 @@ function relative(value: string, locale: string): string {
   return fmt.format(-Math.floor(hours / 24), "day");
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.page },
-  content: { padding: 20, gap: 14, width: "100%", maxWidth: 760, alignSelf: "center", paddingBottom: 40 },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
-  back: { color: theme.brand, fontSize: 15, fontWeight: "700" },
-  card: { backgroundColor: "white", borderRadius: 18, padding: 18, gap: 13, ...theme.shadow },
-  titleRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  icon: { width: 52, height: 52, borderRadius: 15, backgroundColor: "#ffedd5", alignItems: "center", justifyContent: "center" },
-  title: { color: "#9a3412", fontSize: 24, fontWeight: "800" },
-  description: { color: theme.ink, fontSize: 16, lineHeight: 23 },
-  meta: { color: theme.muted, fontSize: 14 },
-  separator: { height: 1, backgroundColor: theme.line },
-  fact: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  factLabel: { color: theme.muted, fontSize: 14 },
-  factValue: { color: theme.ink, fontSize: 14, fontWeight: "600" },
-  voteRow: { flexDirection: "row", gap: 10, marginTop: 4 },
-  vote: { flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", backgroundColor: "#fff7ed", borderWidth: 1, borderColor: "#fed7aa", borderRadius: 12 },
-  voteSelected: { backgroundColor: "#c2410c", borderColor: "#c2410c" },
-  voteText: { color: "#9a3412", fontWeight: "800" },
-  voteTextSelected: { color: "white" },
-  closeButton: { alignItems: "center", minHeight: 46, justifyContent: "center", borderRadius: 12, backgroundColor: "#fff0f0" },
-  closeText: { color: theme.danger, fontWeight: "800" },
-  closed: { padding: 14, backgroundColor: "#f2f0f6", borderRadius: 12 },
-  closedText: { color: theme.muted, fontWeight: "800" },
-  error: { color: theme.danger },
-  muted: { color: theme.muted },
-});
+function createStyles(theme: Palette) {
+  return StyleSheet.create({
+    screen: { flex: 1, backgroundColor: theme.page },
+    content: { padding: 20, gap: 14, width: "100%", maxWidth: 760, alignSelf: "center", paddingBottom: 40 },
+    center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
+    back: { color: theme.primaryText, fontSize: 15, fontWeight: "700" },
+    card: { backgroundColor: theme.surface, borderRadius: 18, padding: 18, gap: 13, ...theme.shadow },
+    titleRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+    icon: { width: 52, height: 52, borderRadius: 15, backgroundColor: theme.incidentSubtle, alignItems: "center", justifyContent: "center" },
+    title: { color: theme.incidentText, fontSize: 24, fontWeight: "800" },
+    description: { color: theme.ink, fontSize: 16, lineHeight: 23 },
+    meta: { color: theme.muted, fontSize: 14 },
+    separator: { height: 1, backgroundColor: theme.line },
+    fact: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+    factLabel: { color: theme.muted, fontSize: 14 },
+    factValue: { color: theme.ink, fontSize: 14, fontWeight: "600" },
+    voteRow: { flexDirection: "row", gap: 10, marginTop: 4 },
+    vote: { flex: 1, minHeight: 48, alignItems: "center", justifyContent: "center", backgroundColor: theme.incidentSubtle, borderWidth: 1, borderColor: theme.incidentLine, borderRadius: 12 },
+    voteSelected: { backgroundColor: theme.incident, borderColor: theme.incident },
+    voteText: { color: theme.incidentText, fontWeight: "800" },
+    voteTextSelected: { color: theme.onIncident },
+    closeButton: { alignItems: "center", minHeight: 46, justifyContent: "center", borderRadius: 12, backgroundColor: theme.dangerSubtle },
+    closeText: { color: theme.danger, fontWeight: "800" },
+    closed: { padding: 14, backgroundColor: theme.surfaceMuted, borderRadius: 12 },
+    closedText: { color: theme.muted, fontWeight: "800" },
+    error: { color: theme.danger },
+    muted: { color: theme.muted },
+  });
+}

@@ -11,12 +11,13 @@ import { auth } from "@/auth";
 import { SessionSignInDialog } from "@/auth/SessionSignInDialog";
 import { isDemoBuild, mocksEnabled } from "@/mocks/config";
 import { enableMocks } from "@/mocks/enable";
+import { ThemeProvider, useThemedStyles } from "@/theme/ThemeProvider";
+import type { Palette } from "@/theme/theme";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 if (!isDemoBuild()) WebBrowser.maybeCompleteAuthSession();
 
 export default function RootLayout() {
-  const { t } = useTranslation();
   const [queryClient] = useState(() => new QueryClient());
   const [ready, setReady] = useState(!mocksEnabled());
   const [languageReady, setLanguageReady] = useState(false);
@@ -68,28 +69,40 @@ export default function RootLayout() {
   if (!ready || !languageReady) return null;
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <View style={styles.root}>
-        {demo ? <Text accessibilityRole="text" style={styles.demoBanner}>{t("demo.notice")}</Text> : null}
-        <View style={styles.stack}>
-          <Stack screenOptions={{ headerShown: false }} />
-        </View>
-        <SessionSignInDialog />
-      </View>
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <AppShell demo={demo} />
+      </QueryClientProvider>
+    </ThemeProvider>
   );
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1 },
-  stack: { flex: 1 },
-  demoBanner: {
-    backgroundColor: "#fff4d6",
-    color: "#624314",
-    fontSize: 13,
-    fontWeight: "600",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    textAlign: "center",
-  },
-});
+function AppShell({ demo }: { demo: boolean }) {
+  const { t } = useTranslation();
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View style={styles.root}>
+      {demo ? <Text accessibilityRole="text" style={styles.demoBanner}>{t("demo.notice")}</Text> : null}
+      <View style={styles.stack}>
+        <Stack screenOptions={{ headerShown: false }} />
+      </View>
+      <SessionSignInDialog />
+    </View>
+  );
+}
+
+function createStyles(theme: Palette) {
+  return StyleSheet.create({
+    root: { flex: 1, backgroundColor: theme.page },
+    stack: { flex: 1 },
+    demoBanner: {
+      backgroundColor: theme.warningSubtle,
+      color: theme.warning,
+      fontSize: 13,
+      fontWeight: "600",
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      textAlign: "center",
+    },
+  });
+}

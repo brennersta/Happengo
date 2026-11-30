@@ -15,7 +15,8 @@ import { Map } from "@/map/Map";
 import { mapStyleUrl, TALLINN } from "@/map/config";
 import { requestDeviceLocation } from "@/map/deviceLocation";
 import type { LngLat, MapFocus } from "@/map/types";
-import { theme } from "@/theme/theme";
+import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
+import type { Palette } from "@/theme/theme";
 import { GradientButton } from "@/theme/ui";
 import type { components } from "@happengo/api-client";
 
@@ -33,6 +34,8 @@ export default function CreateIncidentScreen() {
 
 function CreateIncidentForm() {
   const { t, i18n } = useTranslation();
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const queryClient = useQueryClient();
   const [category, setCategory] = useState<Category>("fire");
@@ -142,7 +145,7 @@ function CreateIncidentForm() {
           setError(null);
         }} />
         <Pressable accessibilityRole="button" disabled={locating || resolvingAddress} onPress={() => void locateMe()} style={styles.locateButton}>
-          {locating ? <Ionicons name="locate" size={17} color={theme.brand} /> : <Ionicons name="locate-outline" size={17} color={theme.brand} />}
+          {locating ? <Ionicons name="locate" size={17} color={theme.primaryText} /> : <Ionicons name="locate-outline" size={17} color={theme.primaryText} />}
           <Text style={styles.locateText}>{locating ? t("incidents.locating") : t("incidents.useCurrentLocation")}</Text>
         </Pressable>
         {resolvingAddress ? <Text style={styles.helper}>{t("incidents.resolvingAddress")}</Text> : null}
@@ -156,24 +159,26 @@ function CreateIncidentForm() {
   </KeyboardAvoidingView>;
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.page },
-  content: { padding: 20, gap: 14, width: "100%", maxWidth: 900, alignSelf: "center", paddingBottom: 40 },
-  back: { color: theme.brand, fontSize: 15, fontWeight: "700" },
-  heading: { color: theme.ink, fontSize: 28, fontWeight: "800" },
-  demo: { color: "#624314", backgroundColor: "#fff4d6", borderRadius: 10, padding: 12, fontSize: 13 },
-  card: { backgroundColor: "white", borderRadius: 18, padding: 16, gap: 10, ...theme.shadow },
-  label: { color: theme.ink, fontSize: 14, fontWeight: "700" },
-  row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  category: { borderWidth: 1, borderColor: "#fed7aa", backgroundColor: "#fff7ed", paddingHorizontal: 12, paddingVertical: 9, borderRadius: 18 },
-  categorySelected: { backgroundColor: "#c2410c", borderColor: "#c2410c" },
-  categoryText: { color: "#9a3412", fontWeight: "700" },
-  categoryTextSelected: { color: "white" },
-  input: { borderWidth: 1, borderColor: theme.line, borderRadius: 10, padding: 12, color: theme.ink, fontSize: 15 },
-  multiline: { minHeight: 100, textAlignVertical: "top" },
-  helper: { color: theme.muted, fontSize: 12 },
-  map: { height: 300, overflow: "hidden", borderRadius: 14 },
-  locateButton: { alignSelf: "flex-start", minHeight: 40, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 13, borderRadius: 20, backgroundColor: "#f4f2fb", borderWidth: 1, borderColor: theme.line },
-  locateText: { color: theme.brand, fontSize: 13, fontWeight: "700" },
-  error: { color: theme.danger, backgroundColor: "#fff0f0", borderRadius: 8, padding: 10, fontSize: 13 },
-});
+function createStyles(theme: Palette) {
+  return StyleSheet.create({
+    screen: { flex: 1, backgroundColor: theme.page },
+    content: { padding: 20, gap: 14, width: "100%", maxWidth: 900, alignSelf: "center", paddingBottom: 40 },
+    back: { color: theme.primaryText, fontSize: 15, fontWeight: "700" },
+    heading: { color: theme.ink, fontSize: 28, fontWeight: "800" },
+    demo: { color: theme.warning, backgroundColor: theme.warningSubtle, borderRadius: 10, padding: 12, fontSize: 13 },
+    card: { backgroundColor: theme.surface, borderRadius: 18, padding: 16, gap: 10, ...theme.shadow },
+    label: { color: theme.ink, fontSize: 14, fontWeight: "700" },
+    row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    category: { borderWidth: 1, borderColor: theme.incidentLine, backgroundColor: theme.incidentSubtle, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 18 },
+    categorySelected: { backgroundColor: theme.incident, borderColor: theme.incident },
+    categoryText: { color: theme.incidentText, fontWeight: "700" },
+    categoryTextSelected: { color: theme.onIncident },
+    input: { borderWidth: 1, borderColor: theme.line, borderRadius: 10, padding: 12, color: theme.ink, backgroundColor: theme.surface, fontSize: 15 },
+    multiline: { minHeight: 100, textAlignVertical: "top" },
+    helper: { color: theme.muted, fontSize: 12 },
+    map: { height: 300, overflow: "hidden", borderRadius: 14 },
+    locateButton: { alignSelf: "flex-start", minHeight: 40, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 13, borderRadius: 20, backgroundColor: theme.primarySubtle, borderWidth: 1, borderColor: theme.line },
+    locateText: { color: theme.primaryText, fontSize: 13, fontWeight: "700" },
+    error: { color: theme.danger, backgroundColor: theme.dangerSubtle, borderRadius: 8, padding: 10, fontSize: 13 },
+  });
+}

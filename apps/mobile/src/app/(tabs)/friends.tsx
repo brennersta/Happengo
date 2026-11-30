@@ -7,11 +7,14 @@ import { fetchClient } from "@/api/client";
 import { auth } from "@/auth";
 import { friendInviteUrl, normalizeFriendTags } from "@/friends/friendTags";
 import { mocksEnabled } from "@/mocks/config";
-import { theme } from "@/theme/theme";
+import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
+import type { Palette } from "@/theme/theme";
 import { Chip, GradientButton } from "@/theme/ui";
 
 export default function FriendsScreen() {
   const { t } = useTranslation();
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const queryClient = useQueryClient();
   const isDemo = mocksEnabled();
@@ -166,23 +169,25 @@ export default function FriendsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.page },
-  content: { padding: 20, paddingBottom: 120, gap: 14, width: "100%", maxWidth: 760, alignSelf: "center" },
-  title: { color: theme.brand, fontSize: 32, fontWeight: "800" },
-  card: { backgroundColor: theme.card, borderRadius: 18, padding: 16, gap: 10, ...theme.shadow },
-  cardTitle: { color: theme.ink, fontSize: 18, fontWeight: "800" },
-  body: { color: theme.muted, fontSize: 14, lineHeight: 20 },
-  link: { color: theme.ink, fontSize: 14 },
-  actions: { flexDirection: "row", alignItems: "center", gap: 12, flexWrap: "wrap" },
-  secondary: { borderRadius: 12, backgroundColor: theme.chip, paddingHorizontal: 14, paddingVertical: 10 },
-  secondaryText: { color: theme.brand, fontWeight: "700" },
-  note: { color: theme.muted, fontSize: 13 },
-  heading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  name: { color: theme.ink, fontSize: 18, fontWeight: "800", flex: 1 },
-  remove: { color: theme.danger, fontWeight: "700" },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  addRow: { flexDirection: "row", gap: 8, alignItems: "center" },
-  input: { flex: 1, minHeight: 40, borderRadius: 12, backgroundColor: theme.page, paddingHorizontal: 12, color: theme.ink },
-  message: { paddingVertical: 24, gap: 12, alignItems: "center" },
-});
+function createStyles(theme: Palette) {
+  return StyleSheet.create({
+    screen: { flex: 1, backgroundColor: theme.page },
+    content: { padding: 20, paddingBottom: 120, gap: 14, width: "100%", maxWidth: 760, alignSelf: "center" },
+    title: { color: theme.primaryText, fontSize: 32, fontWeight: "800" },
+    card: { backgroundColor: theme.card, borderRadius: 18, padding: 16, gap: 10, ...theme.shadow },
+    cardTitle: { color: theme.ink, fontSize: 18, fontWeight: "800" },
+    body: { color: theme.muted, fontSize: 14, lineHeight: 20 },
+    link: { color: theme.ink, fontSize: 14 },
+    actions: { flexDirection: "row", alignItems: "center", gap: 12, flexWrap: "wrap" },
+    secondary: { borderRadius: 12, backgroundColor: theme.chip, paddingHorizontal: 14, paddingVertical: 10 },
+    secondaryText: { color: theme.primaryText, fontWeight: "700" },
+    note: { color: theme.muted, fontSize: 13 },
+    heading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+    name: { color: theme.ink, fontSize: 18, fontWeight: "800", flex: 1 },
+    remove: { color: theme.danger, fontWeight: "700" },
+    chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    addRow: { flexDirection: "row", gap: 8, alignItems: "center" },
+    input: { flex: 1, minHeight: 40, borderRadius: 12, backgroundColor: theme.page, paddingHorizontal: 12, color: theme.ink },
+    message: { paddingVertical: 24, gap: 12, alignItems: "center" },
+  });
+}

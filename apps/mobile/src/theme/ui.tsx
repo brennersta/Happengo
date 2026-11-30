@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { LinearGradient } from "expo-linear-gradient";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type AccessibilityState, type StyleProp, type ViewStyle } from "react-native";
 import { markerColor } from "@/map/markerStyle";
-import { theme } from "./theme";
+import { useThemedStyles, useTheme } from "./ThemeProvider";
+import { focusRing, type Palette } from "./theme";
 
 export function GradientButton({
   label,
@@ -19,16 +20,37 @@ export function GradientButton({
   accessibilityLabel?: string;
   accessibilityState?: AccessibilityState;
 }) {
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const [hovered, setHovered] = useState(false);
+  const [pressed, setPressed] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const fill = pressed ? theme.primaryPressed : hovered ? theme.primaryHover : theme.primary;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityState={accessibilityState} disabled={disabled || busy} onPress={onPress} style={[styles.gradientPress, (disabled || busy) && styles.disabled]}>
-      <LinearGradient colors={theme.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.gradientFill}>
-        {busy ? <ActivityIndicator color={theme.navy} /> : <Text style={styles.gradientText}>{label}</Text>}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={accessibilityState}
+      disabled={disabled || busy}
+      onPress={onPress}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={[styles.gradientPress, focused && focusRing(theme.focus), (disabled || busy) && styles.disabled]}
+    >
+      <LinearGradient colors={[fill, fill]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.gradientFill}>
+        {busy ? <ActivityIndicator color={theme.onPrimary} /> : <Text style={styles.gradientText}>{label}</Text>}
       </LinearGradient>
     </Pressable>
   );
 }
 
 export function GradientHeader({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   return (
     <LinearGradient colors={theme.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.header, style]}>
       {children}
@@ -47,31 +69,46 @@ export function Chip({
   onPress?: () => void;
   count?: number;
 }) {
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const [focused, setFocused] = useState(false);
   const text = typeof count === "number" ? `${label} ${count}` : label;
-  const style = [styles.chip, selected && styles.chipSelected];
+  const style = [styles.chip, selected && styles.chipSelected, focused && focusRing(theme.focus)];
   const labelStyle = [styles.chipText, selected && styles.chipTextSelected];
   if (!onPress) return <View style={style}><Text style={labelStyle}>{text}</Text></View>;
   return (
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: selected }} accessibilityLabel={text} onPress={onPress} style={style}>
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: selected }}
+      accessibilityLabel={text}
+      onPress={onPress}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={style}
+    >
       <Text style={labelStyle}>{text}</Text>
     </Pressable>
   );
 }
 
 export function CoverPlaceholder({ tag, style }: { tag?: string | null; style?: StyleProp<ViewStyle> }) {
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   const color = markerColor(tag);
-  return <LinearGradient colors={[color, theme.gradient[1]]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.cover, style]} />;
+  return <LinearGradient colors={[color, theme.primary]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.cover, style]} />;
 }
 
-const styles = StyleSheet.create({
-  gradientPress: { borderRadius: 12, overflow: "hidden" },
-  gradientFill: { minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 16, paddingVertical: 10 },
-  gradientText: { color: theme.navy, fontSize: 15, fontWeight: "700" },
-  disabled: { opacity: 0.6 },
-  header: { paddingHorizontal: 16, paddingVertical: 14 },
-  chip: { borderRadius: 16, backgroundColor: theme.chip, paddingHorizontal: 12, paddingVertical: 7 },
-  chipSelected: { backgroundColor: theme.primary },
-  chipText: { color: theme.chipText, fontSize: 13, fontWeight: "600" },
-  chipTextSelected: { color: theme.navy },
-  cover: { width: "100%", height: "100%" },
-});
+function createStyles(theme: Palette) {
+  return StyleSheet.create({
+    gradientPress: { borderRadius: 12, overflow: "hidden" },
+    gradientFill: { minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 16, paddingVertical: 10 },
+    gradientText: { color: theme.onPrimary, fontSize: 15, fontWeight: "700" },
+    disabled: { opacity: 0.6 },
+    header: { paddingHorizontal: 16, paddingVertical: 14 },
+    chip: { borderRadius: 16, backgroundColor: theme.chip, paddingHorizontal: 12, paddingVertical: 7 },
+    chipSelected: { backgroundColor: theme.primary },
+    chipText: { color: theme.chipText, fontSize: 13, fontWeight: "600" },
+    chipTextSelected: { color: theme.onPrimary },
+    cover: { width: "100%", height: "100%" },
+  });
+}

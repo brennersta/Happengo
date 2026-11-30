@@ -4,11 +4,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { fetchClient } from "@/api/client";
-import { theme } from "@/theme/theme";
+import { useThemedStyles } from "@/theme/ThemeProvider";
+import type { Palette } from "@/theme/theme";
 import { GradientButton } from "@/theme/ui";
 
 export default function AcceptFriendScreen() {
   const { t } = useTranslation();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const queryClient = useQueryClient();
   const { token } = useLocalSearchParams<{ token: string }>();
@@ -67,10 +69,12 @@ export default function AcceptFriendScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.page, alignItems: "center", justifyContent: "center", padding: 20 },
-  card: { width: "100%", maxWidth: 480, backgroundColor: theme.card, borderRadius: 18, padding: 20, gap: 14, ...theme.shadow },
-  title: { color: theme.ink, fontSize: 24, fontWeight: "800" },
-  body: { color: theme.muted, fontSize: 15, lineHeight: 22 },
-  error: { color: theme.danger },
-});
+function createStyles(theme: Palette) {
+  return StyleSheet.create({
+    screen: { flex: 1, backgroundColor: theme.page, alignItems: "center", justifyContent: "center", padding: 20 },
+    card: { width: "100%", maxWidth: 480, backgroundColor: theme.card, borderRadius: 18, padding: 20, gap: 14, ...theme.shadow },
+    title: { color: theme.ink, fontSize: 24, fontWeight: "800" },
+    body: { color: theme.muted, fontSize: 15, lineHeight: 22 },
+    error: { color: theme.danger },
+  });
+}

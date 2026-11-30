@@ -6,7 +6,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { auth, exchangeAuthorizationCode, loadDiscovery, auth0RequestConfig } from "./auth0";
 import { loadAuth0Configuration } from "./auth0Config";
 import { isDemoBuild } from "@/mocks/config";
-import { theme } from "@/theme/theme";
+import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
+import { focusRing, type Palette } from "@/theme/theme";
 
 export function SignInButton({ onSignedIn }: { onSignedIn?: () => void }) {
   if (isDemoBuild()) return null;
@@ -15,7 +16,10 @@ export function SignInButton({ onSignedIn }: { onSignedIn?: () => void }) {
 
 function Auth0SignInButton({ onSignedIn }: { onSignedIn?: () => void }) {
   const { t } = useTranslation();
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   const queryClient = useQueryClient();
+  const [focused, setFocused] = useState(false);
   const config = useMemo(() => loadAuth0Configuration(), []);
   const [discovery, setDiscovery] = useState<AuthSession.DiscoveryDocument | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -72,18 +76,22 @@ function Auth0SignInButton({ onSignedIn }: { onSignedIn?: () => void }) {
             onSignedIn?.();
           }).catch(() => setError(true)).finally(() => setProcessing(false));
         }}
-        style={[styles.button, disabled && styles.disabled]}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={[styles.button, focused && focusRing(theme.focus), disabled && styles.disabled]}
       >
-        {processing ? <ActivityIndicator color={theme.navy} /> : <Text style={styles.buttonText}>{t("auth.signIn")}</Text>}
+        {processing ? <ActivityIndicator color={theme.onPrimary} /> : <Text style={styles.buttonText}>{t("auth.signIn")}</Text>}
       </Pressable>
     </>
   );
 }
 
-const styles = StyleSheet.create({
-  muted: { color: "#69697d", fontSize: 14, lineHeight: 20 },
-  error: { color: "#a33333", fontSize: 13, lineHeight: 18 },
-  button: { minHeight: 46, alignItems: "center", justifyContent: "center", borderRadius: 11, backgroundColor: theme.primary, paddingHorizontal: 16, marginTop: 8 },
-  buttonText: { color: theme.navy, fontSize: 15, fontWeight: "700" },
-  disabled: { opacity: 0.5 },
-});
+function createStyles(theme: Palette) {
+  return StyleSheet.create({
+    muted: { color: theme.muted, fontSize: 14, lineHeight: 20 },
+    error: { color: theme.danger, fontSize: 13, lineHeight: 18 },
+    button: { minHeight: 46, alignItems: "center", justifyContent: "center", borderRadius: 11, backgroundColor: theme.primary, paddingHorizontal: 16, marginTop: 8 },
+    buttonText: { color: theme.onPrimary, fontSize: 15, fontWeight: "700" },
+    disabled: { opacity: 0.5 },
+  });
+}
