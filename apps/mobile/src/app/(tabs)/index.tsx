@@ -4,18 +4,22 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
+import { useScreenActive } from "@/navigation/useScreenActive";
 import { useTranslation } from "react-i18next";
 import { fetchClient } from "@/api/client";
 import { AddressSearch } from "@/geocoding/AddressSearch";
 import type { GeocodePlace } from "@/geocoding/photon";
 import { discoverQuery, emptyDiscoverFilters, type DiscoverFilters } from "@/events/discoverFilters";
 import { localTimeZone } from "@/events/createEventForm";
+import { attendanceView } from "@/events/attendanceCopy";
 import { displayAddress } from "@/events/displayAddress";
 import { isHappeningNow } from "@/events/liveState";
 import { bboxForBounds, formatEventTime, type MapEvent } from "@/events/mapEvents";
-import { Map } from "@/map/Map";
 import { MapMarkerPreview } from "@/map/MapMarkerPreview";
-import { TALLINN, mapStyleUrl } from "@/map/config";
+import { discoverMapHandlers, discoverMapStore } from "@/map/discoverMapStore";
+import { markerSignature } from "@/map/clusterMarkers";
+import { MapPopup } from "@/navigation/MapPopup";
+import { TALLINN } from "@/map/config";
 import { EVENT_TAGS } from "@/map/markerStyle";
 import type { MapBounds, MapFocus, MapMarker, MapPoint } from "@/map/types";
 import type { SavedMapView } from "@/map/mapView";
@@ -25,7 +29,7 @@ import { readSavedMapView, saveMapView } from "@/map/mapViewStorage";
 import { readGrantedDeviceLocation, requestDeviceLocation } from "@/map/deviceLocation";
 import { Wordmark } from "@/brand/Wordmark";
 import { LanguageSwitch } from "@/i18n/LanguageSwitch";
-import { brandChipPaddingX, brandChipPaddingY, chromeMotion, chromeRevealDelayMs, discoverChromeHidden, discoverCreateLabelFits, discoverFrame, discoverSearchCollapsed, phoneFilterBadgeVisible, phoneLayoutWidth, phoneMapChrome, safeEdge } from "@/map/discoverChrome";
+import { brandChipPaddingX, brandChipPaddingY, chromeMotion, chromeRevealDelayMs, controlEdge, discoverChromeHidden, discoverCreateLabelFits, discoverFrame, discoverSearchCollapsed, phoneFilterBadgeVisible, phoneLayoutWidth, phoneMapChrome, safeEdge } from "@/map/discoverChrome";
 import { useTheme, useThemedStyles, wordmarkVariant } from "@/theme/ThemeProvider";
 import { wideLayoutWidth, type Palette } from "@/theme/theme";
 import { Chip, CoverPlaceholder, GradientButton, GradientHeader } from "@/theme/ui";
@@ -40,6 +44,7 @@ export default function DiscoverScreen() {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
+  const discoverVisible = useScreenActive((path) => path === "/" || path === "/index");
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const wide = width >= wideLayoutWidth;
@@ -165,21 +170,56 @@ export default function DiscoverScreen() {
   }));
   const visibleMarkers = discoverKind === "events" ? markers : discoverKind === "incidents" ? incidentMarkers : [...markers, ...incidentMarkers];
   const activeCount = applied.tags.length + (applied.happeningNow ? 1 : 0) + (applied.when !== "now" ? 1 : 0);
-  const showMap = mode === "map" || wide;
+  const showMap = mode === "map";
   const showList = mode === "list";
-  const frame = discoverFrame(width, insets, wide, showList);
+  const frame = discoverFrame(width, insets, wide, false);
   const createLabel = `+ ${t("discover.create")}`;
   const showCreateText = wide || discoverCreateLabelFits(frame.contentWidth, createLabel);
   const collapseSearch = !wide && discoverSearchCollapsed(frame.contentWidth);
   const showSearchField = wide || !collapseSearch || searchOpen;
   const holdChrome = searchFocused || filtersOpen || createOptionsOpen;
   const phoneStack = phoneMapChrome(phone && showMap && Platform.OS === "web");
+  const markerKey = markerSignature(visibleMarkers);
+  const viewPublished = useRef(false);
+  useEffect(() => {
+    if (!initialView || viewPublished.current) return;
+    viewPublished.current = true;
+    discoverMapStore.set({ view: initialView });
+  }, [initialView]);
   const msSinceMoveEnd = gesture === "settling" ? 0 : null;
   const chromeHidden = phone && showMap && discoverChromeHidden({
     mapInteracting: gesture === "moving",
     holdOpen: holdChrome,
     msSinceMoveEnd,
   });
+  const selectMarker = useCallback((id: string, point: MapPoint) => {
+    setSelectedMarkerId(id);
+    setSelectedMarkerPosition(point);
+  }, []);
+  useEffect(() => {
+    discoverMapHandlers.onMapIdle = onMapIdle;
+    discoverMapHandlers.onMarkerPress = selectMarker;
+    discoverMapHandlers.onMarkerPositionChange = setSelectedMarkerPosition;
+    discoverMapHandlers.onUserMove = phone ? onUserMove : undefined;
+    return () => {
+      discoverMapHandlers.onMapIdle = undefined;
+      discoverMapHandlers.onMarkerPress = undefined;
+      discoverMapHandlers.onMarkerPositionChange = undefined;
+      discoverMapHandlers.onUserMove = undefined;
+    };
+  }, [onMapIdle, onUserMove, phone, selectMarker]);
+  useEffect(() => {
+    discoverMapStore.set({
+      markers: visibleMarkers,
+      focus,
+      selectedMarkerId,
+      navigationInset: showMap ? frame.zoom : null,
+      largeZoomControls: phone && showMap,
+      controlsHidden: chromeHidden,
+    });
+    // `markerKey` stands in for the marker list; `frame.zoom` is a fresh object each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chromeHidden, focus, markerKey, phone, selectedMarkerId, showMap]);
   const countReady = activeQuery.isFetched && (discoverKind === "events" || incidentsQuery.isFetched);
   const filterBadge = phoneFilterBadgeVisible(discoverKind, applied);
   useEffect(() => {
@@ -202,11 +242,6 @@ export default function DiscoverScreen() {
   function choosePlace(place: GeocodePlace) {
     setFocus({ longitude: place.longitude, latitude: place.latitude, key: Date.now() });
     if (!wide) setMode("map");
-  }
-
-  function selectMarker(id: string, point: MapPoint) {
-    setSelectedMarkerId(id);
-    setSelectedMarkerPosition(point);
   }
 
   function clearSelectedMarker() {
@@ -232,7 +267,7 @@ export default function DiscoverScreen() {
   }
 
   const toolbar = (
-      <View style={[styles.toolbar, showMap && [styles.toolbarFloat, { top: frame.toolbarTop, left: frame.toolbarLeft, right: frame.toolbarRight }], !showMap && styles.toolbarInline]} pointerEvents="box-none">
+      <View style={[styles.toolbar, showMap && [styles.toolbarFloat, { top: frame.toolbarTop, left: frame.toolbarLeft, right: frame.toolbarRight }], !showMap && styles.toolbarInline]} pointerEvents="box-none" {...discoverChromeProps()}>
         <View style={[styles.bar, wide && styles.barWide]}>
           {wide ? <AddressSearch center={center} onSelect={choosePlace} /> : null}
           {collapseSearch && !searchOpen ? (
@@ -302,10 +337,11 @@ export default function DiscoverScreen() {
   const phoneTop = phone ? (
     <Animated.View
       pointerEvents={chromeHidden ? "none" : "box-none"}
+      {...discoverChromeProps()}
       style={[
         styles.phoneTop,
         showMap ? styles.phoneTopFloat : styles.phoneTopInline,
-        { paddingTop: frame.top, paddingLeft: safeEdge(8, insets.left, "left"), paddingRight: safeEdge(8, insets.right, "right") },
+        { paddingTop: frame.top, paddingLeft: safeEdge(controlEdge, insets.left, "left"), paddingRight: safeEdge(controlEdge, insets.right, "right") },
         showMap ? chromeMotionStyle : null,
       ]}
     >
@@ -335,7 +371,7 @@ export default function DiscoverScreen() {
     </Animated.View>
   ) : null;
   const phoneControls = phone ? (
-    <Animated.View pointerEvents={chromeHidden ? "none" : "box-none"} style={[styles.phoneControls, fabMotionStyle]}>
+    <Animated.View pointerEvents={chromeHidden ? "none" : "box-none"} style={[styles.phoneControls, fabMotionStyle]} {...discoverChromeProps()}>
       {showMap ? (
         <View style={[styles.phoneLocateRow, { right: frame.locateRight, bottom: safeEdge(phoneStack.locateBottom, insets.bottom, "bottom"), maxWidth: Math.max(160, width - 28 - insets.left - insets.right) }]}>
           {locationDenied ? <Text accessibilityLiveRegion="polite" style={styles.locationMessage}>{t("discover.locationDenied")}</Text> : null}
@@ -382,6 +418,7 @@ export default function DiscoverScreen() {
     </Animated.View>
   ) : null;
 
+  if (!discoverVisible) return null;
   return (
     <View style={styles.screen}>
       {phone && !showMap ? phoneTop : null}
@@ -397,8 +434,7 @@ export default function DiscoverScreen() {
             const { width: nextWidth, height: nextHeight } = event.nativeEvent.layout;
             setMapSize((current) => current.width === nextWidth && current.height === nextHeight ? current : { width: nextWidth, height: nextHeight });
           }}>
-            {initialView ? <Map center={initialView.center} zoom={initialView.zoom} styleUrl={mapStyleUrl()} navigationInset={frame.zoom} largeZoomControls={phone} controlsHidden={chromeHidden} onUserMove={phone ? onUserMove : undefined} markers={visibleMarkers} focus={focus} onMapIdle={onMapIdle}
-              selectedMarkerId={selectedMarkerId} onMarkerPress={selectMarker} onMarkerPositionChange={setSelectedMarkerPosition} /> : <View style={styles.mapLoading}><ActivityIndicator /></View>}
+            {initialView ? null : <View style={styles.mapLoading}><ActivityIndicator /></View>}
             {selectedItem && selectedMarkerPosition ? <MapMarkerPreview item={selectedItem} now={now} position={selectedMarkerPosition} mapSize={mapSize} onClose={clearSelectedMarker} onOpen={() => {
               if (selectedItem.kind === "incident") router.push({ pathname: "/incidents/[id]" as never, params: { id: selectedItem.value.id } });
               else router.push({ pathname: "/events/[id]", params: { id: selectedItem.value.id } });
@@ -412,39 +448,43 @@ export default function DiscoverScreen() {
             </View> : null}
           </View>
         ) : null}
-        {showList ? (
-          <View style={[styles.listPane, !wide && styles.listFull]}>
-            <Text style={[styles.listHeading, !showMap && styles.listHeadingUnderBar]}>{t("discover.itemsNearYou", { count: items.length })}</Text>
-            {activeQuery.isError || (discoverKind !== "events" && incidentsQuery.isError) ? (
-              <View style={styles.message}>
-                <Text style={styles.errorText}>{activeQuery.isError ? t("discover.loadError") : t("incidents.loadError")}</Text>
-                <GradientButton label={t("discover.retry")} onPress={() => {
-                  if (activeQuery.isError) void activeQuery.refetch();
-                  if (discoverKind !== "events" && incidentsQuery.isError) void incidentsQuery.refetch();
-                }} />
-              </View>
-            ) : activeQuery.isLoading || incidentsQuery.isLoading ? (
-              <View style={styles.message}><ActivityIndicator /><Text style={styles.muted}>{t("discover.loading")}</Text></View>
-            ) : items.length === 0 ? (
-              <Text style={styles.muted}>{t(discoverKind === "incidents" ? "incidents.empty" : filtered ? "discover.noMatches" : "discover.empty")}</Text>
-            ) : (
-              <ScrollView contentContainerStyle={[styles.listContent, phone && styles.listContentPhone]}>
-                {items.map((item) => item.kind === "event" ? (
-                  <EventCard key={`event:${item.value.id}`} event={item.value} now={now} onPress={() => router.push({ pathname: "/events/[id]", params: { id: item.value.id } })} />
-                ) : (
-                  <IncidentCard key={`incident:${item.value.id}`} incident={item.value} onPress={() => router.push({ pathname: "/incidents/[id]" as never, params: { id: item.value.id } })} />
-                ))}
-              </ScrollView>
-            )}
-          </View>
-        ) : null}
       </View>
 
-      {createOptionsOpen ? <Pressable accessibilityRole="button" accessibilityLabel={t("createEvent.closeChoices")} onPress={() => setCreateOptionsOpen(false)} style={styles.createDismissLayer} /> : null}
+      {createOptionsOpen ? <Pressable accessibilityRole="button" accessibilityLabel={t("createEvent.closeChoices")} onPress={() => setCreateOptionsOpen(false)} style={styles.createDismissLayer} {...discoverChromeProps()} /> : null}
       {!phone && showMap ? <View pointerEvents="none" style={[styles.brandFloat, { top: frame.top, left: frame.left }]}><View style={styles.brandChip}><Wordmark variant={wordmarkVariant(theme)} /></View></View> : null}
       {!phone && showMap ? toolbar : null}
       {phone && showMap ? phoneTop : null}
-      {phoneControls}
+      {showMap ? phoneControls : null}
+      {showList ? (
+        <View style={[StyleSheet.absoluteFill, styles.listOverlay]}>
+          <MapPopup onClose={() => setMode("map")}>
+            <View style={[styles.listPane, styles.listFull]}>
+              <Text style={styles.listHeading}>{t("discover.itemsNearYou", { count: items.length })}</Text>
+              {activeQuery.isError || (discoverKind !== "events" && incidentsQuery.isError) ? (
+                <View style={styles.message}>
+                  <Text style={styles.errorText}>{activeQuery.isError ? t("discover.loadError") : t("incidents.loadError")}</Text>
+                  <GradientButton label={t("discover.retry")} onPress={() => {
+                    if (activeQuery.isError) void activeQuery.refetch();
+                    if (discoverKind !== "events" && incidentsQuery.isError) void incidentsQuery.refetch();
+                  }} />
+                </View>
+              ) : activeQuery.isLoading || incidentsQuery.isLoading ? (
+                <View style={styles.message}><ActivityIndicator /><Text style={styles.muted}>{t("discover.loading")}</Text></View>
+              ) : items.length === 0 ? (
+                <Text style={styles.muted}>{t(discoverKind === "incidents" ? "incidents.empty" : filtered ? "discover.noMatches" : "discover.empty")}</Text>
+              ) : (
+                <ScrollView contentContainerStyle={[styles.listContent, phone && styles.listContentPhone]}>
+                  {items.map((item) => item.kind === "event" ? (
+                    <EventCard key={`event:${item.value.id}`} event={item.value} now={now} onPress={() => router.push({ pathname: "/events/[id]", params: { id: item.value.id } })} />
+                  ) : (
+                    <IncidentCard key={`incident:${item.value.id}`} incident={item.value} onPress={() => router.push({ pathname: "/incidents/[id]" as never, params: { id: item.value.id } })} />
+                  ))}
+                </ScrollView>
+              )}
+            </View>
+          </MapPopup>
+        </View>
+      ) : null}
 
       {filtersOpen ? (
         <FilterDrawer
@@ -474,6 +514,7 @@ function EventCard({ event, now, onPress }: { event: MapEvent; now: number; onPr
   const styles = useThemedStyles(createStyles);
   const live = isHappeningNow(event.startAt, event.endAt, new Date(now));
   const address = displayAddress(event.address);
+  const attendance = attendanceView(event);
   return (
     <View style={styles.card}>
       <View style={styles.cardRow}>
@@ -485,11 +526,11 @@ function EventCard({ event, now, onPress }: { event: MapEvent; now: number; onPr
           </View>
           <Text style={styles.meta}>{formatEventTime(event, t("localeCode"))}</Text>
           <Text numberOfLines={1} style={styles.meta}>{address ?? t("discover.addressUnavailable")}</Text>
-          <Text style={styles.meta}>{t("eventDetail.attendingCount", { count: event.attendingCount })}</Text>
-          {event.friendsGoing && event.friendsGoing.count > 0 ? (
-            <View accessibilityRole="text" accessibilityLabel={t("discover.friendsGoingBadge", { count: event.friendsGoing.count })} style={styles.friendsBadge}>
+          <Text style={styles.meta}>{t("eventDetail.attendingCount", { count: attendance.attendingCount })}</Text>
+          {attendance.friendsGoing ? (
+            <View accessibilityRole="text" accessibilityLabel={t("discover.friendsGoingBadge", { count: attendance.friendsGoing.count })} style={styles.friendsBadge}>
               <Ionicons name="people-outline" size={13} color={theme.primaryText} />
-              <Text style={styles.friendsBadgeText}>{t("discover.friendsGoingBadge", { count: event.friendsGoing.count })}</Text>
+              <Text style={styles.friendsBadgeText}>{t("discover.friendsGoingBadge", { count: attendance.friendsGoing.count })}</Text>
             </View>
           ) : null}
         </View>
@@ -526,6 +567,10 @@ function relativeTime(value: string, locale: string): string {
   return formatter.format(-Math.floor(hours / 24), "day");
 }
 
+function discoverChromeProps() {
+  return Platform.OS === "web" ? { dataSet: { discoverChrome: "true" } } : {};
+}
+
 function FilterDrawer({
   presentation,
   draft,
@@ -552,7 +597,7 @@ function FilterDrawer({
   const styles = useThemedStyles(createStyles);
   const sheet = presentation === "sheet";
   return (
-    <View style={[styles.drawerScrim, sheet && styles.sheetScrim]}>
+    <View style={[styles.drawerScrim, sheet && styles.sheetScrim]} {...discoverChromeProps()}>
       <Pressable accessibilityLabel={t("discover.closeFilters")} style={styles.scrim} onPress={onClose} />
       <View accessibilityViewIsModal style={[styles.drawer, sheet && styles.sheet]}>
         <GradientHeader>
@@ -652,7 +697,7 @@ function useReduceMotion() {
 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.page },
+  screen: { flex: 1, backgroundColor: "transparent" },
   body: { flex: 1, flexDirection: "row" },
   mapPane: { flex: 1 },
   mapLoading: { flex: 1, alignItems: "center", justifyContent: "center" },
@@ -660,8 +705,9 @@ function createStyles(theme: Palette) {
   locateButton: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, borderRadius: 22, backgroundColor: theme.surface, ...theme.shadow },
   locateText: { color: theme.ink, fontSize: 14, fontWeight: "700", flexShrink: 1 },
   locationMessage: { maxWidth: 240, paddingVertical: 8, paddingHorizontal: 12, overflow: "hidden", borderRadius: 10, backgroundColor: theme.surface, color: theme.ink, fontSize: 13, ...theme.shadow },
+  listOverlay: { zIndex: 20 },
   listPane: { width: 420, maxWidth: "46%", backgroundColor: theme.surface, borderLeftWidth: 1, borderLeftColor: theme.line },
-  listFull: { width: "100%", maxWidth: "100%" },
+  listFull: { flex: 1, width: "100%", maxWidth: "100%", borderLeftWidth: 0 },
   listHeading: { color: theme.ink, fontSize: 20, fontWeight: "700", paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 },
   listHeadingUnderBar: { paddingTop: 8 },
   listContent: { padding: 16, paddingBottom: 110, gap: 12 },

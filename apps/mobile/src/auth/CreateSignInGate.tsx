@@ -7,6 +7,7 @@ import { Wordmark } from "@/brand/Wordmark";
 import { useTheme, useThemedStyles, wordmarkVariant } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
 import { auth } from "./auth0";
+import { usePopupSheet } from "@/navigation/MapPopup";
 import { SignInButton } from "./SignInButton";
 
 export function CreateSignInGate({ message, children }: { message: string; children: ReactNode }) {
@@ -14,6 +15,7 @@ export function CreateSignInGate({ message, children }: { message: string; child
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const router = useRouter();
   const { t } = useTranslation();
+  const sheet = usePopupSheet();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
 
@@ -31,9 +33,11 @@ export function CreateSignInGate({ message, children }: { message: string; child
     <View style={styles.screen}>
       {signedIn === null ? <ActivityIndicator /> : (
         <View style={styles.card}>
-          <Pressable accessibilityRole="button" onPress={() => router.back()}>
-            <Text style={styles.back}>‹ {t("eventDetail.back")}</Text>
-          </Pressable>
+          {sheet ? null : (
+            <Pressable accessibilityRole="button" onPress={() => router.back()}>
+              <Text style={styles.back}>‹ {t("eventDetail.back")}</Text>
+            </Pressable>
+          )}
           <Wordmark variant={wordmarkVariant(theme)} />
           <Text accessibilityRole="header" style={styles.heading}>{message}</Text>
           <SignInButton onSignedIn={() => setSignedIn(true)} />
@@ -45,7 +49,7 @@ export function CreateSignInGate({ message, children }: { message: string; child
 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
-    screen: { flex: 1, justifyContent: "center", alignItems: "center", padding: 20, backgroundColor: theme.navy },
+    screen: { flex: 1, justifyContent: "center", alignItems: "center", padding: 20, backgroundColor: "transparent" },
     card: { width: "100%", maxWidth: 460, padding: 20, gap: 12, borderRadius: 18, backgroundColor: theme.surface, ...theme.shadow },
     heading: { color: theme.ink, fontSize: 20, fontWeight: "700" },
     back: { color: theme.primaryText, fontWeight: "700" },

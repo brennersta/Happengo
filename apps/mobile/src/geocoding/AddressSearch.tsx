@@ -211,7 +211,7 @@ function createStyles(theme: Palette) {
       backgroundColor: theme.surface,
       paddingHorizontal: 14,
       color: theme.ink,
-      fontSize: 14,
+      fontSize: 16,
       borderWidth: 1,
       borderColor: theme.line,
     },

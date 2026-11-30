@@ -1,0 +1,47 @@
+import type { MapBounds, MapFocus, MapMarker, MapPoint } from "./types";
+import { DEFAULT_MAP_VIEW, type SavedMapView } from "./mapView";
+
+export type DiscoverMapHandlers = {
+  onMapIdle?: (bounds: MapBounds, zoom: number) => void;
+  onMarkerPress?: (id: string, point: MapPoint) => void;
+  onMarkerPositionChange?: (point: MapPoint) => void;
+  onUserMove?: (active: boolean) => void;
+};
+
+export type DiscoverMapSnapshot = {
+  view: SavedMapView | null;
+  markers: MapMarker[];
+  focus: MapFocus | null;
+  selectedMarkerId: string | null;
+  navigationInset: { bottom: number; right: number } | null;
+  largeZoomControls: boolean;
+  controlsHidden: boolean;
+};
+
+const listeners = new Set<() => void>();
+
+let snapshot: DiscoverMapSnapshot = {
+  view: DEFAULT_MAP_VIEW,
+  markers: [],
+  focus: null,
+  selectedMarkerId: null,
+  navigationInset: null,
+  largeZoomControls: false,
+  controlsHidden: false,
+};
+
+export const discoverMapHandlers: DiscoverMapHandlers = {};
+
+export const discoverMapStore = {
+  getSnapshot: () => snapshot,
+  subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  },
+  set(patch: Partial<DiscoverMapSnapshot>) {
+    snapshot = { ...snapshot, ...patch };
+    listeners.forEach((listener) => listener());
+  },
+};

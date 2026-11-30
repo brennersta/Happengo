@@ -31,6 +31,11 @@ export type HappengoMapProps = {
   controlsHidden?: boolean;
   /** True while the user is panning or zooming, false once the gesture ends. */
   onUserMove?: (active: boolean) => void;
+  /**
+   * When false, the map is a backdrop: no pan, zoom, or zoom buttons.
+   * Attribution stays available.
+   */
+  interactive?: boolean;
   markers?: MapMarker[];
   focus?: MapFocus | null;
   selectedMarkerId?: string | null;

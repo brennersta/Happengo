@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { useFocusEffect, useRouter } from "expo-router";
+import { useScreenActive } from "@/navigation/useScreenActive";
 import { useTranslation } from "react-i18next";
 import { auth } from "@/auth";
 import { fetchClient } from "@/api/client";
@@ -12,12 +13,14 @@ import { hasEnded, isHappeningNow } from "@/events/liveState";
 import { formatEventTime } from "@/events/mapEvents";
 import { useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
+import { MapPopup } from "@/navigation/MapPopup";
 import { Chip, CoverPlaceholder, GradientButton } from "@/theme/ui";
 
 type EventPeriod = "upcoming" | "past";
 
 export default function MyEventsScreen() {
   const { t } = useTranslation();
+  const active = useScreenActive((path) => path === "/my-events");
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -58,9 +61,10 @@ export default function MyEventsScreen() {
   }, [eventsQuery.data, now]);
   const filtered = groups[period];
 
+  if (!active) return null;
   return (
-    <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content}>
+    <MapPopup>
+      <ScrollView contentContainerStyle={styles.content} style={styles.screen}>
         <Text style={styles.title}>{t("tabs.myEvents")}</Text>
         <View style={styles.tabs}>
           <Pressable accessibilityRole="tab" accessibilityState={{ selected: period === "upcoming" }} onPress={() => setPeriod("upcoming")} style={[styles.tab, period === "upcoming" && styles.tabOn]}>
@@ -119,13 +123,13 @@ export default function MyEventsScreen() {
           </View>
         )}
       </ScrollView>
-    </View>
+    </MapPopup>
   );
 }
 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
-    screen: { flex: 1, backgroundColor: theme.page },
+    screen: { flex: 1, backgroundColor: "transparent" },
     content: { padding: 20, paddingBottom: 120, gap: 14, width: "100%", maxWidth: 1120, alignSelf: "center" },
     grid: { flexDirection: "row", flexWrap: "wrap", gap: 14 },
     title: { color: theme.primaryText, fontSize: 32, fontWeight: "800" },

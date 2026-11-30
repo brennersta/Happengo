@@ -11,6 +11,9 @@ import { auth } from "@/auth";
 import { SessionSignInDialog } from "@/auth/SessionSignInDialog";
 import { isDemoBuild, mocksEnabled } from "@/mocks/config";
 import { enableMocks } from "@/mocks/enable";
+import { DiscoverMapHost } from "@/map/DiscoverMapHost";
+import { AppTabBar } from "@/navigation/FloatingTabBar";
+import { isMapZoomTarget, webChromeCss, webViewportContent } from "@/navigation/webViewport";
 import { ThemeProvider, useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
 
@@ -75,8 +78,23 @@ export default function RootLayout() {
   useEffect(() => {
     if (Platform.OS !== "web" || typeof document === "undefined") return;
     const meta = document.querySelector('meta[name="viewport"]');
-    if (!(meta instanceof HTMLMetaElement) || meta.content.includes("viewport-fit=cover")) return;
-    meta.content = `${meta.content}, viewport-fit=cover`;
+    if (meta instanceof HTMLMetaElement) meta.content = webViewportContent;
+    if (!document.getElementById("happengo-web-chrome")) {
+      const style = document.createElement("style");
+      style.id = "happengo-web-chrome";
+      style.textContent = webChromeCss;
+      document.head.appendChild(style);
+    }
+    const blockPageZoom = (event: Event) => {
+      if (isMapZoomTarget(event.target)) return;
+      event.preventDefault();
+    };
+    document.addEventListener("gesturestart", blockPageZoom, { passive: false });
+    document.addEventListener("gesturechange", blockPageZoom, { passive: false });
+    return () => {
+      document.removeEventListener("gesturestart", blockPageZoom);
+      document.removeEventListener("gesturechange", blockPageZoom);
+    };
   }, []);
 
   if (!ready || !languageReady) return null;
@@ -97,7 +115,11 @@ function AppShell({ demo }: { demo: boolean }) {
     <View style={styles.root}>
       {demo ? <Text accessibilityRole="text" style={styles.demoBanner}>{t("demo.notice")}</Text> : null}
       <View style={styles.stack}>
-        <Stack screenOptions={{ headerShown: false }} />
+        <DiscoverMapHost />
+        <View style={StyleSheet.absoluteFill}>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "transparent" }, animation: "fade" }} />
+        </View>
+        <AppTabBar />
       </View>
       <SessionSignInDialog />
     </View>

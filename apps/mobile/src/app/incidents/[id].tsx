@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useScreenActive } from "@/navigation/useScreenActive";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -9,6 +10,7 @@ import { auth } from "@/auth";
 import { mocksEnabled } from "@/mocks/config";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
+import { MapPopup, usePopupSheet } from "@/navigation/MapPopup";
 import { GradientButton } from "@/theme/ui";
 import { ReportAction } from "@/reports/ReportAction";
 import type { components } from "@happengo/api-client";
@@ -16,7 +18,9 @@ import type { components } from "@happengo/api-client";
 type Vote = Exclude<components["schemas"]["IncidentVoteValue"], null>;
 
 export default function IncidentDetailScreen() {
+  const active = useScreenActive((path) => path.startsWith("/incidents/") && path !== "/incidents/create");
   const { t, i18n } = useTranslation();
+  const sheet = usePopupSheet();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
@@ -59,11 +63,12 @@ export default function IncidentDetailScreen() {
     },
   });
   const incident = incidentQuery.data;
-  return <View style={styles.screen}>
+  if (!active) return null;
+  return <MapPopup>
     {incidentQuery.isLoading ? <View style={styles.center}><ActivityIndicator /><Text style={styles.muted}>{t("incidents.loading")}</Text></View>
       : incidentQuery.isError || !incident ? <View style={styles.center}><Text style={styles.muted}>{t("incidents.notFound")}</Text><GradientButton label={t("discover.retry")} onPress={() => void incidentQuery.refetch()} /></View>
       : <ScrollView contentContainerStyle={styles.content}>
-        <Pressable accessibilityRole="button" onPress={() => router.back()}><Text style={styles.back}>‹ {t("eventDetail.back")}</Text></Pressable>
+        {sheet ? null : <Pressable accessibilityRole="button" onPress={() => router.back()}><Text style={styles.back}>‹ {t("eventDetail.back")}</Text></Pressable>}
         {!incident.isActive ? <View accessibilityRole="alert" style={styles.closed}><Text style={styles.closedText}>{t("incidents.closed")}</Text></View> : null}
         <View style={styles.card}>
           <View style={styles.titleRow}>
@@ -87,7 +92,7 @@ export default function IncidentDetailScreen() {
           {!incident.isReporter ? <ReportAction targetType="incident" targetId={incident.id} signedIn={signedIn || demo} /> : null}
         </View>
       </ScrollView>}
-  </View>;
+  </MapPopup>;
 }
 
 function Fact({ label, children }: { label: string; children: string }) {
@@ -105,7 +110,7 @@ function relative(value: string, locale: string): string {
 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
-    screen: { flex: 1, backgroundColor: theme.page },
+    screen: { flex: 1, backgroundColor: "transparent" },
     content: { padding: 20, gap: 14, width: "100%", maxWidth: 760, alignSelf: "center", paddingBottom: 40 },
     center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
     back: { color: theme.primaryText, fontSize: 15, fontWeight: "700" },

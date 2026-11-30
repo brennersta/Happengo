@@ -5,7 +5,8 @@ import { wordmarkSize } from "@/brand/Wordmark";
 export const locateControlBottom = 84;
 export const locateControlHeight = 44;
 export const zoomControlGap = 12;
-export const controlEdge = 16;
+/** Round controls stay clear of the screen edge, plus any safe-area inset. */
+export const controlEdge = 20;
 export const brandChipPaddingX = 10;
 export const brandChipPaddingY = 6;
 

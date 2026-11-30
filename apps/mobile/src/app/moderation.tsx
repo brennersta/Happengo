@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
+import { useScreenActive } from "@/navigation/useScreenActive";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { fetchClient } from "@/api/client";
 import { useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
+import { MapPopup, usePopupSheet } from "@/navigation/MapPopup";
 import { GradientButton } from "@/theme/ui";
 
 type QueueItem = {
@@ -22,7 +24,9 @@ type QueueItem = {
 };
 
 export default function ModerationScreen() {
+  const active = useScreenActive((path) => path === "/moderation");
   const { t } = useTranslation();
+  const sheet = usePopupSheet();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -61,8 +65,9 @@ export default function ModerationScreen() {
       await queryClient.invalidateQueries({ queryKey: ["moderation-queue"] });
     },
   });
-  return <View style={styles.screen}><ScrollView contentContainerStyle={styles.content}>
-    <Pressable accessibilityRole="button" onPress={() => router.back()}><Text style={styles.back}>‹ {t("eventDetail.back")}</Text></Pressable>
+  if (!active) return null;
+  return <MapPopup><ScrollView contentContainerStyle={styles.content} style={styles.screen}>
+    {sheet ? null : <Pressable accessibilityRole="button" onPress={() => router.back()}><Text style={styles.back}>‹ {t("eventDetail.back")}</Text></Pressable>}
     <Text style={styles.title}>{t("moderation.title")}</Text>
     {!isModerator ? <Text style={styles.meta}>{t("moderation.signIn")}</Text> : queue.isLoading ? <ActivityIndicator /> : queue.isError ? <Text accessibilityRole="alert" style={styles.error}>{t("moderation.error")}</Text>
       : queue.data?.length ? queue.data.map((item) => <View key={`${item.targetType}-${item.targetId}`} style={styles.card}>
@@ -77,12 +82,12 @@ export default function ModerationScreen() {
         </>}
       </View>) : <Text style={styles.meta}>{t("moderation.empty")}</Text>}
     {action.isError ? <Text accessibilityRole="alert" style={styles.error}>{t("moderation.actionError")}</Text> : null}
-  </ScrollView></View>;
+  </ScrollView></MapPopup>;
 }
 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
-    screen: { flex: 1, backgroundColor: theme.page },
+    screen: { flex: 1, backgroundColor: "transparent" },
     content: { padding: 20, gap: 14, width: "100%", maxWidth: 800, alignSelf: "center", paddingBottom: 48 },
     back: { color: theme.primaryText, fontSize: 15, fontWeight: "700" },
     title: { color: theme.ink, fontSize: 26, fontWeight: "800" },
@@ -93,7 +98,7 @@ function createStyles(theme: Palette) {
     description: { color: theme.ink, lineHeight: 21 },
     meta: { color: theme.muted },
     resolved: { color: theme.success, fontWeight: "700" },
-    input: { minHeight: 44, borderWidth: 1, borderColor: theme.line, borderRadius: 10, paddingHorizontal: 12, color: theme.ink, backgroundColor: theme.surface },
+    input: { minHeight: 44, borderWidth: 1, borderColor: theme.line, borderRadius: 10, paddingHorizontal: 12, color: theme.ink, backgroundColor: theme.surface, fontSize: 16 },
     error: { color: theme.danger },
   });
 }

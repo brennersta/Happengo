@@ -3,6 +3,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type AccessibilityState, type StyleProp, type ViewStyle } from "react-native";
 import { markerColor } from "@/map/markerStyle";
 import { useThemedStyles, useTheme } from "./ThemeProvider";
+import { useFocusVisible } from "./useFocusVisible";
 import { focusRing, type Palette } from "./theme";
 
 export function GradientButton({
@@ -24,7 +25,7 @@ export function GradientButton({
   const styles = useThemedStyles(createStyles);
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
-  const [focused, setFocused] = useState(false);
+  const focus = useFocusVisible();
   const fill = pressed ? theme.primaryPressed : hovered ? theme.primaryHover : theme.primary;
   return (
     <Pressable
@@ -37,9 +38,9 @@ export function GradientButton({
       onHoverOut={() => setHovered(false)}
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      style={[styles.gradientPress, focused && focusRing(theme.focus), (disabled || busy) && styles.disabled]}
+      onFocus={focus.onFocus}
+      onBlur={focus.onBlur}
+      style={[styles.gradientPress, focus.focusVisible && focusRing(theme.focus), (disabled || busy) && styles.disabled]}
     >
       <LinearGradient colors={[fill, fill]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.gradientFill}>
         {busy ? <ActivityIndicator color={theme.onPrimary} /> : <Text style={styles.gradientText}>{label}</Text>}
@@ -71,9 +72,9 @@ export function Chip({
 }) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
-  const [focused, setFocused] = useState(false);
+  const focus = useFocusVisible();
   const text = typeof count === "number" ? `${label} ${count}` : label;
-  const style = [styles.chip, selected && styles.chipSelected, focused && focusRing(theme.focus)];
+  const style = [styles.chip, selected && styles.chipSelected, focus.focusVisible && focusRing(theme.focus)];
   const labelStyle = [styles.chipText, selected && styles.chipTextSelected];
   if (!onPress) return <View style={style}><Text style={labelStyle}>{text}</Text></View>;
   return (
@@ -82,8 +83,8 @@ export function Chip({
       accessibilityState={{ checked: selected }}
       accessibilityLabel={text}
       onPress={onPress}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
+      onFocus={focus.onFocus}
+      onBlur={focus.onBlur}
       style={style}
     >
       <Text style={labelStyle}>{text}</Text>

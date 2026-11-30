@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
+import { useScreenActive } from "@/navigation/useScreenActive";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { auth } from "@/auth";
@@ -17,6 +18,7 @@ import { requestDeviceLocation } from "@/map/deviceLocation";
 import type { LngLat, MapFocus } from "@/map/types";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
+import { MapPopup, usePopupSheet } from "@/navigation/MapPopup";
 import { GradientButton } from "@/theme/ui";
 import type { components } from "@happengo/api-client";
 
@@ -25,10 +27,14 @@ const categories: Category[] = ["fire", "traffic_collision", "other"];
 
 export default function CreateIncidentScreen() {
   const { t } = useTranslation();
+  const active = useScreenActive((path) => path === "/incidents/create");
+  if (!active) return null;
   return (
-    <CreateSignInGate message={t("incidents.errors.signIn")}>
-      <CreateIncidentForm />
-    </CreateSignInGate>
+    <MapPopup>
+      <CreateSignInGate message={t("incidents.errors.signIn")}>
+        <CreateIncidentForm />
+      </CreateSignInGate>
+    </MapPopup>
   );
 }
 
@@ -36,6 +42,7 @@ function CreateIncidentForm() {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const sheet = usePopupSheet();
   const router = useRouter();
   const queryClient = useQueryClient();
   const [category, setCategory] = useState<Category>("fire");
@@ -118,7 +125,7 @@ function CreateIncidentForm() {
 
   return <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Pressable accessibilityRole="button" onPress={() => router.back()}><Text style={styles.back}>‹ {t("eventDetail.back")}</Text></Pressable>
+      {sheet ? null : <Pressable accessibilityRole="button" onPress={() => router.back()}><Text style={styles.back}>‹ {t("eventDetail.back")}</Text></Pressable>}
       <Text style={styles.heading}>{t("incidents.createTitle")}</Text>
       {demo ? <Text style={styles.demo}>{t("createEvent.demoNotice")}</Text> : null}
       <View style={styles.card}>
@@ -161,7 +168,7 @@ function CreateIncidentForm() {
 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
-    screen: { flex: 1, backgroundColor: theme.page },
+    screen: { flex: 1, backgroundColor: "transparent" },
     content: { padding: 20, gap: 14, width: "100%", maxWidth: 900, alignSelf: "center", paddingBottom: 40 },
     back: { color: theme.primaryText, fontSize: 15, fontWeight: "700" },
     heading: { color: theme.ink, fontSize: 28, fontWeight: "800" },
@@ -173,7 +180,7 @@ function createStyles(theme: Palette) {
     categorySelected: { backgroundColor: theme.incident, borderColor: theme.incident },
     categoryText: { color: theme.incidentText, fontWeight: "700" },
     categoryTextSelected: { color: theme.onIncident },
-    input: { borderWidth: 1, borderColor: theme.line, borderRadius: 10, padding: 12, color: theme.ink, backgroundColor: theme.surface, fontSize: 15 },
+    input: { borderWidth: 1, borderColor: theme.line, borderRadius: 10, padding: 12, color: theme.ink, backgroundColor: theme.surface, fontSize: 16 },
     multiline: { minHeight: 100, textAlignVertical: "top" },
     helper: { color: theme.muted, fontSize: 12 },
     map: { height: 300, overflow: "hidden", borderRadius: 14 },

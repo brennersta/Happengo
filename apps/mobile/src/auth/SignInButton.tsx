@@ -7,6 +7,7 @@ import { auth, exchangeAuthorizationCode, loadDiscovery, auth0RequestConfig } fr
 import { loadAuth0Configuration } from "./auth0Config";
 import { isDemoBuild } from "@/mocks/config";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
+import { useFocusVisible } from "@/theme/useFocusVisible";
 import { focusRing, type Palette } from "@/theme/theme";
 
 export function SignInButton({ onSignedIn }: { onSignedIn?: () => void }) {
@@ -19,7 +20,7 @@ function Auth0SignInButton({ onSignedIn }: { onSignedIn?: () => void }) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const queryClient = useQueryClient();
-  const [focused, setFocused] = useState(false);
+  const focus = useFocusVisible();
   const config = useMemo(() => loadAuth0Configuration(), []);
   const [discovery, setDiscovery] = useState<AuthSession.DiscoveryDocument | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -76,9 +77,9 @@ function Auth0SignInButton({ onSignedIn }: { onSignedIn?: () => void }) {
             onSignedIn?.();
           }).catch(() => setError(true)).finally(() => setProcessing(false));
         }}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        style={[styles.button, focused && focusRing(theme.focus), disabled && styles.disabled]}
+        onFocus={focus.onFocus}
+        onBlur={focus.onBlur}
+        style={[styles.button, focus.focusVisible && focusRing(theme.focus), disabled && styles.disabled]}
       >
         {processing ? <ActivityIndicator color={theme.onPrimary} /> : <Text style={styles.buttonText}>{t("auth.signIn")}</Text>}
       </Pressable>

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useScreenActive } from "@/navigation/useScreenActive";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import * as ExpoLinking from "expo-linking";
@@ -9,6 +10,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { fetchClient } from "@/api/client";
 import { auth } from "@/auth";
 import { mocksEnabled } from "@/mocks/config";
+import { attendanceView, friendsGoingMessage } from "@/events/attendanceCopy";
 import { detailFacts } from "@/events/detailFacts";
 import { displayAddress } from "@/events/displayAddress";
 import { isHappeningNow } from "@/events/liveState";
@@ -16,11 +18,14 @@ import { formatEventTime } from "@/events/mapEvents";
 import { formatRelativeRequestTime } from "@/events/relativeRequestTime";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
+import { MapPopup, usePopupSheet } from "@/navigation/MapPopup";
 import { Chip, CoverPlaceholder, GradientButton } from "@/theme/ui";
 import { ReportAction } from "@/reports/ReportAction";
 
 export default function EventDetailScreen() {
+  const active = useScreenActive((path) => path.startsWith("/events/") && path !== "/events/create");
   const { t, i18n } = useTranslation();
+  const sheet = usePopupSheet();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
@@ -129,6 +134,8 @@ export default function EventDetailScreen() {
   });
 
   const address = displayAddress(event?.address);
+  const attendance = event ? attendanceView(event) : null;
+  const friendsLine = attendance ? friendsGoingMessage((key, options) => t(key, options), attendance.friendsGoing) : null;
   const live = event ? !event.cancelledAt && isHappeningNow(event.startAt, event.endAt, new Date()) : false;
 
   async function shareEvent() {
@@ -136,8 +143,9 @@ export default function EventDetailScreen() {
     await Share.share({ message: url, url });
   }
 
+  if (!active) return null;
   return (
-    <View style={styles.screen}>
+    <MapPopup>
       {eventQuery.isLoading ? (
         <View style={styles.center}><ActivityIndicator /><Text style={styles.muted}>{t("eventDetail.loading")}</Text></View>
       ) : eventQuery.isError || !event ? (
@@ -146,10 +154,12 @@ export default function EventDetailScreen() {
           <GradientButton label={t("discover.retry")} onPress={() => void eventQuery.refetch()} />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
-          <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
-            <Text style={styles.backText}>‹ {t("eventDetail.back")}</Text>
-          </Pressable>
+        <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+          {sheet ? null : (
+            <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
+              <Text style={styles.backText}>‹ {t("eventDetail.back")}</Text>
+            </Pressable>
+          )}
           {event.cancelledAt ? (
             <View accessibilityRole="alert" style={styles.cancelledBanner}>
               <Text style={styles.cancelledBannerText}>{t("eventDetail.cancelledBanner")}</Text>
@@ -201,7 +211,7 @@ export default function EventDetailScreen() {
                   return <FactRow key={fact} icon="person-outline" label={t("eventDetail.host")} value={t("eventDetail.hostedByYou")} />;
                 }
                 if (fact === "attendees") {
-                  return <FactRow key={fact} icon="people-outline" label={t("eventDetail.attendees")} value={t("eventDetail.attendingCount", { count: event.attendingCount })} />;
+                  return <FactRow key={fact} icon="people-outline" label={t("eventDetail.attendees")} value={t("eventDetail.attendingCount", { count: attendance?.attendingCount ?? 0 })} />;
                 }
                 return (
                   <FactRow
@@ -213,18 +223,10 @@ export default function EventDetailScreen() {
                 );
               })}
             </View>
-            {event.friendsGoing && event.friendsGoing.count > 0 ? (
+            {friendsLine ? (
               <View accessibilityRole="text" style={styles.friendsGoing}>
                 <Ionicons name="people-outline" size={18} color={theme.primaryText} />
-                <Text style={styles.friendsGoingText}>
-                  {event.friendsGoing.count === 1
-                    ? event.friendsGoing.names[0]
-                      ? t("eventDetail.friendGoingOne", { name: event.friendsGoing.names[0] })
-                      : t("eventDetail.friendsGoingGeneric", { count: 1 })
-                    : event.friendsGoing.names[0]
-                      ? t("eventDetail.friendsGoingOthers", { name: event.friendsGoing.names[0], count: event.friendsGoing.count - 1 })
-                      : t("eventDetail.friendsGoingGeneric", { count: event.friendsGoing.count })}
-                </Text>
+                <Text style={styles.friendsGoingText}>{friendsLine}</Text>
               </View>
             ) : null}
             {event.isOwner && !event.cancelledAt ? (
@@ -290,7 +292,7 @@ export default function EventDetailScreen() {
           </View>
         </View>
       ) : null}
-    </View>
+    </MapPopup>
   );
 }
 
@@ -321,7 +323,7 @@ function FactRow({ icon, label, value, children }: {
 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
-    screen: { flex: 1, backgroundColor: theme.page },
+    screen: { flex: 1, minHeight: 0, backgroundColor: "transparent" },
     content: { padding: 20, gap: 14, width: "100%", maxWidth: 904, alignSelf: "center", paddingBottom: 40 },
     back: { alignSelf: "flex-start" },
     backText: { color: theme.primaryText, fontWeight: "700", fontSize: 15 },

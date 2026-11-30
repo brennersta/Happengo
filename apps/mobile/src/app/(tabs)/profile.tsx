@@ -1,23 +1,27 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
+import { useScreenActive } from "@/navigation/useScreenActive";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { auth } from "@/auth";
 import { SignInButton } from "@/auth/SignInButton";
 import { Wordmark } from "@/brand/Wordmark";
-import { useTheme, useThemedStyles, wordmarkVariant } from "@/theme/ThemeProvider";
-import { focusRing, type Palette } from "@/theme/theme";
 import { LanguageSwitch } from "@/i18n/LanguageSwitch";
+import { MapPopup } from "@/navigation/MapPopup";
+import { useTheme, useThemedStyles, wordmarkVariant } from "@/theme/ThemeProvider";
+import { useFocusVisible } from "@/theme/useFocusVisible";
+import { focusRing, type Palette } from "@/theme/theme";
 import { fetchClient } from "@/api/client";
 
 interface ProfileData { id: string; displayName: string | null; shareAttendanceWithFriends: boolean; isModerator: boolean }
 
 export default function ProfileScreen() {
   const { t } = useTranslation();
+  const active = useScreenActive((path) => path === "/profile");
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
-  const [nameFocused, setNameFocused] = useState(false);
+  const nameFocus = useFocusVisible();
   const queryClient = useQueryClient();
   const router = useRouter();
   const session = useQuery({
@@ -73,10 +77,11 @@ export default function ProfileScreen() {
   const nameValid = displayName.trim().length > 0 && displayName.trim().length <= 40;
   const nameChanged = Boolean(profile.data && displayName.trim() !== (profile.data.displayName ?? ""));
 
+  if (!active) return null;
   return (
-    <View style={[styles.screen, session.data !== true && styles.brandScreen]}>
-      <View style={styles.card}>
-        <Text style={styles.title}>{t("tabs.profile")}</Text>
+    <MapPopup>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <Text accessibilityRole="header" style={styles.title}>{t("tabs.profile")}</Text>
         {session.isPending ? null : session.data ? (
           <>
             {profile.isPending ? <Text style={styles.body}>{t("profile.loading")}</Text> : profile.isError ? (
@@ -89,11 +94,11 @@ export default function ProfileScreen() {
                   maxLength={40}
                   onChangeText={(value) => setDraft({ id: profile.data!.id, value })}
                   placeholder={t("profile.namePlaceholder")}
-                  onBlur={() => setNameFocused(false)}
-                  onFocus={() => setNameFocused(true)}
+                  onBlur={nameFocus.onBlur}
+                  onFocus={nameFocus.onFocus}
                   placeholderTextColor={theme.muted}
                   selectionColor={theme.primary}
-                  style={[styles.input, nameFocused && focusRing(theme.focus)]}
+                  style={[styles.input, nameFocus.focusVisible && focusRing(theme.focus)]}
                   value={displayName}
                 />
                 {saveName.isError ? <Text accessibilityRole="alert" style={styles.error}>{t("profile.saveError")}</Text> : null}
@@ -136,20 +141,18 @@ export default function ProfileScreen() {
             <LanguageSwitch />
           </>
         )}
-      </View>
-    </View>
+      </ScrollView>
+    </MapPopup>
   );
 }
 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
-    screen: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24, backgroundColor: theme.page },
-    brandScreen: { backgroundColor: theme.navy },
-    card: { width: "100%", maxWidth: 460, gap: 10, borderRadius: 18, backgroundColor: theme.surface, padding: 22, ...theme.shadow },
+    content: { padding: 22, paddingTop: 4, gap: 10 },
     title: { color: theme.ink, fontSize: 23, fontWeight: "700" },
     body: { color: theme.muted, fontSize: 15, lineHeight: 22 },
     label: { color: theme.ink, fontSize: 14, fontWeight: "600", marginTop: 8 },
-    input: { minHeight: 46, borderWidth: 1, borderColor: theme.line, borderRadius: 10, paddingHorizontal: 12, color: theme.ink, backgroundColor: theme.surface, fontSize: 15 },
+    input: { minHeight: 46, borderWidth: 1, borderColor: theme.line, borderRadius: 10, paddingHorizontal: 12, color: theme.ink, backgroundColor: theme.surface, fontSize: 16 },
     actionButton: { minHeight: 44, justifyContent: "center", alignItems: "center", borderRadius: 10, backgroundColor: theme.primary },
     actionText: { color: theme.onPrimary, fontWeight: "700" },
     disabled: { opacity: 0.45 },
