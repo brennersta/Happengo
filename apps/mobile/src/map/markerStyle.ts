@@ -26,11 +26,9 @@ export function markerColor(tag?: string | null): string {
   return tag && tag in EVENT_TAG_COLORS ? EVENT_TAG_COLORS[tag as EventTag] : NEUTRAL_MARKER_COLOR;
 }
 
-export function incidentMarkerSymbol(category?: "fire" | "traffic_collision" | "other"): string {
-  if (category === "fire") return "🔥";
-  if (category === "traffic_collision") return "🚗";
-  return "!";
-}
+/** Plain center of every pin. Category stays on the list and the detail sheet. */
+export const PIN_DOT_COLOR = "#FFFFFF";
+export const PIN_DOT_SIZE = 8;
 
 export type LiveAuraMode = "none" | "static" | "pulse";
 

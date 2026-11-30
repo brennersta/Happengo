@@ -3,7 +3,7 @@
 ## Decisions
 
 - Discover combines events and active incidents for the same visible map bounds; the type selector defaults to All.
-- Incident pins and cards use a warning color and category icon so they remain distinct from event pins.
+- Incident pins use a warning color, with a plain white center, so they remain distinct from coral event pins. The category icon stays on the card, the list, and the detail sheet.
 - Incident reports require a signed-in user, a category, a short description, and a selected location.
 - Reporter identity is never displayed. The API response only controls whether the current user can close their own report.
 - Incident votes are changeable and refresh the incident detail and Discover feed.

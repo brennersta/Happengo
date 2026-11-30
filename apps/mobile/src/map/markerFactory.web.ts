@@ -1,6 +1,6 @@
 import type { Map as MapLibreMap, Marker as MapLibreMarker } from "maplibre-gl";
 import type { HappengoMapProps, MapMarker } from "./types";
-import { centeredAuraPosition, EVENT_MARKER_COLOR, INCIDENT_MARKER_COLOR, incidentMarkerSymbol, LIVE_AURA_COLOR, LIVE_AURA_SIZE, liveAuraMode, MARKER_PIN_SIZE, MARKER_STROKE_COLOR } from "./markerStyle";
+import { centeredAuraPosition, EVENT_MARKER_COLOR, INCIDENT_MARKER_COLOR, LIVE_AURA_COLOR, LIVE_AURA_SIZE, liveAuraMode, MARKER_PIN_SIZE, MARKER_STROKE_COLOR, PIN_DOT_COLOR, PIN_DOT_SIZE } from "./markerStyle";
 
 type MapLibreModule = typeof import("maplibre-gl");
 
@@ -39,12 +39,10 @@ export function createWebMarker(
   const pin = documentRef.createElement("span");
   const pinColor = item.kind === "incident" ? INCIDENT_MARKER_COLOR : EVENT_MARKER_COLOR;
   pin.style.cssText = `position:absolute;left:${pinLeft}px;top:${pinTop}px;width:${MARKER_PIN_SIZE}px;height:${MARKER_PIN_SIZE}px;box-sizing:border-box;background:${pinColor};border:2px solid ${MARKER_STROKE_COLOR};border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 6px rgba(0,0,0,.28);pointer-events:none;`;
-  if (item.kind === "incident") {
-    const symbol = documentRef.createElement("span");
-    symbol.textContent = incidentMarkerSymbol(item.incidentCategory);
-    symbol.style.cssText = `position:absolute;left:0;top:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;transform:rotate(45deg);font-size:12px;color:${MARKER_STROKE_COLOR};`;
-    pin.append(symbol);
-  }
+  const dot = documentRef.createElement("span");
+  const dotInset = (MARKER_PIN_SIZE - PIN_DOT_SIZE) / 2;
+  dot.style.cssText = `position:absolute;left:${dotInset}px;top:${dotInset}px;width:${PIN_DOT_SIZE}px;height:${PIN_DOT_SIZE}px;border-radius:50%;background:${PIN_DOT_COLOR};pointer-events:none;`;
+  pin.append(dot);
   wrapper.append(aura, pin);
   element.append(wrapper);
 

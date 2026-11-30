@@ -3,7 +3,7 @@ import { AccessibilityInfo, Animated, StyleSheet, Text, View } from "react-nativ
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { HappengoMapProps, MapMarker } from "./types";
-import { centeredAuraPosition, EVENT_MARKER_COLOR, INCIDENT_MARKER_COLOR, incidentMarkerSymbol, LIVE_AURA_COLOR, LIVE_AURA_SIZE, liveAuraMode, MARKER_PIN_SIZE, MARKER_STROKE_COLOR } from "./markerStyle";
+import { centeredAuraPosition, EVENT_MARKER_COLOR, INCIDENT_MARKER_COLOR, LIVE_AURA_COLOR, LIVE_AURA_SIZE, liveAuraMode, MARKER_PIN_SIZE, MARKER_STROKE_COLOR, PIN_DOT_COLOR, PIN_DOT_SIZE } from "./markerStyle";
 import { anchorForMarker, clusterColors, clusterGroup, clusterMaxZoom, clusterTarget, createMarkerIndex, isClusterFeature, markerSignature, spiderOffsets } from "./clusterMarkers";
 
 const worldBounds: [number, number, number, number] = [-180, -85, 180, 85];
@@ -173,7 +173,7 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
 function PointMarker({ marker, longitude, latitude, onPress }: { marker: MapMarker; longitude: number; latitude: number; onPress: () => void }) {
   return (
     <Marker key={marker.id} id={marker.id} lngLat={[longitude, latitude]} anchor="bottom" onPress={onPress}>
-      <NativeMarker title={marker.title} mainTag={marker.mainTag} tagLabel={marker.tagLabel} happeningNow={marker.happeningNow} kind={marker.kind} incidentCategory={marker.incidentCategory} />
+              <NativeMarker title={marker.title} mainTag={marker.mainTag} tagLabel={marker.tagLabel} happeningNow={marker.happeningNow} kind={marker.kind} />
     </Marker>
   );
 }
@@ -181,15 +181,15 @@ function PointMarker({ marker, longitude, latitude, onPress }: { marker: MapMark
 const styles = StyleSheet.create({
   map: { flex: 1 },
   markerContainer: { position: "relative", width: nativeMarkerWidth, height: nativeMarkerHeight },
-  marker: { position: "absolute", top: nativePinTop, left: nativePinLeft, width: MARKER_PIN_SIZE, height: MARKER_PIN_SIZE, backgroundColor: MARKER_STROKE_COLOR, borderTopLeftRadius: 13, borderTopRightRadius: 13, borderBottomRightRadius: 13, borderBottomLeftRadius: 2, borderWidth: 2, borderColor: MARKER_STROKE_COLOR, transform: [{ rotate: "45deg" }] },
-  markerSymbol: { color: MARKER_STROKE_COLOR, fontSize: 11, fontWeight: "900", textAlign: "center", transform: [{ rotate: "-45deg" }] },
+  marker: { position: "absolute", top: nativePinTop, left: nativePinLeft, width: MARKER_PIN_SIZE, height: MARKER_PIN_SIZE, backgroundColor: MARKER_STROKE_COLOR, borderTopLeftRadius: 13, borderTopRightRadius: 13, borderBottomRightRadius: 13, borderBottomLeftRadius: 2, borderWidth: 2, borderColor: MARKER_STROKE_COLOR, alignItems: "center", justifyContent: "center", transform: [{ rotate: "45deg" }] },
+  markerDot: { width: PIN_DOT_SIZE, height: PIN_DOT_SIZE, borderRadius: PIN_DOT_SIZE / 2, backgroundColor: PIN_DOT_COLOR },
   aura: { position: "absolute", top: nativeAuraPosition.top, left: nativeAuraPosition.left, width: LIVE_AURA_SIZE, height: LIVE_AURA_SIZE, borderRadius: LIVE_AURA_SIZE / 2, backgroundColor: LIVE_AURA_COLOR },
   staticAura: { borderWidth: 3, borderColor: LIVE_AURA_COLOR, backgroundColor: "rgba(24,168,121,.14)" },
   cluster: { minWidth: 36, height: 36, paddingHorizontal: 8, borderRadius: 18, borderWidth: 2, borderColor: MARKER_STROKE_COLOR, alignItems: "center", justifyContent: "center" },
   clusterText: { fontSize: 14, fontWeight: "800" },
 });
 
-function NativeMarker({ title, mainTag, tagLabel, happeningNow, kind, incidentCategory }: { title: string; mainTag?: string | null; tagLabel?: string | null; happeningNow?: boolean; kind?: "event" | "incident"; incidentCategory?: "fire" | "traffic_collision" | "other" }) {
+function NativeMarker({ title, mainTag, tagLabel, happeningNow, kind }: { title: string; mainTag?: string | null; tagLabel?: string | null; happeningNow?: boolean; kind?: "event" | "incident" }) {
   const [progress] = useState(() => new Animated.Value(0));
   const [reduceMotion, setReduceMotion] = useState(false);
   useEffect(() => {
@@ -214,7 +214,7 @@ function NativeMarker({ title, mainTag, tagLabel, happeningNow, kind, incidentCa
     <View accessible accessibilityLabel={`${title}${tagLabel || mainTag ? `, ${tagLabel || mainTag}` : ""}${happeningNow ? ", happening now" : ""}`} style={styles.markerContainer}>
       {aura !== "none" ? <Animated.View style={[styles.aura, aura === "static" ? styles.staticAura : { transform: [{ scale }], opacity }]} /> : null}
       <View style={[styles.marker, { backgroundColor: kind === "incident" ? INCIDENT_MARKER_COLOR : EVENT_MARKER_COLOR }]}>
-        {kind === "incident" ? <Text style={styles.markerSymbol}>{incidentMarkerSymbol(incidentCategory)}</Text> : null}
+        <View style={styles.markerDot} />
       </View>
     </View>
   );
