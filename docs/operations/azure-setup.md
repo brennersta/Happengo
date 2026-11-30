@@ -10,7 +10,7 @@
 ## 2. Configure GitHub and Auth0
 
 1. Create the `azure-mvp` GitHub environment and restrict it to `main`. Add environment secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID` using the IDs from Azure.
-2. Add the environment variable `AZURE_RESOURCE_GROUP`. The deployment workflow and Bicep defaults set `Authentication:Authority` to `https://dev-equhw2rovyslke8n.eu.auth0.com/` and `Authentication:Audience` to `https://api.happengo`. The API audience is the Auth0 API identifier. The hosted API address is `https://api.happengo.app`.
+2. Add the environment variable `AZURE_RESOURCE_GROUP`. The deployment workflow and Bicep defaults set `Authentication:Authority` to `https://login.happengo.app/` and `Authentication:Audience` to `https://api.happengo`. The API audience is the Auth0 API identifier. The hosted API address is `https://api.happengo.app`.
 3. Leave `MODERATOR_USER_IDS` unset for no moderators. To enable moderation, set it to a JSON array of internal Happengo user IDs. The template maps these to indexed `Moderation__ModeratorUserIds__N` settings. The API defaults to the production web origin `https://happengo.app`. To allow additional browser origins, set `HAPPENGO_WEB_ORIGIN` to a comma-separated list, for example `https://happengo.app,http://localhost:8081`. Use exact origins without a trailing slash. The API handles CORS, including preflight, and the Container Apps ingress settings defer to it.
 4. Wait for **Publish API image** to succeed on main. In GHCR package settings, ensure `ghcr.io/brennersta/happengo-api` is public so the app and migration job can pull without credentials. Public visibility exposes the image contents, so keep credentials out of the build context and image.
 

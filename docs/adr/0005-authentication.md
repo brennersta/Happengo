@@ -15,11 +15,15 @@ Use Auth0 as the managed OIDC provider, with Google and Apple as social connecti
 
 The Expo client uses the authorization code flow with PKCE. It sends the API audience as the OIDC `audience` parameter, which is what Auth0 requires for an access token. On iOS and Android the refresh token is stored in `expo-secure-store`. On web the refresh token is never written to `localStorage`.
 
+Happengo uses `login.happengo.app` as its canonical Auth0 domain so users see the Happengo name on the login page and can recognize where they are signing in. The canonical token issuer is `https://login.happengo.app/`. Expo discovers metadata from the domain without the trailing slash.
+
 The API stays IdP-agnostic. It uses ASP.NET Core JwtBearer, takes `Authority` and `Audience` from configuration, and validates signatures against the provider's JWKS. A user row is found or created by the pair `(issuer, sub)` ([ADR 0003](0003-data-model.md)). Nothing in the API names Auth0.
 
 Public discovery and public event reads accept anonymous callers. Every other route requires a bearer access token.
 
 ## Consequences
+
+- An issuer cutover must account for existing user rows. Happengo looks up users by issuer and subject, so users signed in under the previous issuer will get separate accounts unless their existing mappings are migrated. Existing sessions issued under the previous domain must sign in again. Coordinate the API authority and web rollout.
 
 - Moving to Entra External ID later is configuration and app registration, plus a user migration, because identity is keyed by `(iss, sub)`.
 - Google and Apple are connections on Auth0. The API does not verify Google or Apple tokens itself.
@@ -28,5 +32,5 @@ Public discovery and public event reads accept anonymous callers. Every other ro
 
 ## Open
 
-- The Auth0 tenant, application registrations, API identifier, social connections, and callback allowlists. None of these exist yet.
+- See the [Azure setup guide](../operations/azure-setup.md) for the live Auth0 configuration and callback allowlists.
 - Where the web client keeps the refresh token. `localStorage` is ruled out. The replacement is open.
