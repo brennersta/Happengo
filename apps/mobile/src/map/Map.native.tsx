@@ -13,7 +13,7 @@ const nativePinLeft = 7;
 const nativePinTop = nativeMarkerHeight - 18.3848 - MARKER_PIN_SIZE / 2;
 const nativeAuraPosition = centeredAuraPosition(nativePinLeft, nativePinTop);
 
-export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationInset = null, markers = [], focus = null, selectedMarkerId = null, onMapIdle, onMapPress, onMarkerPress, onMarkerPositionChange }: HappengoMapProps) {
+export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationInset = null, largeZoomControls: _largeZoomControls = false, controlsHidden: _controlsHidden = false, onUserMove, markers = [], focus = null, selectedMarkerId = null, onMapIdle, onMapPress, onMarkerPress, onMarkerPositionChange }: HappengoMapProps) {
   const { t } = useTranslation();
   const cameraRef = useRef<CameraRef>(null);
   const mapRef = useRef<MapRef>(null);
@@ -58,8 +58,12 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
       style={styles.map}
       attribution
       attributionPosition={{ bottom: 8, right: 8 }}
+      onRegionWillChange={(event) => {
+        if (event.nativeEvent.userInteraction) onUserMove?.(true);
+      }}
       onRegionDidChange={(event) => {
         const nativeEvent = event.nativeEvent;
+        onUserMove?.(false);
         const [west, south, east, north] = nativeEvent.bounds;
         if (Math.abs(region.zoom - nativeEvent.zoom) > 0.4) setSpread(null);
         setRegion({ west, south, east, north, zoom: nativeEvent.zoom, previousZoom: region.zoom });

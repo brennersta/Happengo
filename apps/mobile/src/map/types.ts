@@ -25,6 +25,12 @@ export type HappengoMapProps = {
   styleUrl: string;
   /** When set, zoom controls sit at this inset from the map's bottom-right corner. */
   navigationInset?: { bottom: number; right: number } | null;
+  /** Phone widths enlarge the zoom buttons to a 44px target. */
+  largeZoomControls?: boolean;
+  /** Fades the zoom control while the phone chrome is hidden. */
+  controlsHidden?: boolean;
+  /** True while the user is panning or zooming, false once the gesture ends. */
+  onUserMove?: (active: boolean) => void;
   markers?: MapMarker[];
   focus?: MapFocus | null;
   selectedMarkerId?: string | null;

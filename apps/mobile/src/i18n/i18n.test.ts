@@ -44,6 +44,17 @@ test("ICU plurals are available for later copy", async () => {
   expect(i18n.t("dev.icu", { count: 2 })).toBe("2 events");
 });
 
+test("the phone search count sits beside the compact placeholder", async () => {
+  await i18n.changeLanguage("pt-BR");
+  expect(i18n.t("discover.searchCompact")).toBe("Buscar local…");
+  expect(i18n.t("discover.searchCount", { count: 9 })).toBe("· 9 eventos");
+  expect(i18n.t("discover.searchCount", { count: 1 })).toBe("· 1 evento");
+  await i18n.changeLanguage("en");
+  expect(i18n.t("discover.searchCompact")).toBe("Search place…");
+  expect(i18n.t("discover.searchCount", { count: 9 })).toBe("· 9 events");
+  expect(i18n.t("discover.searchCount", { count: 1 })).toBe("· 1 event");
+});
+
 test("Discover event count uses localized ICU plurals", async () => {
   await i18n.changeLanguage("en");
   expect(i18n.t("discover.eventCount", { count: 1 })).toBe("1 event in this area");

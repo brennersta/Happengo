@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import type { LngLat } from "@/map/types";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
@@ -15,6 +15,11 @@ export function AddressSearch({
   skipSearchValue,
   fill = false,
   autoFocus = false,
+  pill = false,
+  hint,
+  countLabel,
+  busy = false,
+  onFocusChange,
 }: {
   center: LngLat;
   value?: string;
@@ -24,6 +29,12 @@ export function AddressSearch({
   skipSearchValue?: string;
   fill?: boolean;
   autoFocus?: boolean;
+  /** Phone search: rounded field with the result count inside. */
+  pill?: boolean;
+  hint?: string;
+  countLabel?: string;
+  busy?: boolean;
+  onFocusChange?: (focused: boolean) => void;
 }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
@@ -99,21 +110,43 @@ export function AddressSearch({
     }
   }
 
+  const input = (
+    <TextInput
+      accessibilityRole="combobox"
+      accessibilityLabel={t("discover.searchLabel")}
+      accessibilityState={{ expanded: open && !short }}
+      value={text}
+      onChangeText={changeText}
+      placeholder={pill ? "" : placeholder ?? t("discover.searchPlaceholder")}
+      placeholderTextColor={theme.muted}
+      autoFocus={autoFocus}
+      onFocus={() => onFocusChange?.(true)}
+      onBlur={() => onFocusChange?.(false)}
+      onKeyPress={(event) => onKeyPress(event.nativeEvent.key)}
+      onSubmitEditing={() => { if (places[highlight]) choose(places[highlight]); }}
+      style={[styles.input, pill && styles.pillInput]}
+    />
+  );
+
   return (
-    <View style={[styles.wrap, fill && styles.fill]}>
-      <TextInput
-        accessibilityRole="combobox"
-        accessibilityLabel={t("discover.searchLabel")}
-        accessibilityState={{ expanded: open && !short }}
-        value={text}
-        onChangeText={changeText}
-        placeholder={placeholder ?? t("discover.searchPlaceholder")}
-        placeholderTextColor={theme.muted}
-        autoFocus={autoFocus}
-        onKeyPress={(event) => onKeyPress(event.nativeEvent.key)}
-        onSubmitEditing={() => { if (places[highlight]) choose(places[highlight]); }}
-        style={styles.input}
-      />
+    <View style={[styles.wrap, fill && styles.fill, pill && styles.pillWrap]}>
+      {pill ? (
+        <View style={styles.pillField}>
+          {input}
+          {text.length === 0 ? (
+            <View pointerEvents="none" style={styles.pillHint}>
+              <Text numberOfLines={1} style={styles.pillHintText}>{hint}</Text>
+              {busy ? <ActivityIndicator size="small" color={theme.muted} /> : null}
+              {countLabel ? <Text numberOfLines={1} style={styles.pillCount}>{countLabel}</Text> : null}
+            </View>
+          ) : (
+            <View style={styles.pillCountWrap}>
+              {busy ? <ActivityIndicator size="small" color={theme.muted} /> : null}
+              {countLabel ? <Text numberOfLines={1} style={styles.pillCount}>{countLabel}</Text> : null}
+            </View>
+          )}
+        </View>
+      ) : input}
       {open && !short ? (
         <View accessibilityRole="list" style={styles.results}>
           {status === "error" ? <Text accessibilityRole="alert" style={styles.message}>{t("discover.searchError")}</Text> : null}
@@ -140,6 +173,38 @@ function createStyles(theme: Palette) {
   return StyleSheet.create({
     wrap: { flex: 1, minWidth: 180, zIndex: 5 },
     fill: { minWidth: 0, width: "100%" },
+    pillWrap: { minWidth: 0 },
+    pillField: {
+      minHeight: 44,
+      borderRadius: 22,
+      backgroundColor: theme.surface,
+      borderWidth: 1,
+      borderColor: theme.line,
+      flexDirection: "row",
+      alignItems: "center",
+      ...theme.shadow,
+    },
+    pillInput: {
+      flex: 1,
+      minWidth: 0,
+      borderWidth: 0,
+      backgroundColor: "transparent",
+      paddingLeft: 12,
+      paddingRight: 8,
+    },
+    pillHint: {
+      position: "absolute",
+      left: 12,
+      right: 10,
+      top: 0,
+      bottom: 0,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 4,
+    },
+    pillHintText: { flexShrink: 1, color: theme.muted, fontSize: 13 },
+    pillCountWrap: { flexDirection: "row", alignItems: "center", gap: 4, paddingRight: 10, flexShrink: 0 },
+    pillCount: { color: theme.muted, fontSize: 12, fontWeight: "600", flexShrink: 0 },
     input: {
       minHeight: 42,
       borderRadius: 12,

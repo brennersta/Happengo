@@ -19,6 +19,72 @@ export function zoomNavigationInset() {
   };
 }
 
+/** Phone map chrome starts below this width. Wider layouts keep the desktop header. */
+export const phoneLayoutWidth = 768;
+
+/** Fade while the map is moving. Inside the 150–200ms range from the phone spec. */
+export const chromeHideDurationMs = 180;
+
+/** Controls return this long after the map goes idle. */
+export const chromeRevealDelayMs = 600;
+
+export const phoneControlSize = 44;
+
+/** Two 44px zoom buttons, border included in the box. */
+export const phoneZoomControlHeight = phoneControlSize * 2;
+
+export function chromeMotion(reduceMotion: boolean): { durationMs: number; translate: boolean } {
+  return { durationMs: chromeHideDurationMs, translate: !reduceMotion };
+}
+
+/**
+ * Phone chrome hides while the user is panning or zooming, then stays hidden
+ * until the map has been idle for `chromeRevealDelayMs`. A focused search field
+ * or an open sheet keeps it visible. `msSinceMoveEnd` is null before the first
+ * gesture and again once the reveal wait has elapsed.
+ */
+export function discoverChromeHidden({
+  mapInteracting,
+  holdOpen,
+  msSinceMoveEnd,
+}: {
+  mapInteracting: boolean;
+  holdOpen: boolean;
+  msSinceMoveEnd: number | null;
+}): boolean {
+  if (holdOpen) return false;
+  if (mapInteracting) return true;
+  if (msSinceMoveEnd == null) return false;
+  return msSinceMoveEnd < chromeRevealDelayMs;
+}
+
+/** A dot on the phone filter button when the view is not the default (all + no filters). */
+export function phoneFilterBadgeVisible(kind: "events" | "incidents" | "all", filters: { tags: readonly unknown[]; happeningNow: boolean; when: string }): boolean {
+  return kind !== "all" || filters.tags.length > 0 || filters.happeningNow || filters.when !== "now";
+}
+
+/**
+ * Bottom offsets for the phone stack. Locate sits above the tab bar, zoom sits
+ * on top of locate, and the round Create / map-list buttons sit above zoom.
+ * Native has no zoom control, so those buttons sit on top of locate instead.
+ */
+export function phoneMapChrome(hasZoomControls: boolean) {
+  const locateBottom = locateControlBottom;
+  const zoomBottom = zoomNavigationInset().bottom;
+  const createBottom = hasZoomControls
+    ? zoomBottom + phoneZoomControlHeight + zoomControlGap
+    : locateBottom + phoneControlSize + zoomControlGap;
+  const toggleBottom = createBottom + phoneControlSize + zoomControlGap;
+  return {
+    locateBottom,
+    zoomBottom,
+    zoomHeight: hasZoomControls ? phoneZoomControlHeight : 0,
+    createBottom,
+    toggleBottom,
+    size: phoneControlSize,
+  };
+}
+
 export function safeEdge(base: number, inset: number, side: "top" | "right" | "bottom" | "left"): DimensionValue {
   if (Platform.OS === "web") return `calc(${base}px + env(safe-area-inset-${side}, 0px))`;
   return base + inset;
