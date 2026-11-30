@@ -254,7 +254,7 @@
       "approval": "Você aprova cada pedido."
     },
     "demoNotice": "Modo de demonstração: os eventos são temporários e visíveis apenas nesta sessão de desenvolvimento.",
-    "signInRequired": "O login ainda não está conectado. Escolha um provedor de identidade antes de criar eventos reais.",
+    "signInRequired": "Entre para criar eventos",
     "createError": "Não foi possível salvar o evento. Confira os dados e tente novamente.",
     "creating": "Criando…",
     "submit": "Criar evento",
@@ -325,7 +325,8 @@
     "notConfigured": "A configuração do login depende da escolha do provedor de identidade e do cadastro do aplicativo.",
     "discoveryError": "Não foi possível carregar a configuração do provedor. Confira o endereço do emissor e tente novamente.",
     "signInError": "Não foi possível concluir o login. Tente novamente.",
-    "signIn": "Continuar para entrar",
+    "signIn": "Entrar",
+    "sessionSignIn": "Entre para continuar",
     "goToSignIn": "Abrir login",
     "signedIn": "Você está conectado. As ações protegidas podem usar sua conta.",
     "signOut": "Sair"

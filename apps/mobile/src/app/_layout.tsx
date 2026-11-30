@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { auth } from "@/auth";
+import { SessionSignInDialog } from "@/auth/SessionSignInDialog";
 import { isDemoBuild, mocksEnabled } from "@/mocks/config";
 import { enableMocks } from "@/mocks/enable";
 
@@ -73,6 +74,7 @@ export default function RootLayout() {
         <View style={styles.stack}>
           <Stack screenOptions={{ headerShown: false }} />
         </View>
+        <SessionSignInDialog />
       </View>
     </QueryClientProvider>
   );
