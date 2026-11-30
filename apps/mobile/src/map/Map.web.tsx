@@ -8,7 +8,7 @@ import { createWebMarker } from "./markerFactory.web";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./attribution.css";
 
-export function Map({ center, zoom = 11, styleUrl, markers = [], focus = null, selectedMarkerId = null, onMapIdle, onMapPress, onMarkerPress, onMarkerPositionChange }: HappengoMapProps) {
+export function Map({ center, zoom = 11, styleUrl, navigationInset = null, markers = [], focus = null, selectedMarkerId = null, onMapIdle, onMapPress, onMarkerPress, onMarkerPositionChange }: HappengoMapProps) {
   const hostRef = useRef<ComponentRef<typeof View>>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<MapLibreMarker[]>([]);
@@ -18,6 +18,7 @@ export function Map({ center, zoom = 11, styleUrl, markers = [], focus = null, s
   const onMarkerPositionChangeRef = useRef(onMarkerPositionChange);
   const selectedMarkerIdRef = useRef(selectedMarkerId);
   const markersDataRef = useRef(markers);
+  const navigationInsetRef = useRef(navigationInset);
 
   useEffect(() => {
     onMapIdleRef.current = onMapIdle;
@@ -56,7 +57,9 @@ export function Map({ center, zoom = 11, styleUrl, markers = [], focus = null, s
         ],
       });
       mapRef.current = map;
-      map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-left");
+      const inset = navigationInsetRef.current;
+      applyNavigationInset(container, inset);
+      map.addControl(new maplibre.NavigationControl({ showCompass: false }), inset ? "bottom-right" : "top-left");
       const reportBounds = (idle = false) => {
         const bounds = map?.getBounds();
         if (bounds) {
@@ -97,6 +100,11 @@ export function Map({ center, zoom = 11, styleUrl, markers = [], focus = null, s
   }, [center.latitude, center.longitude, styleUrl, zoom]);
 
   useEffect(() => {
+    navigationInsetRef.current = navigationInset;
+    applyNavigationInset(hostRef.current as unknown as HTMLElement | null, navigationInset);
+  }, [navigationInset]);
+
+  useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady || !focus) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -124,6 +132,17 @@ export function Map({ center, zoom = 11, styleUrl, markers = [], focus = null, s
   }, [mapReady, markers, onMarkerPress]);
 
   return <View ref={hostRef} style={styles.map} />;
+}
+
+function applyNavigationInset(container: HTMLElement | null, inset: HappengoMapProps["navigationInset"]) {
+  if (!container) return;
+  if (!inset) {
+    container.classList.remove("happengo-nav-inset");
+    return;
+  }
+  container.classList.add("happengo-nav-inset");
+  container.style.setProperty("--happengo-nav-bottom", `${inset.bottom}px`);
+  container.style.setProperty("--happengo-nav-right", `${inset.right}px`);
 }
 
 const styles = StyleSheet.create({

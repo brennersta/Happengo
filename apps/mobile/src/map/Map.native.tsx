@@ -11,7 +11,7 @@ const nativePinLeft = 7;
 const nativePinTop = nativeMarkerHeight - 18.3848 - MARKER_PIN_SIZE / 2;
 const nativeAuraPosition = centeredAuraPosition(nativePinLeft, nativePinTop);
 
-export function Map({ center, zoom = 11, styleUrl, markers = [], focus = null, selectedMarkerId = null, onMapIdle, onMapPress, onMarkerPress, onMarkerPositionChange }: HappengoMapProps) {
+export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationInset = null, markers = [], focus = null, selectedMarkerId = null, onMapIdle, onMapPress, onMarkerPress, onMarkerPositionChange }: HappengoMapProps) {
   const cameraRef = useRef<CameraRef>(null);
   const mapRef = useRef<MapRef>(null);
   useEffect(() => {

@@ -8,10 +8,15 @@ const sources = {
 /** Width / height of logo-wordmark-*.svg (viewBox 456×120). */
 export const wordmarkAspect = 456 / 120;
 
+export function wordmarkSize(screenWidth: number) {
+  const height = screenWidth < 420 ? 30 : screenWidth < 900 ? 36 : 44;
+  const width = Math.min(height * wordmarkAspect, Math.max(148, screenWidth - 48));
+  return { width, height: width / wordmarkAspect };
+}
+
 export function Wordmark({ variant, style }: { variant: "light" | "dark"; style?: StyleProp<ImageStyle> }) {
   const { width } = useWindowDimensions();
-  const height = width < 420 ? 30 : width < 900 ? 36 : 44;
-  const displayWidth = Math.min(height * wordmarkAspect, Math.max(148, width - 48));
+  const display = wordmarkSize(width);
   return (
     <Image
       accessibilityLabel="Happengo"
@@ -19,7 +24,7 @@ export function Wordmark({ variant, style }: { variant: "light" | "dark"; style?
       alt="Happengo"
       resizeMode="contain"
       source={sources[variant]}
-      style={[styles.image, { width: displayWidth, height: displayWidth / wordmarkAspect }, style]}
+      style={[styles.image, { width: display.width, height: display.height }, style]}
     />
   );
 }

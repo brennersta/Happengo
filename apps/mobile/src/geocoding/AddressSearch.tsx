@@ -13,6 +13,8 @@ export function AddressSearch({
   onSelect,
   placeholder,
   skipSearchValue,
+  fill = false,
+  autoFocus = false,
 }: {
   center: LngLat;
   value?: string;
@@ -20,6 +22,8 @@ export function AddressSearch({
   onSelect: (place: GeocodePlace) => void;
   placeholder?: string;
   skipSearchValue?: string;
+  fill?: boolean;
+  autoFocus?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
@@ -96,7 +100,7 @@ export function AddressSearch({
   }
 
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, fill && styles.fill]}>
       <TextInput
         accessibilityRole="combobox"
         accessibilityLabel={t("discover.searchLabel")}
@@ -105,6 +109,7 @@ export function AddressSearch({
         onChangeText={changeText}
         placeholder={placeholder ?? t("discover.searchPlaceholder")}
         placeholderTextColor={theme.muted}
+        autoFocus={autoFocus}
         onKeyPress={(event) => onKeyPress(event.nativeEvent.key)}
         onSubmitEditing={() => { if (places[highlight]) choose(places[highlight]); }}
         style={styles.input}
@@ -134,6 +139,7 @@ export function AddressSearch({
 function createStyles(theme: Palette) {
   return StyleSheet.create({
     wrap: { flex: 1, minWidth: 180, zIndex: 5 },
+    fill: { minWidth: 0, width: "100%" },
     input: {
       minHeight: 42,
       borderRadius: 12,

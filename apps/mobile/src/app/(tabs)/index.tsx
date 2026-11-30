@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
@@ -23,6 +24,7 @@ import { initialMapView } from "@/map/mapView";
 import { readSavedMapView, saveMapView } from "@/map/mapViewStorage";
 import { readGrantedDeviceLocation, requestDeviceLocation } from "@/map/deviceLocation";
 import { Wordmark } from "@/brand/Wordmark";
+import { brandChipPaddingX, brandChipPaddingY, discoverCreateLabelFits, discoverFrame, discoverSearchCollapsed } from "@/map/discoverChrome";
 import { useTheme, useThemedStyles, wordmarkVariant } from "@/theme/ThemeProvider";
 import { wideLayoutWidth, type Palette } from "@/theme/theme";
 import { Chip, CoverPlaceholder, GradientButton, GradientHeader } from "@/theme/ui";
@@ -38,6 +40,7 @@ export default function DiscoverScreen() {
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const wide = width >= wideLayoutWidth;
   const [mode, setMode] = useState<"map" | "list">("map");
   const [initialView, setInitialView] = useState<SavedMapView | null>(null);
@@ -54,6 +57,7 @@ export default function DiscoverScreen() {
   const [draft, setDraft] = useState<DiscoverFilters>(emptyDiscoverFilters);
   const [applied, setApplied] = useState<DiscoverFilters>(emptyDiscoverFilters);
   const [discoverKind, setDiscoverKind] = useState<DiscoverKind>("all");
+  const [searchOpen, setSearchOpen] = useState(false);
   const timeZoneId = useMemo(() => localTimeZone(), []);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000);
@@ -144,6 +148,11 @@ export default function DiscoverScreen() {
   const activeCount = applied.tags.length + (applied.happeningNow ? 1 : 0) + (applied.when !== "now" ? 1 : 0);
   const showMap = mode === "map" || wide;
   const showList = mode === "list";
+  const frame = discoverFrame(width, insets, wide, showList);
+  const createLabel = `+ ${t("discover.create")}`;
+  const showCreateText = wide || discoverCreateLabelFits(frame.contentWidth, createLabel);
+  const collapseSearch = !wide && discoverSearchCollapsed(frame.contentWidth);
+  const showSearchField = wide || !collapseSearch || searchOpen;
 
   function choosePlace(place: GeocodePlace) {
     setFocus({ longitude: place.longitude, latitude: place.latitude, key: Date.now() });
@@ -177,32 +186,92 @@ export default function DiscoverScreen() {
     }
   }
 
+  const toolbar = (
+      <View style={[styles.toolbar, showMap && [styles.toolbarFloat, { top: frame.toolbarTop, left: frame.toolbarLeft, right: frame.toolbarRight }], !showMap && styles.toolbarInline]} pointerEvents="box-none">
+        <View style={[styles.bar, wide && styles.barWide]}>
+          {wide ? <AddressSearch center={center} onSelect={choosePlace} /> : null}
+          {collapseSearch && !searchOpen ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={t("discover.searchLabel")} onPress={() => setSearchOpen(true)} style={styles.iconButton}>
+              <Ionicons name="search-outline" size={18} color={theme.ink} />
+            </Pressable>
+          ) : null}
+          <View style={styles.segment}>
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === "map" }} accessibilityLabel={t("discover.mapView")} onPress={() => setMode("map")} style={[styles.segmentButton, mode === "map" && styles.segmentOn]}>
+              <Ionicons name="map-outline" size={18} color={mode === "map" ? theme.onPrimary : theme.ink} />
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === "list" }} accessibilityLabel={t("discover.listView")} onPress={() => setMode("list")} style={[styles.segmentButton, mode === "list" && styles.segmentOn]}>
+              <Ionicons name="list-outline" size={18} color={mode === "list" ? theme.onPrimary : theme.ink} />
+            </Pressable>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={activeCount ? t("discover.filtersCount", { count: activeCount }) : t("discover.filters")}
+            accessibilityState={{ expanded: filtersOpen }}
+            onPress={() => setFiltersOpen(true)}
+            style={styles.iconButton}
+          >
+            <Ionicons name="options-outline" size={18} color={theme.ink} />
+            {activeCount ? <View style={styles.badge}><Text style={styles.badgeText}>{activeCount}</Text></View> : null}
+          </Pressable>
+          <View style={styles.createWrap}>
+            <GradientButton label={showCreateText ? createLabel : "+"} accessibilityLabel={t("discover.create")} accessibilityState={{ expanded: createOptionsOpen }} onPress={() => setCreateOptionsOpen((open) => !open)} />
+          </View>
+        </View>
+        {!wide && showSearchField ? <View style={styles.compactSearch}><AddressSearch fill autoFocus={collapseSearch && searchOpen} center={center} onSelect={choosePlace} /></View> : null}
+        {createOptionsOpen ? (
+          <View style={styles.createMenu}>
+            <Text style={styles.createMenuTitle}>{t("createEvent.chooseKind")}</Text>
+            <GradientButton label={t("createEvent.eventChoice")} onPress={() => { setCreateOptionsOpen(false); router.push({ pathname: "/events/create", params: { type: "event" } }); }} />
+            <Pressable accessibilityRole="button" style={styles.incidentCreateOption} onPress={() => { setCreateOptionsOpen(false); router.push("/incidents/create" as never); }}>
+              <Text style={styles.incidentCreateOptionText}>{t("createEvent.incidentChoice")}</Text>
+            </Pressable>
+          </View>
+        ) : null}
+        <View style={[styles.kindSelector, !wide && styles.kindSelectorStretch]} accessibilityRole="tablist">
+          {(["events", "incidents", "all"] as const).map((kind) => (
+            <Pressable key={kind} accessibilityRole="tab" accessibilityState={{ selected: discoverKind === kind }} onPress={() => { setDiscoverKind(kind); clearSelectedMarker(); }} style={[styles.kindOption, !wide && styles.kindOptionGrow, discoverKind === kind && styles.kindOptionOn]}>
+              <Text numberOfLines={1} style={[styles.kindText, width < 360 && styles.kindTextNarrow, discoverKind === kind && styles.kindTextOn]}>{t(`discover.kind.${kind}`)}</Text>
+            </Pressable>
+          ))}
+        </View>
+        <View style={styles.countPill}>
+          {activeQuery.isFetching || incidentsQuery.isFetching ? <ActivityIndicator size="small" color={theme.primaryText} /> : null}
+          <Text numberOfLines={1} style={styles.countText}>{t("discover.countPill", { count: items.length })}</Text>
+        </View>
+      </View>
+  );
+
   return (
     <View style={styles.screen}>
+      {!showMap ? (
+        <View style={[styles.inlineHeader, { paddingTop: frame.top, paddingLeft: frame.left, paddingRight: frame.right }]}>
+          <View style={styles.brandChip}><Wordmark variant={wordmarkVariant(theme)} /></View>
+          {toolbar}
+        </View>
+      ) : null}
       <View style={styles.body}>
         {showMap ? (
           <View style={styles.mapPane} onLayout={(event) => {
             const { width: nextWidth, height: nextHeight } = event.nativeEvent.layout;
             setMapSize((current) => current.width === nextWidth && current.height === nextHeight ? current : { width: nextWidth, height: nextHeight });
           }}>
-            {initialView ? <Map center={initialView.center} zoom={initialView.zoom} styleUrl={mapStyleUrl()} markers={visibleMarkers} focus={focus} onMapIdle={onMapIdle}
+            {initialView ? <Map center={initialView.center} zoom={initialView.zoom} styleUrl={mapStyleUrl()} navigationInset={frame.zoom} markers={visibleMarkers} focus={focus} onMapIdle={onMapIdle}
               selectedMarkerId={selectedMarkerId} onMarkerPress={selectMarker} onMarkerPositionChange={setSelectedMarkerPosition} /> : <View style={styles.mapLoading}><ActivityIndicator /></View>}
             {selectedItem && selectedMarkerPosition ? <MapMarkerPreview item={selectedItem} now={now} position={selectedMarkerPosition} mapSize={mapSize} onClose={clearSelectedMarker} onOpen={() => {
               if (selectedItem.kind === "incident") router.push({ pathname: "/incidents/[id]" as never, params: { id: selectedItem.value.id } });
               else router.push({ pathname: "/events/[id]", params: { id: selectedItem.value.id } });
             }} /> : null}
-            <View style={styles.locationControl}>
+            <View style={[styles.locationControl, { right: frame.locateRight, bottom: frame.locateBottom, maxWidth: Math.max(160, width - 28 - insets.left - insets.right) }]}>
               {locationDenied ? <Text accessibilityLiveRegion="polite" style={styles.locationMessage}>{t("discover.locationDenied")}</Text> : null}
               <Pressable accessibilityRole="button" accessibilityLabel={t("discover.locateMe")} disabled={locating} onPress={() => void locateMe()} style={styles.locateButton}>
                 {locating ? <ActivityIndicator size="small" color={theme.primaryText} /> : <Ionicons name="locate-outline" size={18} color={theme.primaryText} />}
-                <Text style={styles.locateText}>{t("discover.locateMe")}</Text>
+                <Text numberOfLines={1} style={styles.locateText}>{t("discover.locateMe")}</Text>
               </Pressable>
             </View>
           </View>
         ) : null}
         {showList ? (
           <View style={[styles.listPane, !wide && styles.listFull]}>
-            {!showMap ? <View style={styles.brandInline}><Wordmark variant={wordmarkVariant(theme)} /></View> : null}
             <Text style={[styles.listHeading, !showMap && styles.listHeadingUnderBar]}>{t("discover.itemsNearYou", { count: items.length })}</Text>
             {activeQuery.isError || (discoverKind !== "events" && incidentsQuery.isError) ? (
               <View style={styles.message}>
@@ -230,54 +299,8 @@ export default function DiscoverScreen() {
       </View>
 
       {createOptionsOpen ? <Pressable accessibilityRole="button" accessibilityLabel={t("createEvent.closeChoices")} onPress={() => setCreateOptionsOpen(false)} style={styles.createDismissLayer} /> : null}
-      {showMap ? <View pointerEvents="none" style={styles.brandFloat}><View style={styles.brandChip}><Wordmark variant={wordmarkVariant(theme)} /></View></View> : null}
-      <View style={[styles.toolbar, showMap && wide && styles.toolbarBesideBrand, showMap && !wide && styles.toolbarBelowBrand, showList && wide && styles.toolbarShift, !showMap && styles.toolbarInline]} pointerEvents="box-none">
-        <View style={styles.bar}>
-          {wide ? <AddressSearch center={center} onSelect={choosePlace} /> : null}
-          <View style={styles.segment}>
-            <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === "map" }} accessibilityLabel={t("discover.mapView")} onPress={() => setMode("map")} style={[styles.segmentButton, mode === "map" && styles.segmentOn]}>
-              <Ionicons name="map-outline" size={18} color={mode === "map" ? theme.onPrimary : theme.ink} />
-            </Pressable>
-            <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === "list" }} accessibilityLabel={t("discover.listView")} onPress={() => setMode("list")} style={[styles.segmentButton, mode === "list" && styles.segmentOn]}>
-              <Ionicons name="list-outline" size={18} color={mode === "list" ? theme.onPrimary : theme.ink} />
-            </Pressable>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={activeCount ? t("discover.filtersCount", { count: activeCount }) : t("discover.filters")}
-            accessibilityState={{ expanded: filtersOpen }}
-            onPress={() => setFiltersOpen(true)}
-            style={styles.iconButton}
-          >
-            <Ionicons name="options-outline" size={18} color={theme.ink} />
-            {activeCount ? <View style={styles.badge}><Text style={styles.badgeText}>{activeCount}</Text></View> : null}
-          </Pressable>
-          <View style={styles.createWrap}>
-            <GradientButton label={wide ? `+ ${t("discover.create")}` : "+"} accessibilityLabel={t("discover.create")} accessibilityState={{ expanded: createOptionsOpen }} onPress={() => setCreateOptionsOpen((open) => !open)} />
-          </View>
-        </View>
-        {!wide ? <View style={styles.compactSearch}><AddressSearch center={center} onSelect={choosePlace} /></View> : null}
-        {createOptionsOpen ? (
-          <View style={styles.createMenu}>
-            <Text style={styles.createMenuTitle}>{t("createEvent.chooseKind")}</Text>
-            <GradientButton label={t("createEvent.eventChoice")} onPress={() => { setCreateOptionsOpen(false); router.push({ pathname: "/events/create", params: { type: "event" } }); }} />
-            <Pressable accessibilityRole="button" style={styles.incidentCreateOption} onPress={() => { setCreateOptionsOpen(false); router.push("/incidents/create" as never); }}>
-              <Text style={styles.incidentCreateOptionText}>{t("createEvent.incidentChoice")}</Text>
-            </Pressable>
-          </View>
-        ) : null}
-        <View style={styles.kindSelector} accessibilityRole="tablist">
-          {(["events", "incidents", "all"] as const).map((kind) => (
-            <Pressable key={kind} accessibilityRole="tab" accessibilityState={{ selected: discoverKind === kind }} onPress={() => { setDiscoverKind(kind); clearSelectedMarker(); }} style={[styles.kindOption, discoverKind === kind && styles.kindOptionOn]}>
-              <Text style={[styles.kindText, discoverKind === kind && styles.kindTextOn]}>{t(`discover.kind.${kind}`)}</Text>
-            </Pressable>
-          ))}
-        </View>
-        <View style={styles.countPill}>
-          {activeQuery.isFetching || incidentsQuery.isFetching ? <ActivityIndicator size="small" color={theme.primaryText} /> : null}
-          <Text style={styles.countText}>{t("discover.countPill", { count: items.length })}</Text>
-        </View>
-      </View>
+      {showMap ? <View pointerEvents="none" style={[styles.brandFloat, { top: frame.top, left: frame.left }]}><View style={styles.brandChip}><Wordmark variant={wordmarkVariant(theme)} /></View></View> : null}
+      {showMap ? toolbar : null}
 
       {filtersOpen ? (
         <FilterDrawer
@@ -441,23 +464,22 @@ function createStyles(theme: Palette) {
   mapLoading: { flex: 1, alignItems: "center", justifyContent: "center" },
   locationControl: { position: "absolute", right: 16, bottom: 84, alignItems: "flex-end", gap: 8 },
   locateButton: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, borderRadius: 22, backgroundColor: theme.surface, ...theme.shadow },
-  locateText: { color: theme.ink, fontSize: 14, fontWeight: "700" },
+  locateText: { color: theme.ink, fontSize: 14, fontWeight: "700", flexShrink: 1 },
   locationMessage: { maxWidth: 240, paddingVertical: 8, paddingHorizontal: 12, overflow: "hidden", borderRadius: 10, backgroundColor: theme.surface, color: theme.ink, fontSize: 13, ...theme.shadow },
   listPane: { width: 420, maxWidth: "46%", backgroundColor: theme.surface, borderLeftWidth: 1, borderLeftColor: theme.line },
   listFull: { width: "100%", maxWidth: "100%" },
   listHeading: { color: theme.ink, fontSize: 20, fontWeight: "700", paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 },
   listHeadingUnderBar: { paddingTop: 8 },
   listContent: { padding: 16, paddingBottom: 110, gap: 12 },
-  brandFloat: { position: "absolute", top: 12, left: 12, zIndex: 5 },
-  brandChip: { borderRadius: 16, backgroundColor: theme.surface, paddingHorizontal: 10, paddingVertical: 6, ...theme.shadow },
-  brandInline: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 2 },
-  toolbar: { position: "absolute", top: 12, right: 12, left: 64, alignItems: "flex-end", gap: 8, zIndex: 4 },
-  toolbarBesideBrand: { left: 220 },
-  toolbarBelowBrand: { top: 68, left: 12 },
-  toolbarShift: { right: 432 },
-  toolbarInline: { position: "relative", top: 0, left: 0, right: 0, paddingHorizontal: 12, paddingTop: 12 },
+  brandFloat: { position: "absolute", zIndex: 5 },
+  brandChip: { alignSelf: "flex-start", borderRadius: 16, backgroundColor: theme.surface, paddingHorizontal: brandChipPaddingX, paddingVertical: brandChipPaddingY, ...theme.shadow },
+  inlineHeader: { gap: 8, zIndex: 4 },
+  toolbar: { alignItems: "flex-end", gap: 8, zIndex: 4 },
+  toolbarFloat: { position: "absolute" },
+  toolbarInline: { position: "relative", alignSelf: "stretch" },
   createDismissLayer: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, zIndex: 3 },
-  bar: { flexDirection: "row", alignItems: "center", gap: 8, maxWidth: 760, alignSelf: "flex-end" },
+  bar: { flexDirection: "row", alignItems: "center", gap: 8, maxWidth: "100%", alignSelf: "flex-end" },
+  barWide: { maxWidth: 760 },
   compactSearch: { width: "100%", flexDirection: "row", zIndex: 2 },
   segment: { flexDirection: "row", backgroundColor: theme.surface, borderRadius: 12, overflow: "hidden", ...theme.shadow },
   segmentButton: { width: 40, height: 42, alignItems: "center", justifyContent: "center" },
@@ -472,10 +494,13 @@ function createStyles(theme: Palette) {
   incidentCreateOptionText: { color: theme.incidentText, fontSize: 14, fontWeight: "800" },
   countPill: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: theme.surface, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6, ...theme.shadow },
   countText: { color: theme.ink, fontSize: 13, fontWeight: "700" },
-  kindSelector: { flexDirection: "row", alignSelf: "flex-end", borderRadius: 12, backgroundColor: theme.surface, padding: 3, ...theme.shadow },
+  kindSelector: { flexDirection: "row", alignSelf: "flex-end", maxWidth: "100%", borderRadius: 12, backgroundColor: theme.surface, padding: 3, ...theme.shadow },
+  kindSelectorStretch: { alignSelf: "stretch" },
   kindOption: { paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9 },
+  kindOptionGrow: { flex: 1, alignItems: "center", paddingHorizontal: 4 },
   kindOptionOn: { backgroundColor: theme.primary },
   kindText: { color: theme.ink, fontSize: 12, fontWeight: "700" },
+  kindTextNarrow: { fontSize: 11 },
   kindTextOn: { color: theme.onPrimary },
   card: { backgroundColor: theme.surface, borderRadius: 16, padding: 12, gap: 10, borderWidth: 1, borderColor: theme.line },
   cardRow: { flexDirection: "row", gap: 12 },

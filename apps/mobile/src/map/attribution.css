@@ -8,3 +8,11 @@
 .maplibregl-ctrl-attrib a {
   color: #5c6570;
 }
+
+/* Discover lifts zoom above Locate me. Attribution stays in the corner. */
+.happengo-nav-inset .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group {
+  position: absolute;
+  right: calc(var(--happengo-nav-right, 16px) + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--happengo-nav-bottom, 140px) + env(safe-area-inset-bottom, 0px));
+  margin: 0;
+}

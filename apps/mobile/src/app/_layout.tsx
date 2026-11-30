@@ -5,7 +5,7 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { auth } from "@/auth";
 import { SessionSignInDialog } from "@/auth/SessionSignInDialog";
@@ -65,6 +65,13 @@ export default function RootLayout() {
     if (!ready || !languageReady) return;
     SplashScreen.hideAsync().catch(() => {});
   }, [ready, languageReady]);
+
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof document === "undefined") return;
+    const meta = document.querySelector('meta[name="viewport"]');
+    if (!(meta instanceof HTMLMetaElement) || meta.content.includes("viewport-fit=cover")) return;
+    meta.content = `${meta.content}, viewport-fit=cover`;
+  }, []);
 
   if (!ready || !languageReady) return null;
 
