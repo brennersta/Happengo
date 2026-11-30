@@ -10,7 +10,7 @@ import { clusterColors, clusterGroup, clusterMaxZoom, clusterTarget, createMarke
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./attribution.css";
 
-export function Map({ center, zoom = 11, styleUrl, navigationInset = null, largeZoomControls = false, controlsHidden = false, onUserMove, interactive = true, markers = [], focus = null, selectedMarkerId = null, onMapIdle, onMapPress, onMarkerPress, onMarkerPositionChange }: HappengoMapProps) {
+export function Map({ center, zoom = 11, styleUrl, navigationInset = null, largeZoomControls = false, controlsHidden = false, onUserMove, interactive = true, markers = [], focus = null, selectedMarkerId = null, onMapIdle, onMapPress, onMarkerPress, onMarkerPositionChange, onReady }: HappengoMapProps) {
   const { t, i18n } = useTranslation();
   const hostRef = useRef<ComponentRef<typeof View>>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -27,6 +27,7 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset = null, large
   const onMarkerPressRef = useRef(onMarkerPress);
   const navigationInsetRef = useRef(navigationInset);
   const onUserMoveRef = useRef(onUserMove);
+  const onReadyRef = useRef(onReady);
   const largeZoomRef = useRef(largeZoomControls);
   const controlsHiddenRef = useRef(controlsHidden);
   const signature = markerSignature(markers);
@@ -42,6 +43,10 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset = null, large
   useEffect(() => {
     onUserMoveRef.current = onUserMove;
   }, [onUserMove]);
+
+  useEffect(() => {
+    onReadyRef.current = onReady;
+  }, [onReady]);
 
   useEffect(() => {
     onMarkerPositionChangeRef.current = onMarkerPositionChange;
@@ -96,6 +101,7 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset = null, large
       };
       map.on("load", () => {
         setMapReady(true);
+        onReadyRef.current?.();
         reportBounds(true);
       });
       map.on("movestart", (event: { originalEvent?: Event }) => {

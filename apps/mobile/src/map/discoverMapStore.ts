@@ -16,6 +16,11 @@ export type DiscoverMapSnapshot = {
   navigationInset: { bottom: number; right: number } | null;
   largeZoomControls: boolean;
   controlsHidden: boolean;
+  /** True after the map style has loaded. The first-run tour waits on this. */
+  ready: boolean;
+  /** A pin in map-view pixels, for native spotlight placement. */
+  pinPoint: MapPoint | null;
+  listOpen: boolean;
 };
 
 const listeners = new Set<() => void>();
@@ -28,6 +33,9 @@ let snapshot: DiscoverMapSnapshot = {
   navigationInset: null,
   largeZoomControls: false,
   controlsHidden: false,
+  ready: false,
+  pinPoint: null,
+  listOpen: false,
 };
 
 export const discoverMapHandlers: DiscoverMapHandlers = {};

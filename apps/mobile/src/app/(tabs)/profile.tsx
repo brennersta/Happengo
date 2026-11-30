@@ -13,6 +13,9 @@ import { useTheme, useThemedStyles, wordmarkVariant } from "@/theme/ThemeProvide
 import { useFocusVisible } from "@/theme/useFocusVisible";
 import { focusRing, type Palette } from "@/theme/theme";
 import { fetchClient } from "@/api/client";
+import { clearTourSeen } from "@/tour/tourPersistence";
+import { tourSession } from "@/tour/tourSession";
+import { tourStore } from "@/tour/tourStore";
 
 interface ProfileData { id: string; displayName: string | null; shareAttendanceWithFriends: boolean; isModerator: boolean }
 
@@ -141,8 +144,30 @@ export default function ProfileScreen() {
             <LanguageSwitch />
           </>
         )}
+        <ReplayTourRow />
       </ScrollView>
     </MapPopup>
+  );
+}
+
+function ReplayTourRow() {
+  const { t } = useTranslation();
+  const styles = useThemedStyles(createStyles);
+  const router = useRouter();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t("tour.replay")}
+      onPress={() => {
+        void clearTourSeen(tourStore()).catch(() => {}).finally(() => {
+          tourSession.requestReplay();
+          router.navigate("/" as never);
+        });
+      }}
+      style={styles.replayRow}
+    >
+      <Text style={styles.replayText}>{t("tour.replay")}</Text>
+    </Pressable>
   );
 }
 
@@ -161,5 +186,7 @@ function createStyles(theme: Palette) {
     error: { color: theme.danger, fontSize: 13, lineHeight: 18 },
     signOutButton: { minHeight: 44, justifyContent: "center", alignItems: "center", borderRadius: 10, backgroundColor: theme.primarySubtle, marginTop: 6 },
     signOutText: { color: theme.primaryText, fontWeight: "700" },
+    replayRow: { minHeight: 52, justifyContent: "center", borderRadius: 12, borderWidth: 2, borderColor: theme.ink, paddingHorizontal: 14, marginTop: 8 },
+    replayText: { color: theme.ink, fontSize: 18, fontWeight: "800" },
   });
 }

@@ -21,7 +21,7 @@ export function DiscoverMapHost() {
       let guard = 0;
       let hit = document.elementFromPoint(Math.round(window.innerWidth / 2), Math.round(window.innerHeight / 2));
       while (hit instanceof HTMLElement && guard < 16 && hit !== document.body && !hit.contains(canvas)) {
-        if (hit.closest("[data-discover-chrome],[data-tab-bar],[data-map-popup]")) break;
+        if (hit.closest("[data-discover-chrome],[data-tab-bar],[data-map-popup],[data-discover-tour]")) break;
         hit.style.pointerEvents = "none";
         hit = document.elementFromPoint(Math.round(window.innerWidth / 2), Math.round(window.innerHeight / 2));
         guard += 1;
@@ -45,6 +45,8 @@ export function DiscoverMapHost() {
           onMapIdle={(bounds, zoom) => discoverMapHandlers.onMapIdle?.(bounds, zoom)}
           onMarkerPositionChange={(point) => discoverMapHandlers.onMarkerPositionChange?.(point)}
           onMarkerPress={(id, point) => discoverMapHandlers.onMarkerPress?.(id, point)}
+          onPinPoint={(point) => discoverMapStore.set({ pinPoint: point })}
+          onReady={() => discoverMapStore.set({ ready: true })}
           onUserMove={(active) => discoverMapHandlers.onUserMove?.(active)}
           selectedMarkerId={snap.selectedMarkerId}
           styleUrl={mapStyleUrl()}

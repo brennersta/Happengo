@@ -13,7 +13,7 @@ const nativePinLeft = 7;
 const nativePinTop = nativeMarkerHeight - 18.3848 - MARKER_PIN_SIZE / 2;
 const nativeAuraPosition = centeredAuraPosition(nativePinLeft, nativePinTop);
 
-export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationInset = null, largeZoomControls: _largeZoomControls = false, controlsHidden: _controlsHidden = false, onUserMove, interactive = true, markers = [], focus = null, selectedMarkerId = null, onMapIdle, onMapPress, onMarkerPress, onMarkerPositionChange }: HappengoMapProps) {
+export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationInset = null, largeZoomControls: _largeZoomControls = false, controlsHidden: _controlsHidden = false, onUserMove, interactive = true, markers = [], focus = null, selectedMarkerId = null, onMapIdle, onMapPress, onMarkerPress, onMarkerPositionChange, onReady, onPinPoint }: HappengoMapProps) {
   const { t } = useTranslation();
   const cameraRef = useRef<CameraRef>(null);
   const mapRef = useRef<MapRef>(null);
@@ -27,6 +27,18 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
   }));
   const [spread, setSpread] = useState<{ id: number; pins: { markerId: string; longitude: number; latitude: number }[] } | null>(null);
   const signature = markerSignature(markers);
+  const onReadyRef = useRef(onReady);
+  const onPinPointRef = useRef(onPinPoint);
+  const readyOnce = useRef(false);
+  useEffect(() => {
+    onReadyRef.current = onReady;
+    onPinPointRef.current = onPinPoint;
+  }, [onPinPoint, onReady]);
+  const markReady = () => {
+    if (readyOnce.current) return;
+    readyOnce.current = true;
+    onReadyRef.current?.();
+  };
   const [spreadEpoch, setSpreadEpoch] = useState(signature);
   if (spreadEpoch !== signature) {
     setSpreadEpoch(signature);
@@ -38,6 +50,17 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
     () => index.getClusters([region.west, region.south, region.east, region.north], Math.floor(region.zoom)),
     [index, region],
   );
+  useEffect(() => {
+    const feature = features.find((item) => !isClusterFeature(item));
+    const [longitude, latitude] = feature?.geometry.coordinates ?? [];
+    if (longitude == null || latitude == null || !mapRef.current) {
+      onPinPointRef.current?.(null);
+      return;
+    }
+    void mapRef.current.project([longitude, latitude]).then(([x, y]) => {
+      onPinPointRef.current?.({ x, y });
+    }).catch(() => onPinPointRef.current?.(null));
+  }, [features]);
   useEffect(() => {
     if (!focus) return;
     let cancelled = false;
@@ -67,7 +90,9 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
       onRegionWillChange={(event) => {
         if (event.nativeEvent.userInteraction) onUserMove?.(true);
       }}
+      onDidFinishLoadingMap={() => markReady()}
       onRegionDidChange={(event) => {
+        markReady();
         const nativeEvent = event.nativeEvent;
         onUserMove?.(false);
         const [west, south, east, north] = nativeEvent.bounds;

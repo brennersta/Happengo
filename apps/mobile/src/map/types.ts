@@ -43,4 +43,8 @@ export type HappengoMapProps = {
   onMarkerPositionChange?: (point: MapPoint) => void;
   onMapIdle?: (bounds: MapBounds, zoom: number) => void;
   onMapPress?: (coordinate: LngLat) => void;
+  /** Fires when the map style has loaded and can be seen. */
+  onReady?: () => void;
+  /** Screen position of one real pin, relative to the map view. */
+  onPinPoint?: (point: MapPoint | null) => void;
 };

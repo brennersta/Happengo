@@ -145,6 +145,112 @@ async function openFilters(page) {
   return apply;
 }
 
+async function assertEscapeSkips(browser) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await context.addInitScript(() => {
+    localStorage.setItem("happengo.locale", "en");
+  });
+  const page = await context.newPage();
+  await prepare(page);
+  try {
+    await page.goto(base, { waitUntil: "domcontentloaded" });
+    await page.getByText("Step 1 of 9").waitFor({ timeout: 20_000 });
+    await page.keyboard.press("Escape");
+    await page.getByTestId("discover-tour").waitFor({ state: "hidden" });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("canvas.maplibregl-canvas", { timeout: 45_000 });
+    await delay(600);
+    assert(await page.getByTestId("discover-tour").count() === 0, "Escape did not keep the tour skipped.");
+  } finally {
+    await context.close();
+  }
+}
+
+async function captureTourShots(browser) {
+  if (!screenshotDir) return;
+  await captureTour(browser, {
+    width: 375,
+    height: 812,
+    locale: "pt-BR",
+    colorScheme: "light",
+    prefix: "tour-375-pt-light",
+    steps: [1, 4, 6, 8],
+    next: "Próximo",
+    skip: "Pular tour",
+    replay: "Ver tour de novo",
+    profile: "Perfil",
+    progress: (step) => `Passo ${step} de 9`,
+  });
+  await captureTour(browser, {
+    width: 375,
+    height: 812,
+    locale: "en",
+    colorScheme: "dark",
+    prefix: "tour-375-en-dark",
+    steps: [1, 5, 7, 9],
+    next: "Next",
+    skip: "Skip tour",
+    replay: "Replay tour",
+    profile: "Profile",
+    progress: (step) => `Step ${step} of 9`,
+  });
+  await captureTour(browser, {
+    width: 1280,
+    height: 800,
+    locale: "en",
+    colorScheme: "light",
+    prefix: "tour-1280",
+    steps: [1, 4, 5, 8],
+    next: "Next",
+    skip: "Skip tour",
+    replay: "Replay tour",
+    profile: "Profile",
+    progress: (step) => `Step ${step} of 9`,
+  });
+}
+
+async function captureTour(browser, options) {
+  const context = await browser.newContext({
+    viewport: { width: options.width, height: options.height },
+    colorScheme: options.colorScheme,
+  });
+  await context.addInitScript((locale) => {
+    localStorage.setItem("happengo.locale", locale);
+  }, options.locale);
+  const page = await context.newPage();
+  await prepare(page);
+  try {
+    await page.goto(base, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector("canvas.maplibregl-canvas", { timeout: 45_000 });
+    await page.getByText(options.progress(1)).waitFor({ timeout: 20_000 });
+    let current = 1;
+    for (const step of options.steps) {
+      while (current < step) {
+        await page.getByRole("button", { name: options.next }).click();
+        current += 1;
+        await page.getByText(options.progress(current)).waitFor();
+      }
+      if (step > 3 && step < 9) {
+        await page.waitForFunction(() => {
+          const ring = document.querySelector("[data-testid='tour-spotlight']");
+          if (!ring) return false;
+          const rect = ring.getBoundingClientRect();
+          return rect.height > 24 && rect.height < 180;
+        }, { timeout: 8_000 });
+      }
+      await delay(400);
+      await shot(page, `${options.prefix}-step-${step}.png`);
+    }
+    await page.getByRole("button", { name: options.skip }).click();
+    await page.getByRole("tab", { name: options.profile }).click();
+    await page.getByRole("button", { name: options.replay }).waitFor();
+    await delay(400);
+    await shot(page, `${options.prefix}-profile.png`);
+  } finally {
+    await context.close();
+  }
+}
+
 async function shot(page, name) {
   if (!screenshotDir) return;
   mkdirSync(screenshotDir, { recursive: true });
@@ -155,9 +261,28 @@ async function run() {
   await waitForServer();
   const browser = await launchBrowser();
   const page = await browser.newPage();
+  await page.addInitScript(() => {
+    localStorage.setItem("happengo.locale", "en");
+  });
   await prepare(page);
   try {
     await openDiscover(page, 390, 844);
+    await page.getByTestId("discover-tour").waitFor({ timeout: 20_000 });
+    await page.getByText("Step 1 of 9").waitFor();
+    await page.getByRole("button", { name: "Next" }).click();
+    await page.getByText("Step 2 of 9").waitFor();
+    await page.getByRole("button", { name: "Back" }).click();
+    await page.getByText("Step 1 of 9").waitFor();
+    await page.getByRole("button", { name: "Skip tour" }).click();
+    await page.getByTestId("discover-tour").waitFor({ state: "hidden" });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("canvas.maplibregl-canvas", { timeout: 45_000 });
+    await page.waitForSelector(".maplibregl-marker", { timeout: 45_000 });
+    await delay(600);
+    assert(await page.getByTestId("discover-tour").count() === 0, "The tour showed again after Skip.");
+
+    await assertEscapeSkips(browser);
+
     const search = page.getByRole("combobox", { name: "Search for a place" });
     await search.click();
     await search.fill("Kadriorg");
@@ -214,6 +339,10 @@ async function run() {
 
     await page.getByRole("button", { name: "Close" }).last().click();
     await page.waitForSelector("canvas.maplibregl-canvas");
+    await page.getByRole("tab", { name: "Profile" }).click();
+    await page.getByRole("button", { name: "Replay tour" }).waitFor();
+
+    await captureTourShots(browser);
   } catch (error) {
     if (screenshotDir) await page.screenshot({ path: resolve(screenshotDir, "discover-e2e-failure.png") }).catch(() => {});
     throw error;

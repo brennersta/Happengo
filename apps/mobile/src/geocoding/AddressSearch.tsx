@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { LngLat } from "@/map/types";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
+import { useAnchorRef, useTourAnchor } from "@/tour/tourAnchors";
 import { MIN_QUERY_LENGTH, moveHighlight, SEARCH_DEBOUNCE_MS, searchPlaces, type GeocodePlace, type GeocodeStatus } from "./photon";
 
 export function AddressSearch({
@@ -20,6 +21,7 @@ export function AddressSearch({
   countLabel,
   busy = false,
   onFocusChange,
+  tourAnchor,
 }: {
   center: LngLat;
   value?: string;
@@ -35,6 +37,7 @@ export function AddressSearch({
   countLabel?: string;
   busy?: boolean;
   onFocusChange?: (focused: boolean) => void;
+  tourAnchor?: string;
 }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
@@ -47,6 +50,8 @@ export function AddressSearch({
   const [open, setOpen] = useState(false);
   const [highlight, setHighlight] = useState(0);
   const centerRef = useRef(center);
+  const anchorRef = useAnchorRef();
+  useTourAnchor(tourAnchor, anchorRef);
   const chosenLabel = useRef<string | null>(null);
   const short = text.trim().length < MIN_QUERY_LENGTH;
 
@@ -129,7 +134,7 @@ export function AddressSearch({
   );
 
   return (
-    <View pointerEvents="auto" style={[styles.wrap, fill && styles.fill, pill && styles.pillWrap]}>
+    <View ref={anchorRef} collapsable={false} pointerEvents="auto" testID={tourAnchor ? `tour-${tourAnchor}` : undefined} style={[styles.wrap, fill && styles.fill, pill && styles.pillWrap]}>
       {pill ? (
         <View style={styles.pillField}>
           {input}

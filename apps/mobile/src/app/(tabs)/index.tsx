@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AccessibilityInfo, ActivityIndicator, Animated, Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -33,6 +33,8 @@ import { brandChipPaddingX, brandChipPaddingY, chromeMotion, chromeRevealDelayMs
 import { useTheme, useThemedStyles, wordmarkVariant } from "@/theme/ThemeProvider";
 import { wideLayoutWidth, type Palette } from "@/theme/theme";
 import { Chip, CoverPlaceholder, GradientButton, GradientHeader } from "@/theme/ui";
+import { useAnchorRef, useTourAnchor } from "@/tour/tourAnchors";
+import { tourSession } from "@/tour/tourSession";
 
 const initialBounds: MapBounds = {
   southWest: { longitude: TALLINN.longitude - 0.05, latitude: TALLINN.latitude - 0.03 },
@@ -69,6 +71,15 @@ export default function DiscoverScreen() {
   const [gesture, setGesture] = useState<"idle" | "moving" | "settling">("idle");
   const [settleAt, setSettleAt] = useState<number | null>(null);
   const reduceMotion = useReduceMotion();
+  const tourActive = useSyncExternalStore(tourSession.subscribe, tourSession.isActive, () => false);
+  const mapAnchor = useAnchorRef();
+  const filtersAnchor = useAnchorRef();
+  const listAnchor = useAnchorRef();
+  const createAnchor = useAnchorRef();
+  useTourAnchor("map", mapAnchor);
+  useTourAnchor("filters", filtersAnchor);
+  useTourAnchor("list", listAnchor);
+  useTourAnchor("create", createAnchor);
   const [chromeOpacity] = useState(() => new Animated.Value(1));
   const timeZoneId = useMemo(() => localTimeZone(), []);
   useEffect(() => {
@@ -177,7 +188,7 @@ export default function DiscoverScreen() {
   const showCreateText = wide || discoverCreateLabelFits(frame.contentWidth, createLabel);
   const collapseSearch = !wide && discoverSearchCollapsed(frame.contentWidth);
   const showSearchField = wide || !collapseSearch || searchOpen;
-  const holdChrome = searchFocused || filtersOpen || createOptionsOpen;
+  const holdChrome = searchFocused || filtersOpen || createOptionsOpen || tourActive;
   const phoneStack = phoneMapChrome(phone && showMap && Platform.OS === "web");
   const markerKey = markerSignature(visibleMarkers);
   const viewPublished = useRef(false);
@@ -208,6 +219,10 @@ export default function DiscoverScreen() {
       discoverMapHandlers.onUserMove = undefined;
     };
   }, [onMapIdle, onUserMove, phone, selectMarker]);
+  useEffect(() => {
+    discoverMapStore.set({ listOpen: mode === "list" });
+    return () => discoverMapStore.set({ listOpen: false });
+  }, [mode]);
   useEffect(() => {
     discoverMapStore.set({
       markers: visibleMarkers,
@@ -269,7 +284,7 @@ export default function DiscoverScreen() {
   const toolbar = (
       <View style={[styles.toolbar, showMap && [styles.toolbarFloat, { top: frame.toolbarTop, left: frame.toolbarLeft, right: frame.toolbarRight }], !showMap && styles.toolbarInline]} pointerEvents="box-none" {...discoverChromeProps()}>
         <View style={[styles.bar, wide && styles.barWide]}>
-          {wide ? <AddressSearch center={center} onSelect={choosePlace} /> : null}
+          {wide ? <AddressSearch center={center} onSelect={choosePlace} tourAnchor="search" /> : null}
           {collapseSearch && !searchOpen ? (
             <Pressable accessibilityRole="button" accessibilityLabel={t("discover.searchLabel")} onPress={() => setSearchOpen(true)} style={styles.iconButton}>
               <Ionicons name="search-outline" size={18} color={theme.ink} />
@@ -279,11 +294,13 @@ export default function DiscoverScreen() {
             <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === "map" }} accessibilityLabel={t("discover.mapView")} onPress={() => setMode("map")} style={[styles.segmentButton, mode === "map" && styles.segmentOn]}>
               <Ionicons name="map-outline" size={18} color={mode === "map" ? theme.onPrimary : theme.ink} />
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityState={{ selected: mode === "list" }} accessibilityLabel={t("discover.listView")} onPress={() => setMode("list")} style={[styles.segmentButton, mode === "list" && styles.segmentOn]}>
+            <Pressable ref={listAnchor} testID="tour-list" accessibilityRole="button" accessibilityState={{ selected: mode === "list" }} accessibilityLabel={t("discover.listView")} onPress={() => setMode("list")} style={[styles.segmentButton, mode === "list" && styles.segmentOn]}>
               <Ionicons name="list-outline" size={18} color={mode === "list" ? theme.onPrimary : theme.ink} />
             </Pressable>
           </View>
           <Pressable
+            ref={filtersAnchor}
+            testID="tour-filters"
             accessibilityRole="button"
             accessibilityLabel={activeCount ? t("discover.filtersCount", { count: activeCount }) : t("discover.filters")}
             accessibilityState={{ expanded: filtersOpen }}
@@ -294,11 +311,11 @@ export default function DiscoverScreen() {
             {activeCount ? <View style={styles.badge}><Text style={styles.badgeText}>{activeCount}</Text></View> : null}
           </Pressable>
           <LanguageSwitch variant="compact" />
-          <View style={styles.createWrap}>
+          <View ref={createAnchor} collapsable={false} testID="tour-create" style={styles.createWrap}>
             <GradientButton label={showCreateText ? createLabel : "+"} accessibilityLabel={t("discover.create")} accessibilityState={{ expanded: createOptionsOpen }} onPress={() => setCreateOptionsOpen((open) => !open)} />
           </View>
         </View>
-        {!wide && showSearchField ? <View style={styles.compactSearch}><AddressSearch fill autoFocus={collapseSearch && searchOpen} center={center} onSelect={choosePlace} /></View> : null}
+        {!wide && showSearchField ? <View style={styles.compactSearch}><AddressSearch fill autoFocus={collapseSearch && searchOpen} center={center} onSelect={choosePlace} tourAnchor="search" /></View> : null}
         {createOptionsOpen ? (
           <View style={styles.createMenu}>
             <Text style={styles.createMenuTitle}>{t("createEvent.chooseKind")}</Text>
@@ -351,6 +368,7 @@ export default function DiscoverScreen() {
       <AddressSearch
         pill
         fill
+        tourAnchor="search"
         center={center}
         hint={t("discover.searchCompact")}
         countLabel={countReady ? t("discover.searchCount", { count: items.length }) : undefined}
@@ -359,6 +377,8 @@ export default function DiscoverScreen() {
         onSelect={choosePlace}
       />
       <Pressable
+        ref={filtersAnchor}
+        testID="tour-filters"
         accessibilityRole="button"
         accessibilityLabel={filterBadge ? t("discover.filtersActive") : t("discover.filters")}
         accessibilityState={{ expanded: filtersOpen }}
@@ -381,6 +401,8 @@ export default function DiscoverScreen() {
         </View>
       ) : null}
       <Pressable
+        ref={createAnchor}
+        testID="tour-create"
         accessibilityRole="button"
         accessibilityLabel={t("discover.create")}
         accessibilityState={{ expanded: createOptionsOpen }}
@@ -390,6 +412,8 @@ export default function DiscoverScreen() {
         <Ionicons name="add" size={28} color={theme.onPrimary} />
       </Pressable>
       <Pressable
+        ref={listAnchor}
+        testID="tour-list"
         accessibilityRole="button"
         accessibilityLabel={mode === "map" ? t("discover.listView") : t("discover.mapView")}
         accessibilityState={{ selected: mode === "list" }}
@@ -430,7 +454,7 @@ export default function DiscoverScreen() {
       ) : null}
       <View style={styles.body}>
         {showMap ? (
-          <View style={styles.mapPane} onLayout={(event) => {
+          <View ref={mapAnchor} collapsable={false} testID="tour-map" style={styles.mapPane} onLayout={(event) => {
             const { width: nextWidth, height: nextHeight } = event.nativeEvent.layout;
             setMapSize((current) => current.width === nextWidth && current.height === nextHeight ? current : { width: nextWidth, height: nextHeight });
           }}>

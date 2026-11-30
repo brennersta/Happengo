@@ -1,0 +1,83 @@
+import { choosePinBox, frameMapHole, holeFor, placeBubble, spotlightPad } from "./tourLayout";
+import { clampTourStep, isDiscoverPath, tourStep, tourStepCount } from "./tourSteps";
+
+const screen = { width: 375, height: 812 };
+const safe = { top: 20, right: 12, bottom: 24, left: 12 };
+
+test("the spotlight stays inside the screen and pads the control", () => {
+  expect(holeFor({ x: 10, y: 40, width: 44, height: 44 }, 6, screen)).toEqual({ x: 4, y: 34, width: 56, height: 56 });
+  expect(holeFor({ x: -20, y: 790, width: 80, height: 80 }, 8, screen).width).toBeLessThanOrEqual(screen.width);
+  const clipped = holeFor({ x: 350, y: 790, width: 80, height: 80 }, 8, screen);
+  expect(clipped.x + clipped.width).toBeLessThanOrEqual(screen.width);
+  expect(clipped.y + clipped.height).toBeLessThanOrEqual(screen.height);
+  expect(spotlightPad("map")).toBe(0);
+  const framed = frameMapHole({ x: 0, y: 0, width: 375, height: 812 }, screen);
+  expect(framed.y).toBeGreaterThanOrEqual(104);
+  expect(framed.x + framed.width).toBeLessThanOrEqual(375 - 72);
+  expect(framed.y + framed.height).toBeLessThanOrEqual(812 - 96);
+  const desktop = frameMapHole({ x: 0, y: 0, width: 1280, height: 800 }, { width: 1280, height: 800 });
+  expect(desktop.y).toBeGreaterThanOrEqual(200);
+  expect(desktop.y + desktop.height).toBeLessThanOrEqual(800 - 130);
+  expect(spotlightPad("search")).toBeGreaterThan(0);
+});
+
+test("the bubble sits below a top control and above a bottom control", () => {
+  const bubble = { width: 320, height: 240 };
+  const below = placeBubble({
+    hole: { x: 40, y: 48, width: 280, height: 44 },
+    screen,
+    bubble,
+    safe,
+  });
+  expect(below.y).toBeGreaterThan(48 + 44);
+  expect(below.x).toBeGreaterThanOrEqual(safe.left);
+  expect(below.x + bubble.width).toBeLessThanOrEqual(screen.width - safe.right);
+
+  const above = placeBubble({
+    hole: { x: 20, y: 740, width: 335, height: 56 },
+    screen,
+    bubble,
+    safe,
+  });
+  expect(above.y + bubble.height).toBeLessThanOrEqual(740);
+  expect(above.y).toBeGreaterThanOrEqual(safe.top);
+});
+
+test("a wide desktop bubble stays inside the safe area", () => {
+  const desktop = { width: 1280, height: 800 };
+  const bubble = { width: 360, height: 260 };
+  const placed = placeBubble({
+    hole: { x: 1100, y: 24, width: 48, height: 48 },
+    screen: desktop,
+    bubble,
+    safe: { top: 16, right: 16, bottom: 16, left: 16 },
+  });
+  expect(placed.x + bubble.width).toBeLessThanOrEqual(desktop.width - 16);
+  expect(placed.y).toBeGreaterThan(24);
+});
+
+test("the nearest real pin is preferred over a cluster", () => {
+  const map = { x: 0, y: 0, width: 375, height: 812 };
+  const chosen = choosePinBox([
+    { cluster: true, box: { x: 180, y: 400, width: 40, height: 40 } },
+    { cluster: false, box: { x: 20, y: 20, width: 36, height: 46 } },
+    { cluster: false, box: { x: 160, y: 390, width: 36, height: 46 } },
+  ], map);
+  expect(chosen).toEqual({ x: 160, y: 390, width: 36, height: 46 });
+  const fallback = choosePinBox([], map);
+  expect(fallback?.width).toBeGreaterThan(0);
+  expect(choosePinBox([], null)).toBeNull();
+});
+
+test("tour steps stay in range on Discover only", () => {
+  expect(tourStepCount()).toBe(9);
+  expect(tourStep(0)).toMatchObject({ id: "welcome", target: "map", index: 0 });
+  expect(tourStep(2)).toMatchObject({ id: "pins", target: "pin" });
+  expect(tourStep(7)).toMatchObject({ id: "tabs", target: "tabs" });
+  expect(tourStep(8)).toMatchObject({ id: "done", target: "map" });
+  expect(clampTourStep(-3)).toBe(0);
+  expect(clampTourStep(40)).toBe(8);
+  expect(isDiscoverPath("/")).toBe(true);
+  expect(isDiscoverPath("/index")).toBe(true);
+  expect(isDiscoverPath("/profile")).toBe(false);
+});
