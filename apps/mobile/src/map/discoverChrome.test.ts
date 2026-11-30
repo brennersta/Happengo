@@ -16,7 +16,7 @@ import {
 const flush = { top: 0, right: 0, bottom: 0, left: 0 };
 
 test("zoom controls sit above Locate me; the safe area is added in CSS env()", () => {
-  expect(zoomNavigationInset()).toEqual({ right: 16, bottom: 140 });
+  expect(zoomNavigationInset()).toEqual({ right: 20, bottom: 140 });
 });
 
 test("the narrow header keeps Create and the search field when they fit", () => {

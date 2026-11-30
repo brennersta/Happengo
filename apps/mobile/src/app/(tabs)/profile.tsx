@@ -151,7 +151,7 @@ function createStyles(theme: Palette) {
     title: { color: theme.ink, fontSize: 23, fontWeight: "700" },
     body: { color: theme.muted, fontSize: 15, lineHeight: 22 },
     label: { color: theme.ink, fontSize: 14, fontWeight: "600", marginTop: 8 },
-    input: { minHeight: 46, borderWidth: 1, borderColor: theme.line, borderRadius: 10, paddingHorizontal: 12, color: theme.ink, backgroundColor: theme.surface, fontSize: 15 },
+    input: { minHeight: 46, borderWidth: 1, borderColor: theme.line, borderRadius: 10, paddingHorizontal: 12, color: theme.ink, backgroundColor: theme.surface, fontSize: 16 },
     actionButton: { minHeight: 44, justifyContent: "center", alignItems: "center", borderRadius: 10, backgroundColor: theme.primary },
     actionText: { color: theme.onPrimary, fontWeight: "700" },
     disabled: { opacity: 0.45 },

@@ -191,7 +191,7 @@ function createStyles(theme: Palette) {
     remove: { color: theme.danger, fontWeight: "700" },
     chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
     addRow: { flexDirection: "row", gap: 8, alignItems: "center" },
-    input: { flex: 1, minHeight: 40, borderRadius: 12, backgroundColor: theme.page, paddingHorizontal: 12, color: theme.ink },
+    input: { flex: 1, minHeight: 44, borderRadius: 12, backgroundColor: theme.page, paddingHorizontal: 12, color: theme.ink, fontSize: 16 },
     message: { paddingVertical: 24, gap: 12, alignItems: "center" },
   });
 }

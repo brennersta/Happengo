@@ -1,3 +1,8 @@
+.maplibregl-canvas-container,
+.maplibregl-canvas {
+  touch-action: none;
+}
+
 .maplibregl-ctrl-attrib {
   font-size: 10px;
   line-height: 1.2;

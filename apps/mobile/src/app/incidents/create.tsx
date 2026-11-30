@@ -179,7 +179,7 @@ function createStyles(theme: Palette) {
     categorySelected: { backgroundColor: theme.incident, borderColor: theme.incident },
     categoryText: { color: theme.incidentText, fontWeight: "700" },
     categoryTextSelected: { color: theme.onIncident },
-    input: { borderWidth: 1, borderColor: theme.line, borderRadius: 10, padding: 12, color: theme.ink, backgroundColor: theme.surface, fontSize: 15 },
+    input: { borderWidth: 1, borderColor: theme.line, borderRadius: 10, padding: 12, color: theme.ink, backgroundColor: theme.surface, fontSize: 16 },
     multiline: { minHeight: 100, textAlignVertical: "top" },
     helper: { color: theme.muted, fontSize: 12 },
     map: { height: 300, overflow: "hidden", borderRadius: 14 },

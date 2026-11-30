@@ -97,7 +97,7 @@ function createStyles(theme: Palette) {
     description: { color: theme.ink, lineHeight: 21 },
     meta: { color: theme.muted },
     resolved: { color: theme.success, fontWeight: "700" },
-    input: { minHeight: 44, borderWidth: 1, borderColor: theme.line, borderRadius: 10, paddingHorizontal: 12, color: theme.ink, backgroundColor: theme.surface },
+    input: { minHeight: 44, borderWidth: 1, borderColor: theme.line, borderRadius: 10, paddingHorizontal: 12, color: theme.ink, backgroundColor: theme.surface, fontSize: 16 },
     error: { color: theme.danger },
   });
 }

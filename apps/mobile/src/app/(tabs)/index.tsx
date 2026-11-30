@@ -28,7 +28,7 @@ import { readSavedMapView, saveMapView } from "@/map/mapViewStorage";
 import { readGrantedDeviceLocation, requestDeviceLocation } from "@/map/deviceLocation";
 import { Wordmark } from "@/brand/Wordmark";
 import { LanguageSwitch } from "@/i18n/LanguageSwitch";
-import { brandChipPaddingX, brandChipPaddingY, chromeMotion, chromeRevealDelayMs, discoverChromeHidden, discoverCreateLabelFits, discoverFrame, discoverSearchCollapsed, phoneFilterBadgeVisible, phoneLayoutWidth, phoneMapChrome, safeEdge } from "@/map/discoverChrome";
+import { brandChipPaddingX, brandChipPaddingY, chromeMotion, chromeRevealDelayMs, controlEdge, discoverChromeHidden, discoverCreateLabelFits, discoverFrame, discoverSearchCollapsed, phoneFilterBadgeVisible, phoneLayoutWidth, phoneMapChrome, safeEdge } from "@/map/discoverChrome";
 import { useTheme, useThemedStyles, wordmarkVariant } from "@/theme/ThemeProvider";
 import { wideLayoutWidth, type Palette } from "@/theme/theme";
 import { Chip, CoverPlaceholder, GradientButton, GradientHeader } from "@/theme/ui";
@@ -340,7 +340,7 @@ export default function DiscoverScreen() {
       style={[
         styles.phoneTop,
         showMap ? styles.phoneTopFloat : styles.phoneTopInline,
-        { paddingTop: frame.top, paddingLeft: safeEdge(8, insets.left, "left"), paddingRight: safeEdge(8, insets.right, "right") },
+        { paddingTop: frame.top, paddingLeft: safeEdge(controlEdge, insets.left, "left"), paddingRight: safeEdge(controlEdge, insets.right, "right") },
         showMap ? chromeMotionStyle : null,
       ]}
     >

@@ -488,7 +488,7 @@ function createStyles(theme: Palette) {
     selectField: { gap: 6, flexGrow: 1, flexShrink: 1, minWidth: 0 },
     label: { color: theme.ink, fontSize: 13, fontWeight: "700" },
     helper: { color: theme.muted, fontSize: 12 },
-    input: { minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface, paddingHorizontal: 12, justifyContent: "center", color: theme.ink, fontSize: 15 },
+    input: { minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface, paddingHorizontal: 12, justifyContent: "center", color: theme.ink, fontSize: 16 },
     inputText: { color: theme.ink, fontSize: 15 },
     selectInput: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
     choiceBackdrop: { flex: 1, justifyContent: "center", alignItems: "center", padding: 20, backgroundColor: theme.scrim },

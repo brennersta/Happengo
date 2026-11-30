@@ -4,7 +4,7 @@ import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePathname, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
-import { safeEdge } from "@/map/discoverChrome";
+import { controlEdge, safeEdge } from "@/map/discoverChrome";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import { focusRing, type Palette } from "@/theme/theme";
 
@@ -60,7 +60,7 @@ export function FloatingTabBar({ state, descriptors, navigateToTab }: TabBarMode
   const compact = width < 400;
   const tight = width < 350;
   return (
-    <View pointerEvents="box-none" style={[styles.host, { bottom: safeEdge(14, insets.bottom, "bottom"), paddingLeft: safeEdge(8, insets.left, "left"), paddingRight: safeEdge(8, insets.right, "right") }]} {...(Platform.OS === "web" ? { dataSet: { tabBar: "true" } } : {})}>
+    <View pointerEvents="box-none" style={[styles.host, { bottom: safeEdge(14, insets.bottom, "bottom"), paddingLeft: safeEdge(controlEdge, insets.left, "left"), paddingRight: safeEdge(controlEdge, insets.right, "right") }]} {...(Platform.OS === "web" ? { dataSet: { tabBar: "true" } } : {})}>
       <View style={[styles.pill, compact && styles.pillFill, tight && styles.pillTight]}>
         {state.routes.map((route, index) => {
           const focused = state.index === index;
