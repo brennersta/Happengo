@@ -150,7 +150,7 @@ export default function EventDetailScreen() {
           <GradientButton label={t("discover.retry")} onPress={() => void eventQuery.refetch()} />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
           <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
             <Text style={styles.backText}>‹ {t("eventDetail.back")}</Text>
           </Pressable>
@@ -325,7 +325,7 @@ function FactRow({ icon, label, value, children }: {
 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
-    screen: { flex: 1, backgroundColor: "transparent" },
+    screen: { flex: 1, minHeight: 0, backgroundColor: "transparent" },
     content: { padding: 20, gap: 14, width: "100%", maxWidth: 904, alignSelf: "center", paddingBottom: 40 },
     back: { alignSelf: "flex-start" },
     backText: { color: theme.primaryText, fontWeight: "700", fontSize: 15 },
