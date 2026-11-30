@@ -34,6 +34,7 @@ test.each(["Sign in to create events", "Sign in to report an incident."])(
   async (message) => {
     await renderGate(message);
     expect(renderer.root.findByProps({ accessibilityRole: "header" }).props.children).toBe(message);
+    expect(renderer.root.findByProps({ accessibilityLabel: "Happengo" })).toBeTruthy();
     expect(renderer.root.findAllByProps({ testID: "create-form" })).toHaveLength(0);
     await act(async () => renderer.root.findByType(SignInButton).props.onSignedIn());
     expect(renderer.root.findAllByProps({ testID: "create-form" }).length).toBeGreaterThan(0);

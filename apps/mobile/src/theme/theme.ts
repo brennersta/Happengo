@@ -1,9 +1,14 @@
 import type { ViewStyle } from "react-native";
 
+const primary = "#FF6B4A";
+const navy = "#14213D";
+
 export const theme = {
-  gradient: ["#4F46E5", "#9333EA"] as const,
-  brand: "#4F46E5",
-  brandInk: "#3C3489",
+  primary,
+  navy,
+  gradient: [primary, primary] as const,
+  brand: primary,
+  brandInk: navy,
   page: "#F4F2FB",
   ink: "#1F1B2E",
   muted: "#6B6780",

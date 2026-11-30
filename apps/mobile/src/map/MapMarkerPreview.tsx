@@ -100,5 +100,5 @@ const styles = StyleSheet.create({
   meta: { color: theme.muted, fontSize: 12 },
   description: { color: theme.ink, fontSize: 13, lineHeight: 18 },
   tags: { flexDirection: "row", flexWrap: "wrap", gap: 5 },
-  tag: { color: theme.brand, backgroundColor: "#eeeeff", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, overflow: "hidden" },
+  tag: { color: theme.navy, backgroundColor: "#FFF1ED", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, overflow: "hidden" },
 });

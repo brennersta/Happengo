@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { Wordmark } from "@/brand/Wordmark";
 import { theme } from "@/theme/theme";
 import { SignInButton } from "./SignInButton";
 import { signInPrompt } from "./signInPrompt";
@@ -24,6 +25,7 @@ export function SessionSignInDialog() {
     <Modal transparent visible onRequestClose={close}>
       <View style={styles.backdrop}>
         <View accessibilityViewIsModal style={styles.card}>
+          <Wordmark variant="dark" />
           <Text accessibilityRole="header" style={styles.heading}>{t("auth.sessionSignIn")}</Text>
           <SignInButton onSignedIn={() => {
             close();
