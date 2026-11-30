@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useTranslation } from "react-i18next";
 import { formatDisplayDate } from "@/events/eventSchedule";
@@ -22,6 +22,7 @@ export function DateTimeField({ label, mode, value, onChange }: {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const stacked = useWindowDimensions().width < 360;
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(() => dateFromSlot(mode, value));
   const onChangeRef = useRef(onChange);
@@ -42,7 +43,7 @@ export function DateTimeField({ label, mode, value, onChange }: {
   }
 
   return (
-    <View style={styles.whenCell}>
+    <View style={[styles.whenCell, stacked && styles.whenCellStacked]}>
       <Text style={styles.label}>{label}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={openPicker} style={styles.pickerHost}>
         <Text style={styles.inputText}>{display}</Text>
@@ -85,7 +86,8 @@ export function DateTimeField({ label, mode, value, onChange }: {
 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
-    whenCell: { flexGrow: 1, flexBasis: 140, minWidth: 140, gap: 6 },
+    whenCell: { flexGrow: 1, flexShrink: 1, flexBasis: "46%", minWidth: 0, maxWidth: "100%", gap: 6 },
+    whenCellStacked: { flexBasis: "auto", width: "100%" },
     label: { color: theme.ink, fontSize: 13, fontWeight: "700" },
     pickerHost: { minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface, paddingHorizontal: 12, justifyContent: "center" },
     inputText: { color: theme.ink, fontSize: 16 },
