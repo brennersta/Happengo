@@ -96,6 +96,16 @@ public static class HappengoServices
                 };
             });
 
+        var webOrigins = (configuration["HAPPENGO_WEB_ORIGIN"] ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (webOrigins.Length == 0)
+        {
+            webOrigins = ["https://happengo.app"];
+        }
+
+        services.AddCors(options => options.AddDefaultPolicy(policy =>
+            policy.WithOrigins(webOrigins).AllowAnyMethod().AllowAnyHeader()));
+
         services.AddAuthorization(options =>
         {
             options.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
@@ -217,6 +227,8 @@ public static class HappengoServices
             });
         });
 
+        app.UseRouting();
+        app.UseCors();
         app.UseAuthentication();
         app.UseAuthorization();
         app.UseMiddleware<ViewerMiddleware>();

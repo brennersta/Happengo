@@ -3,7 +3,8 @@ param image string
 param authAuthority string = 'https://dev-equhw2rovyslke8n.eu.auth0.com/'
 param authAudience string = 'https://api.happengo'
 param moderatorUserIds array = []
-param webOrigin string = ''
+@description('Comma-separated browser origins allowed by the API.')
+param webOrigin string = 'https://happengo.app'
 param bootstrap bool = false
 @description('Name of the existing CNAME-validated managed certificate for api.happengo.app.')
 param apiManagedCertificateName string = ''
@@ -110,11 +111,6 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             certificateId: apiCertificate.id
           }
         ]
-        corsPolicy: empty(webOrigin) ? null : {
-          allowedOrigins: [webOrigin]
-          allowedMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
-          allowedHeaders: ['Authorization', 'Content-Type']
-        }
       }
     }
     template: {
@@ -125,6 +121,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
           resources: { cpu: json('0.5'), memory: '1Gi' }
           env: concat(commonEnv, [
             { name: 'ConnectionStrings__Happengo', value: 'Host=${postgres.properties.fullyQualifiedDomainName};Database=${dbName};Username=${appName};SSL Mode=VerifyFull' }
+            { name: 'HAPPENGO_WEB_ORIGIN', value: empty(trim(webOrigin)) ? 'https://happengo.app' : webOrigin }
           ], moderatorEnv)
           probes: [
             bootstrap ? {

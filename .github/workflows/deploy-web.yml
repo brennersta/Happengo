@@ -1,0 +1,62 @@
+name: Deploy Happengo web
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/mobile/**'
+      - 'packages/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/deploy-web.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: happengo-web-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: cloudflare-pages
+      url: https://happengo.app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Export production SPA
+        env:
+          NODE_ENV: production
+          EXPO_NO_TELEMETRY: '1'
+          EXPO_PUBLIC_DEMO_MODE: 'false'
+          EXPO_PUBLIC_API_URL: https://api.happengo.app
+          EXPO_PUBLIC_AUTH0_DOMAIN: dev-equhw2rovyslke8n.eu.auth0.com
+          EXPO_PUBLIC_AUTH0_CLIENT_ID: q7bDPChLsGjzbqY36kFzGo2oBh6mRVr2
+          EXPO_PUBLIC_AUTH0_AUDIENCE: https://api.happengo
+        run: |
+          pnpm install --frozen-lockfile --prod=false
+          pnpm --filter @happengo/mobile export:web
+          test -f apps/mobile/dist/index.html
+          # Pages serves index.html for unmatched paths when no root 404.html exists.
+          rm -f apps/mobile/dist/404.html
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          packageManager: pnpm
+          command: pages deploy apps/mobile/dist --project-name=happengo-web --branch=main

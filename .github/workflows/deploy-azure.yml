@@ -37,7 +37,7 @@ jobs:
           image="ghcr.io/brennersta/happengo-api:$GITHUB_SHA"
           docker manifest inspect "$image" >/dev/null
           jq -n --arg image "$image" --arg authority "$AUTH_AUTHORITY" --arg audience "$AUTH_AUDIENCE" \
-            --arg origin "$WEB_ORIGIN" --argjson moderators "${MODERATOR_IDS:-[]}" '
+            --arg origin "${WEB_ORIGIN:-https://happengo.app}" --argjson moderators "${MODERATOR_IDS:-[]}" '
             if ($moderators | type == "array" and all(.[]; type == "string")) then
               {parameters: {image: {value: $image}, authAuthority: {value: $authority},
                 authAudience: {value: $audience}, moderatorUserIds: {value: $moderators}, webOrigin: {value: $origin}}}
@@ -51,40 +51,32 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Preview infrastructure
-        id: preview
+      - name: Preserve the existing managed certificate
         run: |
           set -euo pipefail
-          ingress=$(az containerapp list --resource-group "$RESOURCE_GROUP" \
-            --query "[?name=='happengo-api'].properties.configuration.ingress | [0]" -o json)
-          external=$(jq -r '.external // false' <<< "${ingress:-null}")
-          certificate=$(jq -r '.customDomains[]? | select(.name == "api.happengo.app") | .certificateId // empty' <<< "${ingress:-null}")
-          if [[ -z "$certificate" ]] && jq -e 'any(.customDomains[]?; .name == "api.happengo.app")' <<< "${ingress:-null}" >/dev/null; then
-            echo "api.happengo.app has a binding without a certificate. Fix it before redeploying."
+          if ! ingress=$(az containerapp show --resource-group "$RESOURCE_GROUP" --name happengo-api \
+            --query properties.configuration.ingress -o json); then
+            echo "::error::Could not read happengo-api ingress. This workflow requires an existing Container App with api.happengo.app bound."
             exit 1
           fi
-          if [[ -n "$certificate" ]]; then
-            if [[ "$certificate" != */managedCertificates/* ]]; then
-              echo "api.happengo.app is not bound to an Azure managed certificate."
-              exit 1
-            fi
-            params="$RUNNER_TEMP/happengo.parameters.json"
-            jq --arg name "${certificate##*/}" '.parameters.apiManagedCertificateName = {value: $name}' "$params" > "$params.tmp"
-            mv "$params.tmp" "$params"
+          certificate=$(jq -r '[.customDomains[]? | select(.name == "api.happengo.app")][0].certificateId // empty' <<< "${ingress:-null}")
+          if [[ "$certificate" != */managedCertificates/?* || -z "${certificate##*/}" ]]; then
+            echo "::error::api.happengo.app has no managed certificate binding on happengo-api. Restore the binding before redeploying."
+            exit 1
           fi
-          echo "certificate=$certificate" >> "$GITHUB_OUTPUT"
-          bootstrap=true
-          if [[ "$external" == true ]]; then bootstrap=false; fi
-          echo "bootstrap=$bootstrap" >> "$GITHUB_OUTPUT"
+          params="$RUNNER_TEMP/happengo.parameters.json"
+          jq --arg name "${certificate##*/}" '.parameters.apiManagedCertificateName = {value: $name}' "$params" > "$params.tmp"
+          mv "$params.tmp" "$params"
+
+      - name: Preview infrastructure
+        run: |
           az deployment group what-if --resource-group "$RESOURCE_GROUP" \
-            --template-file infra/azure/main.bicep --parameters @"$RUNNER_TEMP/happengo.parameters.json" bootstrap="$bootstrap"
+            --template-file infra/azure/main.bicep --parameters @"$RUNNER_TEMP/happengo.parameters.json"
 
       - name: Apply infrastructure
-        env:
-          BOOTSTRAP: ${{ steps.preview.outputs.bootstrap }}
         run: |
           az deployment group create --resource-group "$RESOURCE_GROUP" \
-            --template-file infra/azure/main.bicep --parameters @"$RUNNER_TEMP/happengo.parameters.json" bootstrap="$BOOTSTRAP" --output none
+            --template-file infra/azure/main.bicep --parameters @"$RUNNER_TEMP/happengo.parameters.json" --output none
 
       - name: Run EF migrations in Azure
         run: |
@@ -102,21 +94,7 @@ jobs:
           echo "Timed out waiting for migration execution $execution"
           exit 1
 
-      - name: Enable public ingress after first migration
-        if: steps.preview.outputs.bootstrap == 'true'
-        run: |
-          set -euo pipefail
-          az deployment group what-if --resource-group "$RESOURCE_GROUP" \
-            --template-file infra/azure/main.bicep --parameters @"$RUNNER_TEMP/happengo.parameters.json"
-          az deployment group create --resource-group "$RESOURCE_GROUP" \
-            --template-file infra/azure/main.bicep --parameters @"$RUNNER_TEMP/happengo.parameters.json" --output none
-
       - name: Check deployed API
-        env:
-          DOMAIN_CERTIFICATE: ${{ steps.preview.outputs.certificate }}
         run: |
-          set -euo pipefail
-          API_FQDN=$(az containerapp show --resource-group "$RESOURCE_GROUP" --name happengo-api --query properties.configuration.ingress.fqdn -o tsv)
-          if [[ -n "$DOMAIN_CERTIFICATE" ]]; then API_FQDN=api.happengo.app; fi
-          curl --fail --show-error --silent --retry 12 --retry-all-errors --retry-delay 10 "https://$API_FQDN/health"
-          echo "EXPO_PUBLIC_API_URL=https://$API_FQDN" >> "$GITHUB_STEP_SUMMARY"
+          curl --fail --show-error --silent --retry 12 --retry-all-errors --retry-delay 10 "https://api.happengo.app/health"
+          echo "EXPO_PUBLIC_API_URL=https://api.happengo.app" >> "$GITHUB_STEP_SUMMARY"
