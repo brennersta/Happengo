@@ -341,6 +341,10 @@
     "signedIn": "You are signed in. Protected event actions can now use your account.",
     "signOut": "Sign out"
   },
+  "popup": {
+    "close": "Close",
+    "drag": "Drag down to close"
+  },
   "localeCode": "en",
   "demo": {
     "notice": "Demo: sample data, nothing is saved"

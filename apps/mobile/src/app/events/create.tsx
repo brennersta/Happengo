@@ -3,6 +3,7 @@ import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleShee
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useScreenActive } from "@/navigation/useScreenActive";
 import { useTranslation } from "react-i18next";
 import { auth } from "@/auth";
 import { CreateSignInGate } from "@/auth/CreateSignInGate";
@@ -22,6 +23,7 @@ import type { components } from "@happengo/api-client";
 import { EVENT_TAGS, type EventTag } from "@/map/markerStyle";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import { wideLayoutWidth, type Palette } from "@/theme/theme";
+import { MapPopup } from "@/navigation/MapPopup";
 import { Chip, GradientButton, GradientHeader } from "@/theme/ui";
 
 type Visibility = components["schemas"]["EventVisibility"];
@@ -29,10 +31,14 @@ type ApprovalMode = components["schemas"]["ApprovalMode"];
 
 export default function CreateEventScreen() {
   const { t } = useTranslation();
+  const active = useScreenActive((path) => path === "/events/create");
+  if (!active) return null;
   return (
-    <CreateSignInGate message={t("createEvent.signInRequired")}>
-      <CreateEventContent />
-    </CreateSignInGate>
+    <MapPopup>
+      <CreateSignInGate message={t("createEvent.signInRequired")}>
+        <CreateEventContent />
+      </CreateSignInGate>
+    </MapPopup>
   );
 }
 
@@ -467,7 +473,7 @@ function SelectField({ label, value, helper, options, onChange }: {
 function createStyles(theme: Palette) {
   return StyleSheet.create({
     inviteTags: { gap: 8 },
-    fill: { flex: 1, backgroundColor: theme.page },
+    fill: { flex: 1, backgroundColor: "transparent" },
     content: { padding: 20, paddingBottom: 48, gap: 14, width: "100%", maxWidth: 1100, alignSelf: "center" },
     statusContent: { padding: 20, gap: 16 },
     back: { alignSelf: "flex-start" },

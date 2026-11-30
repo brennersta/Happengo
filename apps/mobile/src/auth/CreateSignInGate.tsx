@@ -45,7 +45,7 @@ export function CreateSignInGate({ message, children }: { message: string; child
 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
-    screen: { flex: 1, justifyContent: "center", alignItems: "center", padding: 20, backgroundColor: theme.navy },
+    screen: { flex: 1, justifyContent: "center", alignItems: "center", padding: 20, backgroundColor: "transparent" },
     card: { width: "100%", maxWidth: 460, padding: 20, gap: 12, borderRadius: 18, backgroundColor: theme.surface, ...theme.shadow },
     heading: { color: theme.ink, fontSize: 20, fontWeight: "700" },
     back: { color: theme.primaryText, fontWeight: "700" },

@@ -2,13 +2,16 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useScreenActive } from "@/navigation/useScreenActive";
 import { useTranslation } from "react-i18next";
 import { fetchClient } from "@/api/client";
 import { useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
+import { MapPopup } from "@/navigation/MapPopup";
 import { GradientButton } from "@/theme/ui";
 
 export default function AcceptFriendScreen() {
+  const active = useScreenActive((path) => path.startsWith("/friends/accept/"));
   const { t } = useTranslation();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
@@ -42,8 +45,9 @@ export default function AcceptFriendScreen() {
   });
 
   const ready = preview.data?.kind === "ready" ? preview.data : null;
+  if (!active) return null;
   return (
-    <View style={styles.screen}>
+    <MapPopup>
       <View style={styles.card}>
         {doneName ? (
           <>
@@ -65,7 +69,7 @@ export default function AcceptFriendScreen() {
           <Text style={styles.body}>{t("discover.loading")}</Text>
         )}
       </View>
-    </View>
+    </MapPopup>
   );
 }
 

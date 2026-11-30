@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { useScreenActive } from "@/navigation/useScreenActive";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import * as ExpoLinking from "expo-linking";
@@ -16,10 +17,12 @@ import { formatEventTime } from "@/events/mapEvents";
 import { formatRelativeRequestTime } from "@/events/relativeRequestTime";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
+import { MapPopup } from "@/navigation/MapPopup";
 import { Chip, CoverPlaceholder, GradientButton } from "@/theme/ui";
 import { ReportAction } from "@/reports/ReportAction";
 
 export default function EventDetailScreen() {
+  const active = useScreenActive((path) => path.startsWith("/events/") && path !== "/events/create");
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -136,8 +139,9 @@ export default function EventDetailScreen() {
     await Share.share({ message: url, url });
   }
 
+  if (!active) return null;
   return (
-    <View style={styles.screen}>
+    <MapPopup>
       {eventQuery.isLoading ? (
         <View style={styles.center}><ActivityIndicator /><Text style={styles.muted}>{t("eventDetail.loading")}</Text></View>
       ) : eventQuery.isError || !event ? (
@@ -290,7 +294,7 @@ export default function EventDetailScreen() {
           </View>
         </View>
       ) : null}
-    </View>
+    </MapPopup>
   );
 }
 
@@ -321,7 +325,7 @@ function FactRow({ icon, label, value, children }: {
 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
-    screen: { flex: 1, backgroundColor: theme.page },
+    screen: { flex: 1, backgroundColor: "transparent" },
     content: { padding: 20, gap: 14, width: "100%", maxWidth: 904, alignSelf: "center", paddingBottom: 40 },
     back: { alignSelf: "flex-start" },
     backText: { color: theme.primaryText, fontWeight: "700", fontSize: 15 },

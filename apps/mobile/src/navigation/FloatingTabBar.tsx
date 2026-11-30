@@ -1,7 +1,9 @@
 import { useState } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { usePathname, useRouter } from "expo-router";
+import { useTranslation } from "react-i18next";
 import { safeEdge } from "@/map/discoverChrome";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import { focusRing, type Palette } from "@/theme/theme";
@@ -19,6 +21,38 @@ type TabBarModel = {
   navigateToTab: (routeKey: string) => void;
 };
 
+const appTabs = [
+  { name: "index", href: "/" },
+  { name: "my-events", href: "/my-events" },
+  { name: "friends", href: "/friends" },
+  { name: "profile", href: "/profile" },
+] as const;
+
+/** Stays above popups, including screens outside the tab navigator. */
+export function AppTabBar() {
+  const { t } = useTranslation();
+  const path = usePathname();
+  const router = useRouter();
+  const normalized = path.replace(/\/$/, "") || "/";
+  const labels: Record<(typeof appTabs)[number]["name"], string> = {
+    index: t("tabs.discover"),
+    "my-events": t("tabs.myEvents"),
+    friends: t("tabs.friends"),
+    profile: t("tabs.profile"),
+  };
+  const index = appTabs.findIndex((tab) => tab.href === "/" ? normalized === "/" : normalized === tab.href);
+  return (
+    <FloatingTabBar
+      descriptors={Object.fromEntries(appTabs.map((tab) => [tab.name, { options: { title: labels[tab.name] } }]))}
+      navigateToTab={(routeKey) => {
+        const tab = appTabs.find((item) => item.name === routeKey);
+        if (tab) router.navigate(tab.href as never);
+      }}
+      state={{ index, routes: appTabs.map((tab) => ({ key: tab.name, name: tab.name })) }}
+    />
+  );
+}
+
 export function FloatingTabBar({ state, descriptors, navigateToTab }: TabBarModel) {
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -26,7 +60,7 @@ export function FloatingTabBar({ state, descriptors, navigateToTab }: TabBarMode
   const compact = width < 400;
   const tight = width < 350;
   return (
-    <View pointerEvents="box-none" style={[styles.host, { bottom: safeEdge(14, insets.bottom, "bottom"), paddingLeft: safeEdge(8, insets.left, "left"), paddingRight: safeEdge(8, insets.right, "right") }]}>
+    <View pointerEvents="box-none" style={[styles.host, { bottom: safeEdge(14, insets.bottom, "bottom"), paddingLeft: safeEdge(8, insets.left, "left"), paddingRight: safeEdge(8, insets.right, "right") }]} {...(Platform.OS === "web" ? { dataSet: { tabBar: "true" } } : {})}>
       <View style={[styles.pill, compact && styles.pillFill, tight && styles.pillTight]}>
         {state.routes.map((route, index) => {
           const focused = state.index === index;

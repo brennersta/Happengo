@@ -11,6 +11,8 @@ import { auth } from "@/auth";
 import { SessionSignInDialog } from "@/auth/SessionSignInDialog";
 import { isDemoBuild, mocksEnabled } from "@/mocks/config";
 import { enableMocks } from "@/mocks/enable";
+import { DiscoverMapHost } from "@/map/DiscoverMapHost";
+import { AppTabBar } from "@/navigation/FloatingTabBar";
 import { ThemeProvider, useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
 
@@ -97,7 +99,11 @@ function AppShell({ demo }: { demo: boolean }) {
     <View style={styles.root}>
       {demo ? <Text accessibilityRole="text" style={styles.demoBanner}>{t("demo.notice")}</Text> : null}
       <View style={styles.stack}>
-        <Stack screenOptions={{ headerShown: false }} />
+        <DiscoverMapHost />
+        <View style={StyleSheet.absoluteFill}>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "transparent" }, animation: "fade" }} />
+        </View>
+        <AppTabBar />
       </View>
       <SessionSignInDialog />
     </View>

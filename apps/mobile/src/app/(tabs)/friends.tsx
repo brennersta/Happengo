@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
+import { useScreenActive } from "@/navigation/useScreenActive";
 import { useTranslation } from "react-i18next";
 import { fetchClient } from "@/api/client";
 import { auth } from "@/auth";
@@ -9,10 +10,12 @@ import { friendInviteUrl, normalizeFriendTags } from "@/friends/friendTags";
 import { mocksEnabled } from "@/mocks/config";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
+import { MapPopup } from "@/navigation/MapPopup";
 import { Chip, GradientButton } from "@/theme/ui";
 
 export default function FriendsScreen() {
   const { t } = useTranslation();
+  const active = useScreenActive((path) => path === "/friends");
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
@@ -103,9 +106,10 @@ export default function FriendsScreen() {
     setCopied(true);
   }
 
+  if (!active) return null;
   return (
-    <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content}>
+    <MapPopup>
+      <ScrollView contentContainerStyle={styles.content} style={styles.screen}>
         <Text style={styles.title}>{t("tabs.friends")}</Text>
         {!signedIn && !isDemo ? (
           <View style={styles.message}>
@@ -165,13 +169,13 @@ export default function FriendsScreen() {
           </>
         )}
       </ScrollView>
-    </View>
+    </MapPopup>
   );
 }
 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
-    screen: { flex: 1, backgroundColor: theme.page },
+    screen: { flex: 1, backgroundColor: "transparent" },
     content: { padding: 20, paddingBottom: 120, gap: 14, width: "100%", maxWidth: 760, alignSelf: "center" },
     title: { color: theme.primaryText, fontSize: 32, fontWeight: "800" },
     card: { backgroundColor: theme.card, borderRadius: 18, padding: 16, gap: 10, ...theme.shadow },

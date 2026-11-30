@@ -341,6 +341,10 @@
     "signedIn": "Você está conectado. As ações protegidas podem usar sua conta.",
     "signOut": "Sair"
   },
+  "popup": {
+    "close": "Fechar",
+    "drag": "Arraste para baixo para fechar"
+  },
   "localeCode": "pt-BR",
   "demo": {
     "notice": "Demonstração: dados de exemplo, nada é salvo"
