@@ -3,6 +3,7 @@ import i18n, { i18nReady, readSavedLocale } from "@/i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
+import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -11,6 +12,7 @@ import { isDemoBuild, mocksEnabled } from "@/mocks/config";
 import { enableMocks } from "@/mocks/enable";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+if (!isDemoBuild()) WebBrowser.maybeCompleteAuthSession();
 
 export default function RootLayout() {
   const { t } = useTranslation();

@@ -1,24 +1,27 @@
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
 import * as AuthSession from "expo-auth-session";
-import * as WebBrowser from "expo-web-browser";
 import { useTranslation } from "react-i18next";
-import { auth, exchangeAuthorizationCode, loadDiscovery, oidcRequestConfig } from "./oidc";
-import { loadOidcConfiguration } from "./oidcConfig";
-
-WebBrowser.maybeCompleteAuthSession();
+import { auth, exchangeAuthorizationCode, loadDiscovery, auth0RequestConfig } from "./auth0";
+import { loadAuth0Configuration } from "./auth0Config";
+import { isDemoBuild } from "@/mocks/config";
 
 export function SignInButton({ onSignedIn }: { onSignedIn?: () => void }) {
+  if (isDemoBuild()) return null;
+  return <Auth0SignInButton onSignedIn={onSignedIn} />;
+}
+
+function Auth0SignInButton({ onSignedIn }: { onSignedIn?: () => void }) {
   const { t } = useTranslation();
-  const config = useMemo(() => loadOidcConfiguration(), []);
+  const config = useMemo(() => loadAuth0Configuration(), []);
   const [discovery, setDiscovery] = useState<AuthSession.DiscoveryDocument | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState(false);
   const requestConfig = config
-    ? oidcRequestConfig(config)
+    ? auth0RequestConfig(config)
     : {
-        clientId: "oidc-not-configured",
+        clientId: "auth0-not-configured",
         scopes: ["openid"],
         redirectUri: AuthSession.makeRedirectUri({ scheme: "happengo", path: "auth/callback" }),
         usePKCE: true,

@@ -2,13 +2,13 @@ import * as AuthSession from "expo-auth-session";
 import { Platform } from "react-native";
 import { refreshTokenStore } from "./refreshTokenStore";
 import { createTokenManager } from "./tokenManager";
-import { loadOidcConfiguration, type OidcConfiguration } from "./oidcConfig";
+import { loadAuth0Configuration, type Auth0Configuration } from "./auth0Config";
 import type { AuthClient, AuthTokens } from "./types";
 
 let discoveryPromise: Promise<AuthSession.DiscoveryDocument> | null = null;
 
-export async function loadDiscovery(config = loadOidcConfiguration()): Promise<AuthSession.DiscoveryDocument> {
-  if (!config) throw new Error("OIDC is not configured.");
+export async function loadDiscovery(config = loadAuth0Configuration()): Promise<AuthSession.DiscoveryDocument> {
+  if (!config) throw new Error("Auth0 is not configured.");
   if (!discoveryPromise) {
     discoveryPromise = AuthSession.fetchDiscoveryAsync(config.issuer).catch((error: unknown) => {
       discoveryPromise = null;
@@ -22,9 +22,9 @@ export async function exchangeAuthorizationCode(
   code: string,
   codeVerifier: string,
   redirectUri: string,
-  config = loadOidcConfiguration(),
+  config = loadAuth0Configuration(),
 ): Promise<AuthTokens> {
-  if (!config) throw new Error("OIDC is not configured.");
+  if (!config) throw new Error("Auth0 is not configured.");
   const discovery = await loadDiscovery(config);
   const response = await AuthSession.exchangeCodeAsync({
     clientId: config.clientId,
@@ -35,14 +35,13 @@ export async function exchangeAuthorizationCode(
   return toAuthTokens(response, response.refreshToken ?? null);
 }
 
-async function refreshTokens(refreshToken: string, config = loadOidcConfiguration()): Promise<AuthTokens> {
-  if (!config) throw new Error("OIDC is not configured.");
+async function refreshTokens(refreshToken: string, config = loadAuth0Configuration()): Promise<AuthTokens> {
+  if (!config) throw new Error("Auth0 is not configured.");
   const discovery = await loadDiscovery(config);
   const response = await AuthSession.refreshAsync({
     clientId: config.clientId,
     refreshToken,
     scopes: config.scopes,
-    extraParams: config.extraParams,
   }, discovery);
   return toAuthTokens(response, response.refreshToken ?? refreshToken);
 }
@@ -69,18 +68,15 @@ export const auth: AuthClient = {
   signOut: manager.signOut,
 };
 
-export function oidcRequestConfig(config: OidcConfiguration) {
-  const platform = Platform.OS === "web" ? "web" : "native";
-  const redirectUri = platform === "web"
-    ? process.env.EXPO_PUBLIC_OIDC_REDIRECT_URI_WEB?.trim()
-    : process.env.EXPO_PUBLIC_OIDC_REDIRECT_URI_NATIVE?.trim();
+export function auth0RequestConfig(config: Auth0Configuration) {
   return {
     clientId: config.clientId,
     scopes: config.scopes,
     responseType: AuthSession.ResponseType.Code,
     usePKCE: true,
-    redirectUri: redirectUri || process.env.EXPO_PUBLIC_OIDC_REDIRECT_URI?.trim()
-      || AuthSession.makeRedirectUri({ scheme: "happengo", path: "auth/callback" }),
+    redirectUri: Platform.OS === "web" && typeof window !== "undefined"
+      ? new URL("/", window.location.href).href
+      : "happengo://auth/callback",
     extraParams: config.extraParams,
   };
 }
