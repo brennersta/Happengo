@@ -13,6 +13,7 @@ import { isDemoBuild, mocksEnabled } from "@/mocks/config";
 import { enableMocks } from "@/mocks/enable";
 import { DiscoverMapHost } from "@/map/DiscoverMapHost";
 import { AppTabBar } from "@/navigation/FloatingTabBar";
+import { DiscoverTour } from "@/tour/DiscoverTour";
 import { transparentNavigationTheme } from "@/navigation/navigationTheme";
 import { isMapZoomTarget, webChromeCss, webViewportContent } from "@/navigation/webViewport";
 import { ThemeProvider, useTheme, useThemedStyles } from "@/theme/ThemeProvider";
@@ -126,6 +127,7 @@ function AppShell({ demo }: { demo: boolean }) {
         </View>
         <AppTabBar />
       </View>
+      <DiscoverTour />
       <SessionSignInDialog />
     </View>
   );

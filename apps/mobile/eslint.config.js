@@ -4,6 +4,6 @@ const expoConfig = require("eslint-config-expo/flat");
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ["dist/*", "public/maplibre/*"],
+    ignores: ["dist/*", "public/maplibre/*", "jest.asyncStorageSetup.js"],
   },
 ]);

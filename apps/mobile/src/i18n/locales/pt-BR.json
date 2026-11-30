@@ -345,6 +345,22 @@
     "close": "Fechar",
     "drag": "Arraste para baixo para fechar"
   },
+  "tour": {
+    "progress": "Passo {current} de {total}",
+    "next": "Próximo",
+    "back": "Voltar",
+    "skip": "Pular tour",
+    "replay": "Ver tour de novo",
+    "welcome": "Este mapa mostra o que está acontecendo perto de você.",
+    "gesture": "Mova o mapa e dê zoom com os dedos.",
+    "pins": "Toque em um alfinete para ver um evento.",
+    "search": "Toque aqui para buscar um lugar.",
+    "filters": "Toque aqui para filtrar o que você vê.",
+    "list": "Toque aqui para abrir a lista.",
+    "create": "Toque no + para criar um evento ou avisar de algo.",
+    "tabs": "Meus Eventos, Amigos e Perfil ficam aqui embaixo.",
+    "done": "Pronto! Agora é com você."
+  },
   "localeCode": "pt-BR",
   "demo": {
     "notice": "Demonstração: dados de exemplo, nada é salvo"

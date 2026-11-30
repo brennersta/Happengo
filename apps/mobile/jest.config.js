@@ -5,6 +5,10 @@ const preset = require("jest-expo/jest-preset");
 
 module.exports = {
   ...preset,
+  setupFilesAfterEnv: [
+    ...(preset.setupFilesAfterEnv ?? []),
+    "<rootDir>/jest.asyncStorageSetup.js",
+  ],
   testMatch: ["**/*.test.ts", "**/*.test.tsx"],
   transformIgnorePatterns: [
     "/node_modules/(?!(.pnpm|react-native|@react-native|@react-native-community|expo|expo-.*|@expo|@expo-google-fonts|react-navigation|@react-navigation|@sentry/react-native|native-base|standard-navigation|@happengo|intl-messageformat|@formatjs|supercluster|kdbush)/)",

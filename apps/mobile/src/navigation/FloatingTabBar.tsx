@@ -7,6 +7,7 @@ import { controlEdge, safeEdge } from "@/map/discoverChrome";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import { useFocusVisible } from "@/theme/useFocusVisible";
 import { focusRing, type Palette } from "@/theme/theme";
+import { useAnchorRef, useTourAnchor } from "@/tour/tourAnchors";
 
 const icons: Record<string, keyof typeof Ionicons.glyphMap> = {
   index: "map-outline",
@@ -59,9 +60,11 @@ export function FloatingTabBar({ state, descriptors, navigateToTab }: TabBarMode
   const { width } = useWindowDimensions();
   const compact = width < 400;
   const tight = width < 350;
+  const pillRef = useAnchorRef();
+  useTourAnchor("tabs", pillRef);
   return (
     <View pointerEvents="box-none" style={[styles.host, { bottom: safeEdge(14, insets.bottom, "bottom"), paddingLeft: safeEdge(controlEdge, insets.left, "left"), paddingRight: safeEdge(controlEdge, insets.right, "right") }]} {...(Platform.OS === "web" ? { dataSet: { tabBar: "true" } } : {})}>
-      <View style={[styles.pill, compact && styles.pillFill, tight && styles.pillTight]}>
+      <View ref={pillRef} collapsable={false} testID="tour-tabs" style={[styles.pill, compact && styles.pillFill, tight && styles.pillTight]}>
         {state.routes.map((route, index) => {
           const focused = state.index === index;
           const label = descriptors[route.key]?.options.title ?? route.name;
