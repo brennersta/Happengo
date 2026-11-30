@@ -129,7 +129,7 @@ export function AddressSearch({
   );
 
   return (
-    <View style={[styles.wrap, fill && styles.fill, pill && styles.pillWrap]}>
+    <View pointerEvents="auto" style={[styles.wrap, fill && styles.fill, pill && styles.pillWrap]}>
       {pill ? (
         <View style={styles.pillField}>
           {input}
@@ -148,7 +148,7 @@ export function AddressSearch({
         </View>
       ) : input}
       {open && !short ? (
-        <View accessibilityRole="list" style={styles.results}>
+        <View accessibilityRole="list" pointerEvents="auto" style={styles.results}>
           {status === "error" ? <Text accessibilityRole="alert" style={styles.message}>{t("discover.searchError")}</Text> : null}
           {status === "empty" ? <Text style={styles.message}>{t("discover.searchNoResults")}</Text> : null}
           {places.map((place, index) => (

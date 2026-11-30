@@ -456,7 +456,7 @@ export default function DiscoverScreen() {
       {phone && showMap ? phoneTop : null}
       {showMap ? phoneControls : null}
       {showList ? (
-        <View style={[StyleSheet.absoluteFill, styles.listOverlay]}>
+        <View pointerEvents="auto" style={[StyleSheet.absoluteFill, styles.listOverlay]}>
           <MapPopup onClose={() => setMode("map")}>
             <View style={[styles.listPane, styles.listFull]}>
               <Text style={styles.listHeading}>{t("discover.itemsNearYou", { count: items.length })}</Text>
@@ -597,7 +597,7 @@ function FilterDrawer({
   const styles = useThemedStyles(createStyles);
   const sheet = presentation === "sheet";
   return (
-    <View style={[styles.drawerScrim, sheet && styles.sheetScrim]} {...discoverChromeProps()}>
+    <View pointerEvents="auto" style={[styles.drawerScrim, sheet && styles.sheetScrim]} {...discoverChromeProps()}>
       <Pressable accessibilityLabel={t("discover.closeFilters")} style={styles.scrim} onPress={onClose} />
       <View accessibilityViewIsModal style={[styles.drawer, sheet && styles.sheet]}>
         <GradientHeader>
@@ -608,7 +608,7 @@ function FilterDrawer({
             </Pressable>
           </View>
         </GradientHeader>
-        <ScrollView contentContainerStyle={[styles.drawerBody, sheet && styles.sheetBody]}>
+        <ScrollView style={styles.drawerScroll} contentContainerStyle={[styles.drawerBody, sheet && styles.sheetBody]}>
           {sheet && kind && onKind ? (
             <>
               <Text style={styles.section}>{t("discover.kindLabel")}</Text>
@@ -663,11 +663,13 @@ function FilterDrawer({
               <View style={[styles.switchThumb, draft.happeningNow && styles.switchThumbOn]} />
             </View>
           </Pressable>
+        </ScrollView>
+        <View style={styles.drawerFooter}>
           <GradientButton label={t("discover.applyFilters")} onPress={onApply} />
           <Pressable accessibilityRole="button" onPress={onClear} style={styles.clearButton}>
             <Text style={styles.clearText}>{t("discover.clear")}</Text>
           </Pressable>
-        </ScrollView>
+        </View>
       </View>
     </View>
   );
@@ -760,11 +762,13 @@ function createStyles(theme: Palette) {
   errorText: { color: theme.danger, fontSize: 14 },
   drawerScrim: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, flexDirection: "row", zIndex: 8 },
   scrim: { flex: 1, backgroundColor: theme.scrim },
-  drawer: { width: 360, maxWidth: "100%", backgroundColor: theme.surface, ...theme.shadow },
+  drawer: { width: 360, maxWidth: "100%", maxHeight: "100%", backgroundColor: theme.surface, ...theme.shadow },
   drawerHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   drawerTitle: { color: theme.onPrimary, fontSize: 20, fontWeight: "700" },
   closeButton: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
-  drawerBody: { padding: 16, gap: 14, paddingBottom: 32 },
+  drawerScroll: { flexShrink: 1, minHeight: 0 },
+  drawerFooter: { flexShrink: 0, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.line, backgroundColor: theme.surface, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12 },
+  drawerBody: { padding: 16, gap: 14, paddingBottom: 16 },
   section: { color: theme.ink, fontSize: 16, fontWeight: "700" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   toggleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderWidth: 1, borderColor: theme.line, borderRadius: 12, padding: 12 },
@@ -789,8 +793,8 @@ function createStyles(theme: Palette) {
   dot: { position: "absolute", top: 8, right: 8, width: 10, height: 10, borderRadius: 5, backgroundColor: theme.primary, borderWidth: 2, borderColor: theme.surface },
   listContentPhone: { paddingBottom: 280 },
   sheetScrim: { flexDirection: "column", justifyContent: "flex-end", paddingBottom: 90 },
-  sheet: { width: "100%", maxHeight: "78%", borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: "hidden" },
-  sheetBody: { paddingBottom: 24 },
+  sheet: { width: "100%", maxHeight: "78%", flexShrink: 1, minHeight: 0, borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: "hidden" },
+  sheetBody: { paddingBottom: 8 },
   sheetClose: { width: 44, height: 44 },
   });
 }

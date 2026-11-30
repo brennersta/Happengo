@@ -43,7 +43,7 @@ export function MapMarkerPreview({ item, now, position, mapSize, onClose, onOpen
   return (
     <View pointerEvents="box-none" style={styles.layer}>
       <View pointerEvents="none" style={[styles.arrow, !isEvent && styles.incidentArrow, { left: left + arrowLeft, top: arrowTop }]} />
-      <View onLayout={(event) => {
+      <View pointerEvents="auto" onLayout={(event) => {
         const nextHeight = event.nativeEvent.layout.height;
         setCardHeight((current) => current === nextHeight ? current : nextHeight);
       }} style={[styles.card, !isEvent && styles.incidentCard, { left, top, width: cardWidth }]}>

@@ -1,20 +1,21 @@
 import "@/api/client";
 import i18n, { applyDocumentLanguage, i18nReady, readSavedLocale } from "@/i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import * as WebBrowser from "expo-web-browser";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
+import { Stack, ThemeProvider as NavigationThemeProvider } from "expo-router";
 import { auth } from "@/auth";
 import { SessionSignInDialog } from "@/auth/SessionSignInDialog";
 import { isDemoBuild, mocksEnabled } from "@/mocks/config";
 import { enableMocks } from "@/mocks/enable";
 import { DiscoverMapHost } from "@/map/DiscoverMapHost";
 import { AppTabBar } from "@/navigation/FloatingTabBar";
+import { transparentNavigationTheme } from "@/navigation/navigationTheme";
 import { isMapZoomTarget, webChromeCss, webViewportContent } from "@/navigation/webViewport";
-import { ThemeProvider, useThemedStyles } from "@/theme/ThemeProvider";
+import { ThemeProvider, useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -111,13 +112,17 @@ export default function RootLayout() {
 function AppShell({ demo }: { demo: boolean }) {
   const { t } = useTranslation();
   const styles = useThemedStyles(createStyles);
+  const scheme = useTheme().scheme;
+  const navigationTheme = useMemo(() => transparentNavigationTheme(scheme), [scheme]);
   return (
     <View style={styles.root}>
       {demo ? <Text accessibilityRole="text" style={styles.demoBanner}>{t("demo.notice")}</Text> : null}
       <View style={styles.stack}>
         <DiscoverMapHost />
         <View style={StyleSheet.absoluteFill}>
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "transparent" }, animation: "fade" }} />
+          <NavigationThemeProvider value={navigationTheme}>
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "transparent" }, animation: "fade" }} />
+          </NavigationThemeProvider>
         </View>
         <AppTabBar />
       </View>

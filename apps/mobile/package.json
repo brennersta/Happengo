@@ -49,6 +49,7 @@
     "eslint-config-expo": "^58.0.4",
     "jest": "^30.5.2",
     "jest-expo": "^58.0.14",
+    "playwright": "^1.65.1",
     "react-test-renderer": "19.3.0",
     "sharp": "^0.35.6",
     "typescript": "~6.0.3"
@@ -60,7 +61,9 @@
     "web": "node ./scripts/copy-maplibre-worker.mjs && expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test": "jest --watchAll=false",
+    "test": "jest --watchAll=false && node ./scripts/discover-e2e.mjs",
+    "test:unit": "jest --watchAll=false",
+    "test:e2e": "node ./scripts/discover-e2e.mjs",
     "export:web": "node ./scripts/copy-maplibre-worker.mjs && expo export --platform web && node ./scripts/inject-web-icons.mjs",
     "brand:render": "node ./scripts/render-brand.mjs"
   },
