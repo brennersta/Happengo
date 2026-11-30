@@ -19,8 +19,8 @@ jobs:
     environment: azure-mvp
     env:
       RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-      AUTH_AUTHORITY: ${{ vars.AUTH0_AUTHORITY }}
-      AUTH_AUDIENCE: ${{ vars.AUTH0_AUDIENCE }}
+      AUTH_AUTHORITY: https://dev-equhw2rovyslke8n.eu.auth0.com/
+      AUTH_AUDIENCE: https://api.happengo
       MODERATOR_IDS: ${{ vars.MODERATOR_USER_IDS }}
       WEB_ORIGIN: ${{ vars.HAPPENGO_WEB_ORIGIN }}
     steps:
@@ -55,8 +55,24 @@ jobs:
         id: preview
         run: |
           set -euo pipefail
-          external=$(az containerapp list --resource-group "$RESOURCE_GROUP" \
-            --query "[?name=='happengo-api'].properties.configuration.ingress.external | [0]" -o tsv)
+          ingress=$(az containerapp list --resource-group "$RESOURCE_GROUP" \
+            --query "[?name=='happengo-api'].properties.configuration.ingress | [0]" -o json)
+          external=$(jq -r '.external // false' <<< "${ingress:-null}")
+          certificate=$(jq -r '.customDomains[]? | select(.name == "api.happengo.app") | .certificateId // empty' <<< "${ingress:-null}")
+          if [[ -z "$certificate" ]] && jq -e 'any(.customDomains[]?; .name == "api.happengo.app")' <<< "${ingress:-null}" >/dev/null; then
+            echo "api.happengo.app has a binding without a certificate. Fix it before redeploying."
+            exit 1
+          fi
+          if [[ -n "$certificate" ]]; then
+            if [[ "$certificate" != */managedCertificates/* ]]; then
+              echo "api.happengo.app is not bound to an Azure managed certificate."
+              exit 1
+            fi
+            params="$RUNNER_TEMP/happengo.parameters.json"
+            jq --arg name "${certificate##*/}" '.parameters.apiManagedCertificateName = {value: $name}' "$params" > "$params.tmp"
+            mv "$params.tmp" "$params"
+          fi
+          echo "certificate=$certificate" >> "$GITHUB_OUTPUT"
           bootstrap=true
           if [[ "$external" == true ]]; then bootstrap=false; fi
           echo "bootstrap=$bootstrap" >> "$GITHUB_OUTPUT"
@@ -96,8 +112,11 @@ jobs:
             --template-file infra/azure/main.bicep --parameters @"$RUNNER_TEMP/happengo.parameters.json" --output none
 
       - name: Check deployed API
+        env:
+          DOMAIN_CERTIFICATE: ${{ steps.preview.outputs.certificate }}
         run: |
           set -euo pipefail
           API_FQDN=$(az containerapp show --resource-group "$RESOURCE_GROUP" --name happengo-api --query properties.configuration.ingress.fqdn -o tsv)
+          if [[ -n "$DOMAIN_CERTIFICATE" ]]; then API_FQDN=api.happengo.app; fi
           curl --fail --show-error --silent --retry 12 --retry-all-errors --retry-delay 10 "https://$API_FQDN/health"
           echo "EXPO_PUBLIC_API_URL=https://$API_FQDN" >> "$GITHUB_STEP_SUMMARY"

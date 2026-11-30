@@ -12,6 +12,8 @@
 
 ## Next implementation checkpoint
 
+The real API client uses Auth0 Universal Login with PKCE and defaults to `https://api.happengo.app` in hosted builds. See the [Azure setup and manual journey](docs/operations/azure-setup.md) and [review 0029](docs/features/reviews/0029-auth0-real-api.md).
+
 Azure MVP hosting is prepared on `codex/azure-mvp-hosting`. See [review 0028](docs/features/reviews/0028-azure-mvp-hosting.md) and the [setup guide](docs/operations/azure-setup.md). Azure resources have not been deployed.
 
 The first-use event journey was validated on 2026-11-23. Create, Discover, My Events, marker and card navigation, join, and owner approve/decline work against the demo contract. The live aura uses the half-open window `startAt <= now < endAt`. Exact commands and what was executed versus only read are in [`docs/handoff/grok-next-session.md`](docs/handoff/grok-next-session.md).

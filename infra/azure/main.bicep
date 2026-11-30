@@ -1,10 +1,12 @@
 param location string = 'northeurope'
 param image string
-param authAuthority string
-param authAudience string
+param authAuthority string = 'https://dev-equhw2rovyslke8n.eu.auth0.com/'
+param authAudience string = 'https://api.happengo'
 param moderatorUserIds array = []
 param webOrigin string = ''
 param bootstrap bool = false
+@description('Name of the existing CNAME-validated managed certificate for api.happengo.app.')
+param apiManagedCertificateName string = ''
 
 var appName = 'happengo-api'
 var jobName = 'happengo-migrate'
@@ -34,6 +36,11 @@ resource environment 'Microsoft.App/managedEnvironments@2024-03-01' = {
       }
     }
   }
+}
+
+resource apiCertificate 'Microsoft.App/managedEnvironments/managedCertificates@2024-03-01' existing = if (!empty(apiManagedCertificateName)) {
+  parent: environment
+  name: apiManagedCertificateName
 }
 
 resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
@@ -96,6 +103,13 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
         allowInsecure: false
         targetPort: 8080
         transport: 'auto'
+        customDomains: bootstrap || empty(apiManagedCertificateName) ? [] : [
+          {
+            name: 'api.happengo.app'
+            bindingType: 'SniEnabled'
+            certificateId: apiCertificate.id
+          }
+        ]
         corsPolicy: empty(webOrigin) ? null : {
           allowedOrigins: [webOrigin]
           allowedMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
