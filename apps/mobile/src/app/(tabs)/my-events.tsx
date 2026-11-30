@@ -10,13 +10,15 @@ import { displayAddress } from "@/events/displayAddress";
 import { eventGridColumns } from "@/events/eventGrid";
 import { hasEnded, isHappeningNow } from "@/events/liveState";
 import { formatEventTime } from "@/events/mapEvents";
-import { theme } from "@/theme/theme";
+import { useThemedStyles } from "@/theme/ThemeProvider";
+import type { Palette } from "@/theme/theme";
 import { Chip, CoverPlaceholder, GradientButton } from "@/theme/ui";
 
 type EventPeriod = "upcoming" | "past";
 
 export default function MyEventsScreen() {
   const { t } = useTranslation();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const { width } = useWindowDimensions();
   const columns = eventGridColumns(width);
@@ -121,30 +123,32 @@ export default function MyEventsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.page },
-  content: { padding: 20, paddingBottom: 120, gap: 14, width: "100%", maxWidth: 1120, alignSelf: "center" },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 14 },
-  title: { color: theme.brand, fontSize: 32, fontWeight: "800" },
-  tabs: { flexDirection: "row", gap: 8 },
-  tab: { borderRadius: 12, backgroundColor: "white", paddingHorizontal: 14, paddingVertical: 8 },
-  tabOn: { backgroundColor: theme.brand },
-  tabText: { color: theme.muted, fontWeight: "700" },
-  tabTextOn: { color: theme.navy },
-  card: { backgroundColor: "white", borderRadius: 18, overflow: "hidden", ...theme.shadow },
-  past: { opacity: 0.62 },
-  pastTitle: { color: theme.muted },
-  cover: { height: 140 },
-  cardBody: { padding: 14, gap: 6 },
-  heading: { flexDirection: "row", alignItems: "center", gap: 8 },
-  eventTitle: { flex: 1, color: theme.ink, fontSize: 18, fontWeight: "800" },
-  badge: { color: "white", backgroundColor: "#1F1B2E", overflow: "hidden", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, fontWeight: "700" },
-  ended: { color: theme.muted, backgroundColor: theme.chip, overflow: "hidden", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, fontWeight: "700" },
-  cancelled: { borderWidth: 1, borderColor: "#F1B7B7" },
-  cancelledBadge: { color: theme.danger, backgroundColor: "#FDEAEA", overflow: "hidden", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, fontWeight: "800" },
-  description: { color: theme.ink, fontSize: 14, lineHeight: 20 },
-  meta: { color: theme.muted, fontSize: 13 },
-  tags: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
-  message: { paddingVertical: 24, gap: 12, alignItems: "center" },
-  body: { color: theme.muted, textAlign: "center" },
-});
+function createStyles(theme: Palette) {
+  return StyleSheet.create({
+    screen: { flex: 1, backgroundColor: theme.page },
+    content: { padding: 20, paddingBottom: 120, gap: 14, width: "100%", maxWidth: 1120, alignSelf: "center" },
+    grid: { flexDirection: "row", flexWrap: "wrap", gap: 14 },
+    title: { color: theme.primaryText, fontSize: 32, fontWeight: "800" },
+    tabs: { flexDirection: "row", gap: 8 },
+    tab: { borderRadius: 12, backgroundColor: theme.surface, paddingHorizontal: 14, paddingVertical: 8 },
+    tabOn: { backgroundColor: theme.primary },
+    tabText: { color: theme.muted, fontWeight: "700" },
+    tabTextOn: { color: theme.onPrimary },
+    card: { backgroundColor: theme.surface, borderRadius: 18, overflow: "hidden", ...theme.shadow },
+    past: { opacity: 0.62 },
+    pastTitle: { color: theme.muted },
+    cover: { height: 140 },
+    cardBody: { padding: 14, gap: 6 },
+    heading: { flexDirection: "row", alignItems: "center", gap: 8 },
+    eventTitle: { flex: 1, color: theme.ink, fontSize: 18, fontWeight: "800" },
+    badge: { color: theme.onPrimary, backgroundColor: theme.primary, overflow: "hidden", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, fontWeight: "700" },
+    ended: { color: theme.muted, backgroundColor: theme.chip, overflow: "hidden", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, fontWeight: "700" },
+    cancelled: { borderWidth: 1, borderColor: theme.danger },
+    cancelledBadge: { color: theme.danger, backgroundColor: theme.dangerSubtle, overflow: "hidden", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, fontWeight: "800" },
+    description: { color: theme.ink, fontSize: 14, lineHeight: 20 },
+    meta: { color: theme.muted, fontSize: 13 },
+    tags: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
+    message: { paddingVertical: 24, gap: 12, alignItems: "center" },
+    body: { color: theme.muted, textAlign: "center" },
+  });
+}

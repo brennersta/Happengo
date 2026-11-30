@@ -1,4 +1,4 @@
-import { EVENT_TAG_COLORS, EVENT_TAGS, liveAuraMode, markerColor, NEUTRAL_MARKER_COLOR } from "./markerStyle";
+import { CLUSTER_MARKER_COLOR, EVENT_MARKER_COLOR, EVENT_TAG_COLORS, EVENT_TAGS, INCIDENT_MARKER_COLOR, liveAuraMode, markerColor, NEUTRAL_MARKER_COLOR } from "./markerStyle";
 
 test("every supported tag has one stable color and unknown tags use the neutral fallback", () => {
   const colors = new Set<string>();
@@ -10,6 +10,10 @@ test("every supported tag has one stable color and unknown tags use the neutral 
   expect(markerColor(null)).toBe(NEUTRAL_MARKER_COLOR);
   expect(markerColor(undefined)).toBe(NEUTRAL_MARKER_COLOR);
   expect(markerColor("Fire")).toBe(NEUTRAL_MARKER_COLOR);
+  expect(EVENT_MARKER_COLOR).toBe("#FF6B4A");
+  expect(CLUSTER_MARKER_COLOR).toBe(EVENT_MARKER_COLOR);
+  expect(NEUTRAL_MARKER_COLOR).toBe(EVENT_MARKER_COLOR);
+  expect(INCIDENT_MARKER_COLOR).toBe("#C2410C");
 });
 
 test("the live aura pulses only while happening and prefers reduced motion stays static", () => {

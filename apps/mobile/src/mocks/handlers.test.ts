@@ -30,6 +30,7 @@ test("returns a mix of tagged public events around Tallinn, with one live", () =
     "Harbour choir",
     "Kadriorg run",
     "Market lunch",
+    "Quay meetup",
     "Studio night",
   ]);
   expect(body.items.filter((event) => event.happeningNow).map((event) => event.title)).toEqual(["Harbour choir"]);

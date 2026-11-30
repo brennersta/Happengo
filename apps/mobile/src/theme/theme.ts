@@ -1,31 +1,163 @@
 import type { ViewStyle } from "react-native";
 
+/**
+ * Semantic colors for one scheme. Bright coral (`primary`) is for fills.
+ * `primaryText` is the coral used for text, links, and focus rings.
+ * See docs/adr/0013-color-palette.md for the WCAG ratios.
+ */
+export type Palette = {
+  scheme: "light" | "dark";
+  primary: string;
+  primaryPressed: string;
+  primaryHover: string;
+  primarySubtle: string;
+  onPrimary: string;
+  primaryText: string;
+  navy: string;
+  onNavy: string;
+  page: string;
+  surface: string;
+  surfaceMuted: string;
+  ink: string;
+  muted: string;
+  line: string;
+  focus: string;
+  scrim: string;
+  success: string;
+  successSubtle: string;
+  warning: string;
+  warningSubtle: string;
+  danger: string;
+  dangerSubtle: string;
+  incident: string;
+  onIncident: string;
+  incidentSubtle: string;
+  incidentText: string;
+  incidentLine: string;
+  liveAura: string;
+  shadow: ViewStyle;
+  brand: string;
+  brandInk: string;
+  card: string;
+  chip: string;
+  chipText: string;
+  gradient: readonly [string, string];
+  live: string;
+  liveBg: string;
+};
+
+type PaletteInput = Omit<Palette, "scheme" | "brand" | "brandInk" | "card" | "chip" | "gradient" | "live" | "liveBg">;
+
+function palette(scheme: Palette["scheme"], colors: PaletteInput): Palette {
+  return {
+    scheme,
+    ...colors,
+    brand: colors.primary,
+    brandInk: colors.navy,
+    card: colors.surface,
+    chip: colors.surfaceMuted,
+    gradient: [colors.primary, colors.primary],
+    live: colors.success,
+    liveBg: colors.successSubtle,
+  };
+}
+
 const primary = "#FF6B4A";
 const navy = "#14213D";
 
-export const theme = {
+export const lightPalette: Palette = palette("light", {
   primary,
+  primaryPressed: "#F06042",
+  primaryHover: "#FF8164",
+  primarySubtle: "#FFF1ED",
+  onPrimary: navy,
+  primaryText: "#C2412A",
   navy,
-  gradient: [primary, primary] as const,
-  brand: primary,
-  brandInk: navy,
-  page: "#F4F2FB",
-  ink: "#1F1B2E",
-  muted: "#6B6780",
-  line: "#E6E3F0",
-  card: "#FFFFFF",
-  chip: "#F4F2FA",
-  chipText: "#4C4766",
-  live: "#12805C",
-  liveBg: "#E5F7EF",
+  onNavy: "#FFFFFF",
+  page: "#F4F5F7",
+  surface: "#FFFFFF",
+  surfaceMuted: "#F1F3F6",
+  ink: "#1C1F26",
+  muted: "#5C6570",
+  line: "#E2E5EB",
+  focus: "#C2412A",
+  scrim: "rgba(20,33,61,0.45)",
+  success: "#0F7A56",
+  successSubtle: "#E5F7EF",
+  warning: "#92400E",
+  warningSubtle: "#FFF4D6",
   danger: "#A33333",
+  dangerSubtle: "#FDECEC",
+  incident: "#C2410C",
+  onIncident: "#FFFFFF",
+  incidentSubtle: "#FFF7ED",
+  incidentText: "#9A3412",
+  incidentLine: "#FED7AA",
+  liveAura: "#18A879",
   shadow: {
-    shadowColor: "#1F1B2E",
+    shadowColor: "#1C1F26",
     shadowOpacity: 0.12,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 8 },
     elevation: 6,
-  } satisfies ViewStyle,
-};
+  },
+  chipText: "#3E4651",
+});
+
+export const darkPalette: Palette = palette("dark", {
+  primary,
+  primaryPressed: "#F06042",
+  primaryHover: "#FF8164",
+  primarySubtle: "#3D2A26",
+  onPrimary: navy,
+  primaryText: "#FF8A70",
+  navy,
+  onNavy: "#FFFFFF",
+  page: "#121417",
+  surface: "#1C1F26",
+  surfaceMuted: "#262B34",
+  ink: "#F4F6F8",
+  muted: "#B4BCC7",
+  line: "#3A4050",
+  focus: "#FF8A70",
+  scrim: "rgba(0,0,0,0.62)",
+  success: "#7DDEA8",
+  successSubtle: "#143028",
+  warning: "#F6C56B",
+  warningSubtle: "#3A2C14",
+  danger: "#F0A8A4",
+  dangerSubtle: "#3A1C1C",
+  incident: "#C2410C",
+  onIncident: "#FFFFFF",
+  incidentSubtle: "#2A211C",
+  incidentText: "#FDBA74",
+  incidentLine: "#C2410C",
+  liveAura: "#18A879",
+  shadow: {
+    shadowColor: "#000000",
+    shadowOpacity: 0.4,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 6,
+  },
+  chipText: "#D5DBE3",
+});
+
+export function paletteFor(scheme: string | null | undefined): Palette {
+  return scheme === "dark" ? darkPalette : lightPalette;
+}
+
+/** Light palette. React screens should read `useTheme()` so they follow the system scheme. */
+export const theme = lightPalette;
 
 export const wideLayoutWidth = 960;
+
+/** Web focus ring. Outline does not change layout. */
+export function focusRing(color: string): ViewStyle {
+  return {
+    outlineColor: color,
+    outlineStyle: "solid",
+    outlineWidth: 2,
+    outlineOffset: 2,
+  } as ViewStyle;
+}

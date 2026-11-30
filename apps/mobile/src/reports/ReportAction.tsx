@@ -4,10 +4,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useRouter } from "expo-router";
 import { fetchClient } from "@/api/client";
+import { useThemedStyles } from "@/theme/ThemeProvider";
+import type { Palette } from "@/theme/theme";
 import { REPORT_REASONS, type ReportReason } from "./reasons";
 
 export function ReportAction({ targetType, targetId, signedIn }: { targetType: "event" | "incident"; targetId: string; signedIn: boolean }) {
   const { t } = useTranslation();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -35,13 +38,15 @@ export function ReportAction({ targetType, targetId, signedIn }: { targetType: "
   </View>;
 }
 
-const styles = StyleSheet.create({
-  root: { gap: 8 },
-  reportButton: { alignSelf: "flex-start", paddingVertical: 9, paddingHorizontal: 12 },
-  reportText: { color: "#6b7280", fontWeight: "700" },
-  reasonList: { gap: 6 },
-  reason: { minHeight: 40, justifyContent: "center", borderRadius: 9, backgroundColor: "#f3f4f6", paddingHorizontal: 12 },
-  reasonText: { color: "#292943" },
-  error: { color: "#a33333" },
-  success: { color: "#047857", fontWeight: "700", padding: 10 },
-});
+function createStyles(theme: Palette) {
+  return StyleSheet.create({
+    root: { gap: 8 },
+    reportButton: { alignSelf: "flex-start", paddingVertical: 9, paddingHorizontal: 12 },
+    reportText: { color: theme.muted, fontWeight: "700" },
+    reasonList: { gap: 6 },
+    reason: { minHeight: 40, justifyContent: "center", borderRadius: 9, backgroundColor: theme.surfaceMuted, paddingHorizontal: 12 },
+    reasonText: { color: theme.ink },
+    error: { color: theme.danger },
+    success: { color: theme.success, fontWeight: "700", padding: 10 },
+  });
+}

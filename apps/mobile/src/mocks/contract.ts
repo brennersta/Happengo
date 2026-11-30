@@ -25,6 +25,7 @@ export const runEventId = "00000000-0000-4000-8000-000000000005";
 export const studioEventId = "00000000-0000-4000-8000-000000000006";
 export const picnicEventId = "00000000-0000-4000-8000-000000000007";
 export const requestEventId = "00000000-0000-4000-8000-000000000008";
+export const quayEventId = "00000000-0000-4000-8000-000000000009";
 
 function createFixtures(now: Date): EventResponse[] {
   const nowMs = now.getTime();
@@ -117,6 +118,15 @@ function createFixtures(now: Date): EventResponse[] {
       approvalMode: "approval",
       longitude: 24.742,
       latitude: 59.44,
+    },
+    {
+      ...base,
+      id: quayEventId,
+      title: "Quay meetup",
+      startAt: new Date(nowMs + 60 * 60_000).toISOString(),
+      endAt: new Date(nowMs + 3 * 60 * 60_000).toISOString(),
+      tags: ["Culture"],
+      description: "Meets at the same quay as the harbour choir.",
     },
     {
       ...base,

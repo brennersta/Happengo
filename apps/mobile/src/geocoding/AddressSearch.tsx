@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import type { LngLat } from "@/map/types";
-import { theme } from "@/theme/theme";
+import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
+import type { Palette } from "@/theme/theme";
 import { MIN_QUERY_LENGTH, moveHighlight, SEARCH_DEBOUNCE_MS, searchPlaces, type GeocodePlace, type GeocodeStatus } from "./photon";
 
 export function AddressSearch({
@@ -12,6 +13,8 @@ export function AddressSearch({
   onSelect,
   placeholder,
   skipSearchValue,
+  fill = false,
+  autoFocus = false,
 }: {
   center: LngLat;
   value?: string;
@@ -19,8 +22,12 @@ export function AddressSearch({
   onSelect: (place: GeocodePlace) => void;
   placeholder?: string;
   skipSearchValue?: string;
+  fill?: boolean;
+  autoFocus?: boolean;
 }) {
   const { t, i18n } = useTranslation();
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [internal, setInternal] = useState("");
   const text = value ?? internal;
   const setText = onChangeText ?? setInternal;
@@ -93,7 +100,7 @@ export function AddressSearch({
   }
 
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, fill && styles.fill]}>
       <TextInput
         accessibilityRole="combobox"
         accessibilityLabel={t("discover.searchLabel")}
@@ -102,6 +109,7 @@ export function AddressSearch({
         onChangeText={changeText}
         placeholder={placeholder ?? t("discover.searchPlaceholder")}
         placeholderTextColor={theme.muted}
+        autoFocus={autoFocus}
         onKeyPress={(event) => onKeyPress(event.nativeEvent.key)}
         onSubmitEditing={() => { if (places[highlight]) choose(places[highlight]); }}
         style={styles.input}
@@ -128,32 +136,35 @@ export function AddressSearch({
   );
 }
 
-const styles = StyleSheet.create({
-  wrap: { flex: 1, minWidth: 180, zIndex: 5 },
-  input: {
-    minHeight: 42,
-    borderRadius: 12,
-    backgroundColor: "white",
-    paddingHorizontal: 14,
-    color: theme.ink,
-    fontSize: 14,
-    borderWidth: 1,
-    borderColor: "#E4E1EE",
-  },
-  results: {
-    position: "absolute",
-    top: 46,
-    left: 0,
-    right: 0,
-    backgroundColor: "white",
-    borderRadius: 12,
-    paddingVertical: 6,
-    ...theme.shadow,
-    zIndex: 6,
-  },
-  option: { paddingHorizontal: 12, paddingVertical: 8 },
-  optionActive: { backgroundColor: "#F4F2FB" },
-  optionText: { color: theme.ink, fontSize: 14 },
-  message: { color: theme.muted, fontSize: 13, paddingHorizontal: 12, paddingVertical: 8 },
-  attribution: { color: theme.muted, fontSize: 11, paddingHorizontal: 12, paddingTop: 6, paddingBottom: 8 },
-});
+function createStyles(theme: Palette) {
+  return StyleSheet.create({
+    wrap: { flex: 1, minWidth: 180, zIndex: 5 },
+    fill: { minWidth: 0, width: "100%" },
+    input: {
+      minHeight: 42,
+      borderRadius: 12,
+      backgroundColor: theme.surface,
+      paddingHorizontal: 14,
+      color: theme.ink,
+      fontSize: 14,
+      borderWidth: 1,
+      borderColor: theme.line,
+    },
+    results: {
+      position: "absolute",
+      top: 46,
+      left: 0,
+      right: 0,
+      backgroundColor: theme.surface,
+      borderRadius: 12,
+      paddingVertical: 6,
+      ...theme.shadow,
+      zIndex: 6,
+    },
+    option: { paddingHorizontal: 12, paddingVertical: 8 },
+    optionActive: { backgroundColor: theme.primarySubtle },
+    optionText: { color: theme.ink, fontSize: 14 },
+    message: { color: theme.muted, fontSize: 13, paddingHorizontal: 12, paddingVertical: 8 },
+    attribution: { color: theme.muted, fontSize: 11, paddingHorizontal: 12, paddingTop: 6, paddingBottom: 8 },
+  });
+}

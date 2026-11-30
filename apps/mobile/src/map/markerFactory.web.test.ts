@@ -4,6 +4,7 @@ import type { MapMarker } from "./types";
 
 type FakeElement = {
   style: { cssText: string; boxShadow?: string };
+  textContent?: string;
   type?: string;
   title?: string;
   setAttribute: jest.Mock;
@@ -52,4 +53,6 @@ test("web marker leaves positioning to MapLibre and anchors at the pin tip", () 
   expect(options.element.style.cssText).not.toMatch(/(?:^|;)\s*(?:position|top|left|transform)\s*:/);
   expect(elements[1]?.style.cssText).toContain("position:relative");
   expect(elements[1]?.style.cssText).toContain("height:46px");
+  expect(elements.some((element) => element.style.cssText.includes("background:#FFFFFF") && element.style.cssText.includes("border-radius:50%"))).toBe(true);
+  expect(elements.every((element) => element.textContent == null || element.textContent === "")).toBe(true);
 });

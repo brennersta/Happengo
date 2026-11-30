@@ -14,12 +14,15 @@ import { displayAddress } from "@/events/displayAddress";
 import { isHappeningNow } from "@/events/liveState";
 import { formatEventTime } from "@/events/mapEvents";
 import { formatRelativeRequestTime } from "@/events/relativeRequestTime";
-import { theme } from "@/theme/theme";
+import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
+import type { Palette } from "@/theme/theme";
 import { Chip, CoverPlaceholder, GradientButton } from "@/theme/ui";
 import { ReportAction } from "@/reports/ReportAction";
 
 export default function EventDetailScreen() {
   const { t, i18n } = useTranslation();
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const queryClient = useQueryClient();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -212,7 +215,7 @@ export default function EventDetailScreen() {
             </View>
             {event.friendsGoing && event.friendsGoing.count > 0 ? (
               <View accessibilityRole="text" style={styles.friendsGoing}>
-                <Ionicons name="people-outline" size={18} color={theme.brand} />
+                <Ionicons name="people-outline" size={18} color={theme.primaryText} />
                 <Text style={styles.friendsGoingText}>
                   {event.friendsGoing.count === 1
                     ? event.friendsGoing.names[0]
@@ -297,6 +300,8 @@ function FactRow({ icon, label, value, children }: {
   value: string;
   children?: ReactNode;
 }) {
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   const named = children == null;
   return (
     <View
@@ -305,7 +310,7 @@ function FactRow({ icon, label, value, children }: {
       accessibilityRole={named ? "text" : undefined}
       accessibilityLabel={named ? `${label}: ${value}` : undefined}
     >
-      <Ionicons name={icon} size={18} color={theme.brand} />
+      <Ionicons name={icon} size={18} color={theme.primaryText} />
       <View style={styles.factBody}>
         <Text style={styles.factValue}>{value}</Text>
         {children}
@@ -314,49 +319,51 @@ function FactRow({ icon, label, value, children }: {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.page },
-  content: { padding: 20, gap: 14, width: "100%", maxWidth: 904, alignSelf: "center", paddingBottom: 40 },
-  back: { alignSelf: "flex-start" },
-  backText: { color: theme.brand, fontWeight: "700", fontSize: 15 },
-  banner: { height: 180, borderRadius: 18, overflow: "hidden" },
-  card: { backgroundColor: "white", borderRadius: 18, padding: 24, gap: 12, ...theme.shadow },
-  titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  title: { flex: 1, minWidth: 0, color: theme.ink, fontSize: 24, fontWeight: "800" },
-  titleActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end", gap: 8 },
-  live: { color: theme.live, backgroundColor: theme.liveBg, overflow: "hidden", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4, fontSize: 12, fontWeight: "700" },
-  cancelledBanner: { backgroundColor: "#FDEAEA", borderRadius: 12, padding: 12 },
-  cancelledBannerText: { color: theme.danger, fontWeight: "800" },
-  ownerActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 12 },
-  cancelEventButton: { minHeight: 44, justifyContent: "center", paddingHorizontal: 8 },
-  cancelEventText: { color: theme.danger, fontWeight: "800" },
-  iconButton: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: theme.chip },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  description: { color: theme.ink, fontSize: 15, lineHeight: 22, paddingTop: 2 },
-  facts: { gap: 12, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.line },
-  friendsGoing: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, backgroundColor: "#EEEEFF", paddingHorizontal: 12, paddingVertical: 10 },
-  friendsGoingText: { color: theme.brand, fontSize: 14, fontWeight: "700" },
-  fact: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
-  factBody: { flex: 1, gap: 2 },
-  factValue: { color: theme.ink, fontSize: 15, lineHeight: 21 },
-  meta: { color: theme.muted, fontSize: 14 },
-  link: { color: theme.brand, fontWeight: "700" },
-  attendance: { gap: 10, marginTop: 6 },
-  attending: { backgroundColor: "#DDF6EA", borderRadius: 12, minHeight: 48, alignItems: "center", justifyContent: "center" },
-  attendingText: { color: theme.live, fontWeight: "800", fontSize: 16 },
-  requests: { gap: 10, marginTop: 8 },
-  sectionTitle: { color: theme.ink, fontSize: 16, fontWeight: "700" },
-  requestRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
-  requestDetails: { flex: 1, minWidth: 120, gap: 2 },
-  requestName: { color: theme.ink, fontWeight: "700" },
-  requestMeta: { color: theme.muted, fontSize: 12 },
-  error: { color: theme.danger },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
-  muted: { color: theme.muted, textAlign: "center" },
-  modalScrim: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "rgba(31,27,46,0.45)", alignItems: "center", justifyContent: "center", padding: 20 },
-  confirmModal: { width: "100%", maxWidth: 440, borderRadius: 18, backgroundColor: "white", padding: 20, gap: 14, ...theme.shadow },
-  confirmTitle: { color: theme.ink, fontSize: 20, fontWeight: "800" },
-  confirmActions: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 14, marginTop: 8 },
-  confirmCancelButton: { borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: "#FDEAEA" },
-  confirmCancelText: { color: theme.danger, fontWeight: "800" },
-});
+function createStyles(theme: Palette) {
+  return StyleSheet.create({
+    screen: { flex: 1, backgroundColor: theme.page },
+    content: { padding: 20, gap: 14, width: "100%", maxWidth: 904, alignSelf: "center", paddingBottom: 40 },
+    back: { alignSelf: "flex-start" },
+    backText: { color: theme.primaryText, fontWeight: "700", fontSize: 15 },
+    banner: { height: 180, borderRadius: 18, overflow: "hidden" },
+    card: { backgroundColor: theme.surface, borderRadius: 18, padding: 24, gap: 12, ...theme.shadow },
+    titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+    title: { flex: 1, minWidth: 0, color: theme.ink, fontSize: 24, fontWeight: "800" },
+    titleActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end", gap: 8 },
+    live: { color: theme.live, backgroundColor: theme.liveBg, overflow: "hidden", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4, fontSize: 12, fontWeight: "700" },
+    cancelledBanner: { backgroundColor: theme.dangerSubtle, borderRadius: 12, padding: 12 },
+    cancelledBannerText: { color: theme.danger, fontWeight: "800" },
+    ownerActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 12 },
+    cancelEventButton: { minHeight: 44, justifyContent: "center", paddingHorizontal: 8 },
+    cancelEventText: { color: theme.danger, fontWeight: "800" },
+    iconButton: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: theme.chip },
+    chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    description: { color: theme.ink, fontSize: 15, lineHeight: 22, paddingTop: 2 },
+    facts: { gap: 12, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.line },
+    friendsGoing: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, backgroundColor: theme.primarySubtle, paddingHorizontal: 12, paddingVertical: 10 },
+    friendsGoingText: { color: theme.primaryText, fontSize: 14, fontWeight: "700" },
+    fact: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+    factBody: { flex: 1, gap: 2 },
+    factValue: { color: theme.ink, fontSize: 15, lineHeight: 21 },
+    meta: { color: theme.muted, fontSize: 14 },
+    link: { color: theme.primaryText, fontWeight: "700" },
+    attendance: { gap: 10, marginTop: 6 },
+    attending: { backgroundColor: theme.successSubtle, borderRadius: 12, minHeight: 48, alignItems: "center", justifyContent: "center" },
+    attendingText: { color: theme.live, fontWeight: "800", fontSize: 16 },
+    requests: { gap: 10, marginTop: 8 },
+    sectionTitle: { color: theme.ink, fontSize: 16, fontWeight: "700" },
+    requestRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
+    requestDetails: { flex: 1, minWidth: 120, gap: 2 },
+    requestName: { color: theme.ink, fontWeight: "700" },
+    requestMeta: { color: theme.muted, fontSize: 12 },
+    error: { color: theme.danger },
+    center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
+    muted: { color: theme.muted, textAlign: "center" },
+    modalScrim: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: theme.scrim, alignItems: "center", justifyContent: "center", padding: 20 },
+    confirmModal: { width: "100%", maxWidth: 440, borderRadius: 18, backgroundColor: theme.surface, padding: 20, gap: 14, ...theme.shadow },
+    confirmTitle: { color: theme.ink, fontSize: 20, fontWeight: "800" },
+    confirmActions: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 14, marginTop: 8 },
+    confirmCancelButton: { borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: theme.dangerSubtle },
+    confirmCancelText: { color: theme.danger, fontWeight: "800" },
+  });
+}

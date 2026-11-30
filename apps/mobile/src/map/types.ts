@@ -23,6 +23,8 @@ export type HappengoMapProps = {
   center: LngLat;
   zoom?: number;
   styleUrl: string;
+  /** When set, zoom controls sit at this inset from the map's bottom-right corner. */
+  navigationInset?: { bottom: number; right: number } | null;
   markers?: MapMarker[];
   focus?: MapFocus | null;
   selectedMarkerId?: string | null;

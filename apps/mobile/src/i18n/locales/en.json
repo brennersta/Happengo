@@ -137,6 +137,11 @@
     "searchAttribution": "Search by Photon, data © OpenStreetMap contributors",
     "addressUnavailable": "Address unavailable",
     "kind": { "events": "Events", "incidents": "Incidents", "all": "All" },
+    "cluster": {
+      "events": "{count, plural, one {# event} other {# events}}",
+      "incidents": "{count, plural, one {# incident} other {# incidents}}",
+      "mixed": "{count, plural, one {# nearby item} other {# nearby items}}"
+    },
     "itemsNearYou": "Nearby reports and events ({count})"
   },
   "incidents": {

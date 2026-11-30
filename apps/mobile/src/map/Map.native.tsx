@@ -1,8 +1,10 @@
 import { Camera, Map as NativeMap, Marker, type CameraRef, type MapRef } from "@maplibre/maplibre-react-native";
 import { AccessibilityInfo, Animated, StyleSheet, Text, View } from "react-native";
-import { useEffect, useRef, useState } from "react";
-import type { HappengoMapProps } from "./types";
-import { centeredAuraPosition, INCIDENT_MARKER_COLOR, incidentMarkerSymbol, LIVE_AURA_SIZE, liveAuraMode, MARKER_PIN_SIZE, markerColor } from "./markerStyle";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import type { HappengoMapProps, MapMarker } from "./types";
+import { centeredAuraPosition, EVENT_MARKER_COLOR, INCIDENT_MARKER_COLOR, LIVE_AURA_COLOR, LIVE_AURA_SIZE, liveAuraMode, MARKER_PIN_SIZE, MARKER_STROKE_COLOR, PIN_DOT_COLOR, PIN_DOT_SIZE } from "./markerStyle";
+import { anchorForMarker, clusterColors, clusterGroup, clusterMaxZoom, clusterTarget, createMarkerIndex, isClusterFeature, markerSignature, spiderOffsets } from "./clusterMarkers";
 
 const worldBounds: [number, number, number, number] = [-180, -85, 180, 85];
 const nativeMarkerWidth = 40;
@@ -11,9 +13,31 @@ const nativePinLeft = 7;
 const nativePinTop = nativeMarkerHeight - 18.3848 - MARKER_PIN_SIZE / 2;
 const nativeAuraPosition = centeredAuraPosition(nativePinLeft, nativePinTop);
 
-export function Map({ center, zoom = 11, styleUrl, markers = [], focus = null, selectedMarkerId = null, onMapIdle, onMapPress, onMarkerPress, onMarkerPositionChange }: HappengoMapProps) {
+export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationInset = null, markers = [], focus = null, selectedMarkerId = null, onMapIdle, onMapPress, onMarkerPress, onMarkerPositionChange }: HappengoMapProps) {
+  const { t } = useTranslation();
   const cameraRef = useRef<CameraRef>(null);
   const mapRef = useRef<MapRef>(null);
+  const [region, setRegion] = useState(() => ({
+    west: center.longitude - 0.2,
+    south: center.latitude - 0.2,
+    east: center.longitude + 0.2,
+    north: center.latitude + 0.2,
+    zoom,
+    previousZoom: zoom,
+  }));
+  const [spread, setSpread] = useState<{ id: number; pins: { markerId: string; longitude: number; latitude: number }[] } | null>(null);
+  const signature = markerSignature(markers);
+  const [spreadEpoch, setSpreadEpoch] = useState(signature);
+  if (spreadEpoch !== signature) {
+    setSpreadEpoch(signature);
+    setSpread(null);
+  }
+  const index = useMemo(() => createMarkerIndex(markers), [markers]);
+  const byId = useMemo(() => new globalThis.Map(markers.map((marker) => [marker.id, marker])), [markers]);
+  const features = useMemo(
+    () => index.getClusters([region.west, region.south, region.east, region.north], Math.floor(region.zoom)),
+    [index, region],
+  );
   useEffect(() => {
     if (!focus) return;
     let cancelled = false;
@@ -37,13 +61,18 @@ export function Map({ center, zoom = 11, styleUrl, markers = [], focus = null, s
       onRegionDidChange={(event) => {
         const nativeEvent = event.nativeEvent;
         const [west, south, east, north] = nativeEvent.bounds;
+        if (Math.abs(region.zoom - nativeEvent.zoom) > 0.4) setSpread(null);
+        setRegion({ west, south, east, north, zoom: nativeEvent.zoom, previousZoom: region.zoom });
         onMapIdle?.({
           southWest: { longitude: west, latitude: south },
           northEast: { longitude: east, latitude: north },
         }, nativeEvent.zoom);
         const selected = markers.find((marker) => marker.id === selectedMarkerId);
         if (selected) {
-          void mapRef.current?.project([selected.coordinate.longitude, selected.coordinate.latitude]).then(([x, y]) => {
+          const fanned = spread?.pins.find((pin) => pin.markerId === selected.id);
+          const anchor = fanned ?? anchorForMarker(index, [west, south, east, north], nativeEvent.zoom, selected.id, spread?.id ?? null);
+          const coordinate = anchor ?? selected.coordinate;
+          void mapRef.current?.project([coordinate.longitude, coordinate.latitude]).then(([x, y]) => {
             onMarkerPositionChange?.({ x, y });
           });
         }
@@ -59,37 +88,108 @@ export function Map({ center, zoom = 11, styleUrl, markers = [], focus = null, s
           center: [center.longitude, center.latitude],
           zoom,
         }}
+        maxZoom={clusterMaxZoom}
         maxBounds={worldBounds}
       />
-      {markers.map((marker) => (
-        <Marker
-          key={marker.id}
-          id={marker.id}
-          lngLat={[marker.coordinate.longitude, marker.coordinate.latitude]}
-          anchor="bottom"
-          onPress={() => {
-            void mapRef.current?.project([marker.coordinate.longitude, marker.coordinate.latitude]).then(([x, y]) => {
-              onMarkerPress?.(marker.id, { x, y });
-            });
-          }}
-        >
-          <NativeMarker title={marker.title} mainTag={marker.mainTag} tagLabel={marker.tagLabel} happeningNow={marker.happeningNow} kind={marker.kind} incidentCategory={marker.incidentCategory} />
-        </Marker>
-      ))}
+      {features.map((feature) => {
+        const [longitude, latitude] = feature.geometry.coordinates;
+        if (longitude == null || latitude == null) return null;
+        if (isClusterFeature(feature)) {
+          if (spread?.id === feature.properties.cluster_id) {
+            return <Fragment key={`spread:${feature.properties.cluster_id}`}>{spread.pins.map((pin) => {
+              const marker = byId.get(pin.markerId);
+              if (!marker) return null;
+              return (
+                <PointMarker
+                  key={`spread:${pin.markerId}`}
+                  marker={marker}
+                  longitude={pin.longitude}
+                  latitude={pin.latitude}
+                  onPress={() => {
+                    void mapRef.current?.project([pin.longitude, pin.latitude]).then(([x, y]) => {
+                      onMarkerPress?.(marker.id, { x, y });
+                    });
+                  }}
+                />
+              );
+            })}</Fragment>;
+          }
+          const group = clusterGroup(feature.properties.events, feature.properties.incidents);
+          const colors = clusterColors(group);
+          const count = feature.properties.point_count;
+          const clusterId = feature.properties.cluster_id;
+          return (
+            <Marker
+              key={`cluster:${clusterId}`}
+              id={`cluster:${clusterId}`}
+              lngLat={[longitude, latitude]}
+              anchor="center"
+              onPress={() => {
+                const target = clusterTarget(index, clusterId, region.zoom);
+                if (target.type === "zoom") {
+                  setSpread(null);
+                  cameraRef.current?.fitBounds(target.bounds, { duration: 450 });
+                  return;
+                }
+                void (async () => {
+                  const origin = await mapRef.current?.project([longitude, latitude]);
+                  if (!origin) return;
+                  const offsets = spiderOffsets(target.markerIds.length);
+                  const pins = await Promise.all(target.markerIds.map(async (markerId, pinIndex) => {
+                    const offset = offsets[pinIndex] ?? { x: 0, y: 0 };
+                    const placed = await mapRef.current?.unproject([origin[0] + offset.x, origin[1] + offset.y]);
+                    return placed ? { markerId, longitude: placed[0], latitude: placed[1] } : null;
+                  }));
+                  setSpread({ id: clusterId, pins: pins.filter((pin): pin is { markerId: string; longitude: number; latitude: number } => pin != null) });
+                })();
+              }}
+            >
+              <View accessible accessibilityLabel={t(`discover.cluster.${group}`, { count })} style={[styles.cluster, { backgroundColor: colors.fill }]}>
+                <Text style={[styles.clusterText, { color: colors.text }]}>{count}</Text>
+              </View>
+            </Marker>
+          );
+        }
+        const marker = byId.get(feature.properties.markerId);
+        if (!marker) return null;
+        return (
+          <PointMarker
+            key={marker.id}
+            marker={marker}
+            longitude={longitude}
+            latitude={latitude}
+            onPress={() => {
+              void mapRef.current?.project([longitude, latitude]).then(([x, y]) => {
+                onMarkerPress?.(marker.id, { x, y });
+              });
+            }}
+          />
+        );
+      })}
     </NativeMap>
+  );
+}
+
+function PointMarker({ marker, longitude, latitude, onPress }: { marker: MapMarker; longitude: number; latitude: number; onPress: () => void }) {
+  return (
+    <Marker key={marker.id} id={marker.id} lngLat={[longitude, latitude]} anchor="bottom" onPress={onPress}>
+              <NativeMarker title={marker.title} mainTag={marker.mainTag} tagLabel={marker.tagLabel} happeningNow={marker.happeningNow} kind={marker.kind} />
+    </Marker>
   );
 }
 
 const styles = StyleSheet.create({
   map: { flex: 1 },
   markerContainer: { position: "relative", width: nativeMarkerWidth, height: nativeMarkerHeight },
-  marker: { position: "absolute", top: nativePinTop, left: nativePinLeft, width: MARKER_PIN_SIZE, height: MARKER_PIN_SIZE, backgroundColor: "white", borderTopLeftRadius: 13, borderTopRightRadius: 13, borderBottomRightRadius: 13, borderBottomLeftRadius: 2, borderWidth: 2, borderColor: "white", transform: [{ rotate: "45deg" }] },
-  markerSymbol: { color: "white", fontSize: 11, fontWeight: "900", textAlign: "center", transform: [{ rotate: "-45deg" }] },
-  aura: { position: "absolute", top: nativeAuraPosition.top, left: nativeAuraPosition.left, width: LIVE_AURA_SIZE, height: LIVE_AURA_SIZE, borderRadius: LIVE_AURA_SIZE / 2, backgroundColor: "#18a879" },
-  staticAura: { borderWidth: 3, borderColor: "#18a879", backgroundColor: "rgba(24,168,121,.14)" },
+  marker: { position: "absolute", top: nativePinTop, left: nativePinLeft, width: MARKER_PIN_SIZE, height: MARKER_PIN_SIZE, backgroundColor: MARKER_STROKE_COLOR, borderTopLeftRadius: 13, borderTopRightRadius: 13, borderBottomRightRadius: 13, borderBottomLeftRadius: 2, borderWidth: 2, borderColor: MARKER_STROKE_COLOR, alignItems: "center", justifyContent: "center", transform: [{ rotate: "45deg" }] },
+  markerDot: { width: PIN_DOT_SIZE, height: PIN_DOT_SIZE, borderRadius: PIN_DOT_SIZE / 2, backgroundColor: PIN_DOT_COLOR },
+  aura: { position: "absolute", top: nativeAuraPosition.top, left: nativeAuraPosition.left, width: LIVE_AURA_SIZE, height: LIVE_AURA_SIZE, borderRadius: LIVE_AURA_SIZE / 2, backgroundColor: LIVE_AURA_COLOR },
+  staticAura: { borderWidth: 3, borderColor: LIVE_AURA_COLOR, backgroundColor: "rgba(24,168,121,.14)" },
+  cluster: { minWidth: 36, height: 36, paddingHorizontal: 8, borderRadius: 18, borderWidth: 2, borderColor: MARKER_STROKE_COLOR, alignItems: "center", justifyContent: "center" },
+  clusterText: { fontSize: 14, fontWeight: "800" },
 });
 
-function NativeMarker({ title, mainTag, tagLabel, happeningNow, kind, incidentCategory }: { title: string; mainTag?: string | null; tagLabel?: string | null; happeningNow?: boolean; kind?: "event" | "incident"; incidentCategory?: "fire" | "traffic_collision" | "other" }) {
+function NativeMarker({ title, mainTag, tagLabel, happeningNow, kind }: { title: string; mainTag?: string | null; tagLabel?: string | null; happeningNow?: boolean; kind?: "event" | "incident" }) {
   const [progress] = useState(() => new Animated.Value(0));
   const [reduceMotion, setReduceMotion] = useState(false);
   useEffect(() => {
@@ -113,8 +213,8 @@ function NativeMarker({ title, mainTag, tagLabel, happeningNow, kind, incidentCa
   return (
     <View accessible accessibilityLabel={`${title}${tagLabel || mainTag ? `, ${tagLabel || mainTag}` : ""}${happeningNow ? ", happening now" : ""}`} style={styles.markerContainer}>
       {aura !== "none" ? <Animated.View style={[styles.aura, aura === "static" ? styles.staticAura : { transform: [{ scale }], opacity }]} /> : null}
-      <View style={[styles.marker, { backgroundColor: kind === "incident" ? INCIDENT_MARKER_COLOR : markerColor(mainTag) }]}>
-        {kind === "incident" ? <Text style={styles.markerSymbol}>{incidentMarkerSymbol(incidentCategory)}</Text> : null}
+      <View style={[styles.marker, { backgroundColor: kind === "incident" ? INCIDENT_MARKER_COLOR : EVENT_MARKER_COLOR }]}>
+        <View style={styles.markerDot} />
       </View>
     </View>
   );

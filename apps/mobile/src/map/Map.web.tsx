@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { StyleSheet, View } from "react-native";
+import { useTranslation } from "react-i18next";
 import type { Map as MapLibreMap, Marker as MapLibreMarker } from "maplibre-gl";
 import { MAPLIBRE_WORKER_URL } from "./config";
 import type { HappengoMapProps } from "./types";
-import { createWebMarker } from "./markerFactory.web";
+import { createClusterMarker, createWebMarker } from "./markerFactory.web";
+import { clusterColors, clusterGroup, clusterMaxZoom, clusterTarget, createMarkerIndex, isClusterFeature, markerSignature, spiderOffsets, type MarkerIndex } from "./clusterMarkers";
 
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./attribution.css";
 
-export function Map({ center, zoom = 11, styleUrl, markers = [], focus = null, selectedMarkerId = null, onMapIdle, onMapPress, onMarkerPress, onMarkerPositionChange }: HappengoMapProps) {
+export function Map({ center, zoom = 11, styleUrl, navigationInset = null, markers = [], focus = null, selectedMarkerId = null, onMapIdle, onMapPress, onMarkerPress, onMarkerPositionChange }: HappengoMapProps) {
+  const { t, i18n } = useTranslation();
   const hostRef = useRef<ComponentRef<typeof View>>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<MapLibreMarker[]>([]);
@@ -18,6 +21,12 @@ export function Map({ center, zoom = 11, styleUrl, markers = [], focus = null, s
   const onMarkerPositionChangeRef = useRef(onMarkerPositionChange);
   const selectedMarkerIdRef = useRef(selectedMarkerId);
   const markersDataRef = useRef(markers);
+  const markerIndexRef = useRef<MarkerIndex | null>(null);
+  const spreadRef = useRef<number | null>(null);
+  const displayRef = useRef(new globalThis.Map<string, { longitude: number; latitude: number }>());
+  const onMarkerPressRef = useRef(onMarkerPress);
+  const navigationInsetRef = useRef(navigationInset);
+  const signature = markerSignature(markers);
 
   useEffect(() => {
     onMapIdleRef.current = onMapIdle;
@@ -50,13 +59,16 @@ export function Map({ center, zoom = 11, styleUrl, markers = [], focus = null, s
         center: [center.longitude, center.latitude],
         zoom,
         renderWorldCopies: false,
+        maxZoom: clusterMaxZoom,
         maxBounds: [
           [-179.9, -85],
           [179.9, 85],
         ],
       });
       mapRef.current = map;
-      map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-left");
+      const inset = navigationInsetRef.current;
+      applyNavigationInset(container, inset);
+      map.addControl(new maplibre.NavigationControl({ showCompass: false }), inset ? "bottom-right" : "top-left");
       const reportBounds = (idle = false) => {
         const bounds = map?.getBounds();
         if (bounds) {
@@ -68,7 +80,8 @@ export function Map({ center, zoom = 11, styleUrl, markers = [], focus = null, s
         }
         const selected = markersDataRef.current.find((marker) => marker.id === selectedMarkerIdRef.current);
         if (map && selected) {
-          const point = map.project([selected.coordinate.longitude, selected.coordinate.latitude]);
+          const shown = displayRef.current.get(selected.id) ?? selected.coordinate;
+          const point = map.project([shown.longitude, shown.latitude]);
           onMarkerPositionChangeRef.current?.({ x: point.x, y: point.y });
         }
       };
@@ -97,6 +110,11 @@ export function Map({ center, zoom = 11, styleUrl, markers = [], focus = null, s
   }, [center.latitude, center.longitude, styleUrl, zoom]);
 
   useEffect(() => {
+    navigationInsetRef.current = navigationInset;
+    applyNavigationInset(hostRef.current as unknown as HTMLElement | null, navigationInset);
+  }, [navigationInset]);
+
+  useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady || !focus) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -108,22 +126,127 @@ export function Map({ center, zoom = 11, styleUrl, markers = [], focus = null, s
   }, [focus, mapReady]);
 
   useEffect(() => {
+    onMarkerPressRef.current = onMarkerPress;
+  }, [onMarkerPress]);
+
+  useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
-    markersRef.current.forEach((marker) => marker.remove());
-    markersRef.current = [];
+    const index = createMarkerIndex(markers);
+    markerIndexRef.current = index;
+    spreadRef.current = null;
+    const byId = new globalThis.Map(markers.map((marker) => [marker.id, marker]));
     let cancelled = false;
+    let drawn: MapLibreMarker[] = [];
+    let detach = () => {};
+    const clearDrawn = () => {
+      drawn.forEach((marker) => marker.remove());
+      drawn = [];
+      markersRef.current = [];
+    };
     void import("maplibre-gl").then((maplibre) => {
       if (cancelled || mapRef.current !== map) return;
-      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      markersRef.current = markers.map((item) => {
-        return createWebMarker(maplibre, map, item, onMarkerPress, reduceMotion);
-      });
+      const draw = () => {
+        if (cancelled || mapRef.current !== map) return;
+        clearDrawn();
+        const bounds = map.getBounds();
+        const zoom = map.getZoom();
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const features = index.getClusters([bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()], Math.floor(zoom));
+        const shown = new globalThis.Map<string, { longitude: number; latitude: number }>();
+        for (const feature of features) {
+          const [longitude, latitude] = feature.geometry.coordinates;
+          if (!isClusterFeature(feature)) {
+            const item = byId.get(feature.properties.markerId);
+            if (!item || longitude == null || latitude == null) continue;
+            shown.set(item.id, { longitude, latitude });
+            drawn.push(createWebMarker(maplibre, map, item, (id, point) => onMarkerPressRef.current?.(id, point), reduceMotion));
+            continue;
+          }
+          const clusterId = feature.properties.cluster_id;
+          if (spreadRef.current === clusterId && longitude != null && latitude != null) {
+            const leaves = index.getLeaves(clusterId, Number.POSITIVE_INFINITY);
+            const origin = map.project([longitude, latitude]);
+            spiderOffsets(leaves.length).forEach((offset, leafIndex) => {
+              const leaf = leaves[leafIndex];
+              const item = leaf ? byId.get(leaf.properties.markerId) : undefined;
+              if (!item) return;
+              const placed = map.unproject([origin.x + offset.x, origin.y + offset.y]);
+              shown.set(item.id, { longitude: placed.lng, latitude: placed.lat });
+              drawn.push(createWebMarker(
+                maplibre,
+                map,
+                { ...item, coordinate: { longitude: placed.lng, latitude: placed.lat } },
+                (id, point) => onMarkerPressRef.current?.(id, point),
+                reduceMotion,
+              ));
+            });
+            continue;
+          }
+          if (longitude == null || latitude == null) continue;
+          const group = clusterGroup(feature.properties.events, feature.properties.incidents);
+          const colors = clusterColors(group);
+          drawn.push(createClusterMarker(maplibre, map, {
+            longitude,
+            latitude,
+            count: feature.properties.point_count,
+            fill: colors.fill,
+            text: colors.text,
+            label: t(`discover.cluster.${group}`, { count: feature.properties.point_count }),
+          }, () => {
+            const target = clusterTarget(index, clusterId, map.getZoom());
+            if (target.type === "zoom") {
+              spreadRef.current = null;
+              const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+              map.fitBounds([[target.bounds[0], target.bounds[1]], [target.bounds[2], target.bounds[3]]], {
+                padding: 80,
+                maxZoom: target.zoom,
+                duration: reduce ? 0 : 500,
+              });
+              return;
+            }
+            spreadRef.current = clusterId;
+            draw();
+          }));
+        }
+        displayRef.current = shown;
+        markersRef.current = drawn;
+      };
+      const clearSpider = () => {
+        if (spreadRef.current == null) return;
+        spreadRef.current = null;
+        draw();
+      };
+      draw();
+      map.on("moveend", draw);
+      map.on("click", clearSpider);
+      detach = () => {
+        map.off("moveend", draw);
+        map.off("click", clearSpider);
+      };
     });
-    return () => { cancelled = true; };
-  }, [mapReady, markers, onMarkerPress]);
+    return () => {
+      cancelled = true;
+      detach();
+      if (markerIndexRef.current === index) markerIndexRef.current = null;
+      clearDrawn();
+    };
+    // `markers` is read from this render. `signature` changes only when the points do.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [i18n.language, mapReady, signature, t]);
 
   return <View ref={hostRef} style={styles.map} />;
+}
+
+function applyNavigationInset(container: HTMLElement | null, inset: HappengoMapProps["navigationInset"]) {
+  if (!container) return;
+  if (!inset) {
+    container.classList.remove("happengo-nav-inset");
+    return;
+  }
+  container.classList.add("happengo-nav-inset");
+  container.style.setProperty("--happengo-nav-bottom", `${inset.bottom}px`);
+  container.style.setProperty("--happengo-nav-right", `${inset.right}px`);
 }
 
 const styles = StyleSheet.create({

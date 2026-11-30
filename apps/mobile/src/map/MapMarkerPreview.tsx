@@ -6,7 +6,8 @@ import type { DiscoverItem } from "@/incidents/discoverItems";
 import { displayAddress } from "@/events/displayAddress";
 import { formatEventTime } from "@/events/mapEvents";
 import { isHappeningNow } from "@/events/liveState";
-import { theme } from "@/theme/theme";
+import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
+import type { Palette } from "@/theme/theme";
 import { GradientButton } from "@/theme/ui";
 import type { MapPoint } from "./types";
 
@@ -19,6 +20,8 @@ export function MapMarkerPreview({ item, now, position, mapSize, onClose, onOpen
   onOpen: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
   const [cardHeight, setCardHeight] = useState(0);
   const isEvent = item.kind === "event";
   const title = isEvent ? item.value.title : t(`incidents.categories.${item.value.category}`);
@@ -86,19 +89,21 @@ function relativeTime(value: string, locale: string): string {
   return formatter.format(-Math.floor(hours / 24), "day");
 }
 
-const styles = StyleSheet.create({
-  layer: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, zIndex: 3 },
-  card: { position: "absolute", padding: 14, gap: 8, backgroundColor: "white", borderRadius: 16, borderWidth: 1, borderColor: theme.line, ...theme.shadow },
-  arrow: { position: "absolute", width: 14, height: 14, backgroundColor: "white", borderRightWidth: 1, borderBottomWidth: 1, borderColor: theme.line, transform: [{ rotate: "45deg" }] },
-  incidentCard: { backgroundColor: "#fffaf5", borderColor: "#fed7aa" },
-  incidentArrow: { backgroundColor: "#fffaf5", borderColor: "#fed7aa" },
-  header: { flexDirection: "row", alignItems: "center", gap: 8 },
-  title: { flex: 1, color: theme.ink, fontSize: 17, fontWeight: "800" },
-  incidentTitle: { color: "#9a3412" },
-  live: { color: theme.live, backgroundColor: theme.liveBg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, fontWeight: "700", overflow: "hidden" },
-  close: { width: 30, height: 30, alignItems: "center", justifyContent: "center", borderRadius: 15, backgroundColor: theme.page },
-  meta: { color: theme.muted, fontSize: 12 },
-  description: { color: theme.ink, fontSize: 13, lineHeight: 18 },
-  tags: { flexDirection: "row", flexWrap: "wrap", gap: 5 },
-  tag: { color: theme.navy, backgroundColor: "#FFF1ED", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, overflow: "hidden" },
-});
+function createStyles(theme: Palette) {
+  return StyleSheet.create({
+    layer: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, zIndex: 3 },
+    card: { position: "absolute", padding: 14, gap: 8, backgroundColor: theme.surface, borderRadius: 16, borderWidth: 1, borderColor: theme.line, ...theme.shadow },
+    arrow: { position: "absolute", width: 14, height: 14, backgroundColor: theme.surface, borderRightWidth: 1, borderBottomWidth: 1, borderColor: theme.line, transform: [{ rotate: "45deg" }] },
+    incidentCard: { backgroundColor: theme.incidentSubtle, borderColor: theme.incidentLine },
+    incidentArrow: { backgroundColor: theme.incidentSubtle, borderColor: theme.incidentLine },
+    header: { flexDirection: "row", alignItems: "center", gap: 8 },
+    title: { flex: 1, color: theme.ink, fontSize: 17, fontWeight: "800" },
+    incidentTitle: { color: theme.incidentText },
+    live: { color: theme.live, backgroundColor: theme.liveBg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, fontWeight: "700", overflow: "hidden" },
+    close: { width: 30, height: 30, alignItems: "center", justifyContent: "center", borderRadius: 15, backgroundColor: theme.page },
+    meta: { color: theme.muted, fontSize: 12 },
+    description: { color: theme.ink, fontSize: 13, lineHeight: 18 },
+    tags: { flexDirection: "row", flexWrap: "wrap", gap: 5 },
+    tag: { color: theme.primaryText, backgroundColor: theme.primarySubtle, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, overflow: "hidden" },
+  });
+}

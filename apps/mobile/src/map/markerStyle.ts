@@ -6,8 +6,14 @@ export const EVENT_TAG_COLORS: Record<EventTag, string> = {
   Tech: "#4f46e5", Nightlife: "#9333ea", Outdoor: "#15803d", Culture: "#b45309", Education: "#0f766e",
 };
 
-export const NEUTRAL_MARKER_COLOR = "#5b5bd6";
-export const INCIDENT_MARKER_COLOR = "#c2410c";
+/** Event pins and event-only cluster bubbles. */
+export const EVENT_MARKER_COLOR = "#FF6B4A";
+export const CLUSTER_MARKER_COLOR = EVENT_MARKER_COLOR;
+export const MIXED_CLUSTER_COLOR = "#14213D";
+export const NEUTRAL_MARKER_COLOR = EVENT_MARKER_COLOR;
+export const INCIDENT_MARKER_COLOR = "#C2410C";
+export const MARKER_STROKE_COLOR = "#FFFFFF";
+export const LIVE_AURA_COLOR = "#18A879";
 export const MARKER_PIN_SIZE = 26;
 export const LIVE_AURA_SIZE = 32;
 
@@ -20,11 +26,9 @@ export function markerColor(tag?: string | null): string {
   return tag && tag in EVENT_TAG_COLORS ? EVENT_TAG_COLORS[tag as EventTag] : NEUTRAL_MARKER_COLOR;
 }
 
-export function incidentMarkerSymbol(category?: "fire" | "traffic_collision" | "other"): string {
-  if (category === "fire") return "🔥";
-  if (category === "traffic_collision") return "🚗";
-  return "!";
-}
+/** Plain center of every pin. Category stays on the list and the detail sheet. */
+export const PIN_DOT_COLOR = "#FFFFFF";
+export const PIN_DOT_SIZE = 8;
 
 export type LiveAuraMode = "none" | "static" | "pulse";
 

@@ -3,7 +3,8 @@ import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Wordmark } from "@/brand/Wordmark";
-import { theme } from "@/theme/theme";
+import { useTheme, useThemedStyles, wordmarkVariant } from "@/theme/ThemeProvider";
+import type { Palette } from "@/theme/theme";
 import { SignInButton } from "./SignInButton";
 import { signInPrompt } from "./signInPrompt";
 
@@ -13,6 +14,8 @@ export function SessionSignInDialog() {
   const open = useSyncExternalStore(signInPrompt.subscribe, signInPrompt.getSnapshot, () => false);
   const queryClient = useQueryClient();
   const { t } = useTranslation();
+  const theme = useTheme();
+  const styles = useThemedStyles(createStyles);
 
   useEffect(() => {
     if (!open) return;
@@ -25,7 +28,7 @@ export function SessionSignInDialog() {
     <Modal transparent visible onRequestClose={close}>
       <View style={styles.backdrop}>
         <View accessibilityViewIsModal style={styles.card}>
-          <Wordmark variant="dark" />
+          <Wordmark variant={wordmarkVariant(theme)} />
           <Text accessibilityRole="header" style={styles.heading}>{t("auth.sessionSignIn")}</Text>
           <SignInButton onSignedIn={() => {
             close();
@@ -40,9 +43,11 @@ export function SessionSignInDialog() {
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: "center", alignItems: "center", padding: 20, backgroundColor: "rgba(31,27,46,0.35)" },
-  card: { width: "100%", maxWidth: 460, padding: 20, gap: 12, borderRadius: 18, backgroundColor: "white", ...theme.shadow },
-  heading: { color: theme.ink, fontSize: 20, fontWeight: "700" },
-  dismiss: { padding: 8, color: theme.brand, textAlign: "center", fontWeight: "700" },
-});
+function createStyles(theme: Palette) {
+  return StyleSheet.create({
+    backdrop: { flex: 1, justifyContent: "center", alignItems: "center", padding: 20, backgroundColor: theme.scrim },
+    card: { width: "100%", maxWidth: 460, padding: 20, gap: 12, borderRadius: 18, backgroundColor: theme.surface, ...theme.shadow },
+    heading: { color: theme.ink, fontSize: 20, fontWeight: "700" },
+    dismiss: { padding: 8, color: theme.primaryText, textAlign: "center", fontWeight: "700" },
+  });
+}
