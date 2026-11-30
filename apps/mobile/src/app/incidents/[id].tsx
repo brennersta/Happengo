@@ -10,7 +10,7 @@ import { auth } from "@/auth";
 import { mocksEnabled } from "@/mocks/config";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
-import { MapPopup } from "@/navigation/MapPopup";
+import { MapPopup, usePopupSheet } from "@/navigation/MapPopup";
 import { GradientButton } from "@/theme/ui";
 import { ReportAction } from "@/reports/ReportAction";
 import type { components } from "@happengo/api-client";
@@ -20,6 +20,7 @@ type Vote = Exclude<components["schemas"]["IncidentVoteValue"], null>;
 export default function IncidentDetailScreen() {
   const active = useScreenActive((path) => path.startsWith("/incidents/") && path !== "/incidents/create");
   const { t, i18n } = useTranslation();
+  const sheet = usePopupSheet();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
@@ -67,7 +68,7 @@ export default function IncidentDetailScreen() {
     {incidentQuery.isLoading ? <View style={styles.center}><ActivityIndicator /><Text style={styles.muted}>{t("incidents.loading")}</Text></View>
       : incidentQuery.isError || !incident ? <View style={styles.center}><Text style={styles.muted}>{t("incidents.notFound")}</Text><GradientButton label={t("discover.retry")} onPress={() => void incidentQuery.refetch()} /></View>
       : <ScrollView contentContainerStyle={styles.content}>
-        <Pressable accessibilityRole="button" onPress={() => router.back()}><Text style={styles.back}>‹ {t("eventDetail.back")}</Text></Pressable>
+        {sheet ? null : <Pressable accessibilityRole="button" onPress={() => router.back()}><Text style={styles.back}>‹ {t("eventDetail.back")}</Text></Pressable>}
         {!incident.isActive ? <View accessibilityRole="alert" style={styles.closed}><Text style={styles.closedText}>{t("incidents.closed")}</Text></View> : null}
         <View style={styles.card}>
           <View style={styles.titleRow}>

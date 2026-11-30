@@ -4,8 +4,14 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
-import { focusRing, type Palette } from "@/theme/theme";
+import type { Palette } from "@/theme/theme";
 import { mapPopupPanelWidth, mapPopupPlacement, mapPopupTabClearance } from "./mapPopupLayout";
+import { popupPresence } from "./popupPresence";
+
+export function usePopupSheet() {
+  const { width } = useWindowDimensions();
+  return mapPopupPlacement(width) === "sheet";
+}
 
 export function MapPopup({ children, onClose }: { children: ReactNode; onClose?: () => void }) {
   const { t } = useTranslation();
@@ -16,7 +22,6 @@ export function MapPopup({ children, onClose }: { children: ReactNode; onClose?:
   const sheet = mapPopupPlacement(width) === "sheet";
   const cardRef = useRef<ComponentRef<typeof View>>(null);
   const [drag, setDrag] = useState(0);
-  const [focused, setFocused] = useState(false);
 
   const close = useCallback(() => {
     if (onClose) {
@@ -26,6 +31,8 @@ export function MapPopup({ children, onClose }: { children: ReactNode; onClose?:
     if (router.canGoBack()) router.back();
     else router.replace("/" as never);
   }, [onClose, router]);
+
+  useEffect(() => popupPresence.mount(), []);
 
   useEffect(() => {
     const node = cardRef.current as unknown as { focus?: () => void } | null;
@@ -60,13 +67,10 @@ export function MapPopup({ children, onClose }: { children: ReactNode; onClose?:
       <Pressable accessibilityLabel={t("popup.close")} onPress={close} style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrim }]} />
       <View
         ref={cardRef}
-        onBlur={() => setFocused(false)}
-        onFocus={() => setFocused(true)}
         style={[
           styles.card,
           sheet ? styles.sheet : styles.panel,
           { transform: [{ translateY: drag }] },
-          focused && focusRing(theme.focus),
         ]}
         {...(Platform.OS === "web" ? { tabIndex: -1 as const } : {})}
       >
@@ -94,7 +98,7 @@ function webData(key: string, value: string) {
 function createStyles(theme: Palette) {
   return StyleSheet.create({
     host: { flex: 1 },
-    card: { backgroundColor: theme.surface, borderRadius: 18, overflow: "hidden", ...theme.shadow },
+    card: { backgroundColor: theme.surface, borderRadius: 18, overflow: "hidden", ...({ outlineStyle: "none", outlineWidth: 0 } as object), ...theme.shadow },
     sheet: {
       position: "absolute",
       left: 8,

@@ -10,6 +10,7 @@ import { Wordmark } from "@/brand/Wordmark";
 import { LanguageSwitch } from "@/i18n/LanguageSwitch";
 import { MapPopup } from "@/navigation/MapPopup";
 import { useTheme, useThemedStyles, wordmarkVariant } from "@/theme/ThemeProvider";
+import { useFocusVisible } from "@/theme/useFocusVisible";
 import { focusRing, type Palette } from "@/theme/theme";
 import { fetchClient } from "@/api/client";
 
@@ -20,7 +21,7 @@ export default function ProfileScreen() {
   const active = useScreenActive((path) => path === "/profile");
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
-  const [nameFocused, setNameFocused] = useState(false);
+  const nameFocus = useFocusVisible();
   const queryClient = useQueryClient();
   const router = useRouter();
   const session = useQuery({
@@ -93,11 +94,11 @@ export default function ProfileScreen() {
                   maxLength={40}
                   onChangeText={(value) => setDraft({ id: profile.data!.id, value })}
                   placeholder={t("profile.namePlaceholder")}
-                  onBlur={() => setNameFocused(false)}
-                  onFocus={() => setNameFocused(true)}
+                  onBlur={nameFocus.onBlur}
+                  onFocus={nameFocus.onFocus}
                   placeholderTextColor={theme.muted}
                   selectionColor={theme.primary}
-                  style={[styles.input, nameFocused && focusRing(theme.focus)]}
+                  style={[styles.input, nameFocus.focusVisible && focusRing(theme.focus)]}
                   value={displayName}
                 />
                 {saveName.isError ? <Text accessibilityRole="alert" style={styles.error}>{t("profile.saveError")}</Text> : null}

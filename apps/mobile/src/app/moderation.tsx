@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { fetchClient } from "@/api/client";
 import { useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
-import { MapPopup } from "@/navigation/MapPopup";
+import { MapPopup, usePopupSheet } from "@/navigation/MapPopup";
 import { GradientButton } from "@/theme/ui";
 
 type QueueItem = {
@@ -26,6 +26,7 @@ type QueueItem = {
 export default function ModerationScreen() {
   const active = useScreenActive((path) => path === "/moderation");
   const { t } = useTranslation();
+  const sheet = usePopupSheet();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -66,7 +67,7 @@ export default function ModerationScreen() {
   });
   if (!active) return null;
   return <MapPopup><ScrollView contentContainerStyle={styles.content} style={styles.screen}>
-    <Pressable accessibilityRole="button" onPress={() => router.back()}><Text style={styles.back}>‹ {t("eventDetail.back")}</Text></Pressable>
+    {sheet ? null : <Pressable accessibilityRole="button" onPress={() => router.back()}><Text style={styles.back}>‹ {t("eventDetail.back")}</Text></Pressable>}
     <Text style={styles.title}>{t("moderation.title")}</Text>
     {!isModerator ? <Text style={styles.meta}>{t("moderation.signIn")}</Text> : queue.isLoading ? <ActivityIndicator /> : queue.isError ? <Text accessibilityRole="alert" style={styles.error}>{t("moderation.error")}</Text>
       : queue.data?.length ? queue.data.map((item) => <View key={`${item.targetType}-${item.targetId}`} style={styles.card}>

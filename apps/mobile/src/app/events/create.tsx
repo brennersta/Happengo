@@ -23,7 +23,7 @@ import type { components } from "@happengo/api-client";
 import { EVENT_TAGS, type EventTag } from "@/map/markerStyle";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import { wideLayoutWidth, type Palette } from "@/theme/theme";
-import { MapPopup } from "@/navigation/MapPopup";
+import { MapPopup, usePopupSheet } from "@/navigation/MapPopup";
 import { Chip, GradientButton, GradientHeader } from "@/theme/ui";
 
 type Visibility = components["schemas"]["EventVisibility"];
@@ -68,12 +68,15 @@ function EditEventStatus({ message }: { message: string }) {
   const { t } = useTranslation();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
+  const sheet = usePopupSheet();
   return (
     <View style={styles.fill}>
       <View style={styles.statusContent}>
-        <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
-          <Text style={styles.backText}>‹ {t("eventDetail.back")}</Text>
-        </Pressable>
+        {sheet ? null : (
+          <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
+            <Text style={styles.backText}>‹ {t("eventDetail.back")}</Text>
+          </Pressable>
+        )}
         <Text accessibilityRole="alert" style={styles.helper}>{message}</Text>
       </View>
     </View>
@@ -84,6 +87,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
   const { t, i18n } = useTranslation();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
+  const sheet = usePopupSheet();
   const editing = event !== null;
   const eventId = event?.id;
   const queryClient = useQueryClient();
@@ -247,9 +251,11 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
   return (
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView style={styles.fill} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
-          <Text style={styles.backText}>‹ {t("eventDetail.back")}</Text>
-        </Pressable>
+        {sheet ? null : (
+          <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
+            <Text style={styles.backText}>‹ {t("eventDetail.back")}</Text>
+          </Pressable>
+        )}
         <Text style={styles.heading}>{t(editing ? "createEvent.editHeading" : "createEvent.heading")}</Text>
         {isDemo ? <Text style={styles.demoNotice}>{t("createEvent.demoNotice")}</Text> : null}
         <View style={[styles.columns, wide && styles.columnsWide]}>

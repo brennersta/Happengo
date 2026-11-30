@@ -31,10 +31,16 @@
   height: 44px;
 }
 
-.happengo-chrome-hidden.happengo-nav-inset .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group {
+.happengo-chrome-hidden .maplibregl-ctrl-top-left,
+.happengo-chrome-hidden .maplibregl-ctrl-top-right,
+.happengo-chrome-hidden .maplibregl-ctrl-bottom-left,
+.happengo-chrome-hidden .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group {
   opacity: 0;
-  transform: translateX(72px);
   pointer-events: none;
+}
+
+.happengo-chrome-hidden.happengo-nav-inset .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group {
+  transform: translateX(72px);
 }
 
 /* Signed-out backdrop keeps the license readable above the card and tab bar. */

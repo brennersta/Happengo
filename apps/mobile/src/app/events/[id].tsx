@@ -18,13 +18,14 @@ import { formatEventTime } from "@/events/mapEvents";
 import { formatRelativeRequestTime } from "@/events/relativeRequestTime";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
-import { MapPopup } from "@/navigation/MapPopup";
+import { MapPopup, usePopupSheet } from "@/navigation/MapPopup";
 import { Chip, CoverPlaceholder, GradientButton } from "@/theme/ui";
 import { ReportAction } from "@/reports/ReportAction";
 
 export default function EventDetailScreen() {
   const active = useScreenActive((path) => path.startsWith("/events/") && path !== "/events/create");
   const { t, i18n } = useTranslation();
+  const sheet = usePopupSheet();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
@@ -154,9 +155,11 @@ export default function EventDetailScreen() {
         </View>
       ) : (
         <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-          <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
-            <Text style={styles.backText}>‹ {t("eventDetail.back")}</Text>
-          </Pressable>
+          {sheet ? null : (
+            <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
+              <Text style={styles.backText}>‹ {t("eventDetail.back")}</Text>
+            </Pressable>
+          )}
           {event.cancelledAt ? (
             <View accessibilityRole="alert" style={styles.cancelledBanner}>
               <Text style={styles.cancelledBannerText}>{t("eventDetail.cancelledBanner")}</Text>

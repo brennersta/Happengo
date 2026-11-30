@@ -6,6 +6,8 @@ export const webChromeCss = `
   input, textarea, select { font-size: 16px !important; }
   body, body * { touch-action: manipulation; }
   .maplibregl-canvas-container, .maplibregl-canvas { touch-action: none !important; }
+  :focus:not(:focus-visible) { outline: none !important; }
+  [data-map-popup] [tabindex="-1"] { outline: none !important; }
 `;
 
 export function isMapZoomTarget(target: EventTarget | null): boolean {

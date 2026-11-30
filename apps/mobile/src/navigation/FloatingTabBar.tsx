@@ -1,4 +1,3 @@
-import { useState } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -6,6 +5,7 @@ import { usePathname, useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { controlEdge, safeEdge } from "@/map/discoverChrome";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
+import { useFocusVisible } from "@/theme/useFocusVisible";
 import { focusRing, type Palette } from "@/theme/theme";
 
 const icons: Record<string, keyof typeof Ionicons.glyphMap> = {
@@ -85,7 +85,7 @@ export function FloatingTabBar({ state, descriptors, navigateToTab }: TabBarMode
 function TabItem({ label, icon, selected, onPress, compact, tight }: { label: string; icon: keyof typeof Ionicons.glyphMap; selected: boolean; onPress: () => void; compact: boolean; tight: boolean }) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
-  const [focused, setFocused] = useState(false);
+  const focus = useFocusVisible();
   const color = selected ? theme.primaryText : theme.muted;
   return (
     <Pressable
@@ -93,9 +93,9 @@ function TabItem({ label, icon, selected, onPress, compact, tight }: { label: st
       accessibilityState={{ selected }}
       accessibilityLabel={label}
       onPress={onPress}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      style={[styles.item, compact && styles.itemCompact, tight && styles.itemTight, focused && focusRing(theme.focus)]}
+      onFocus={focus.onFocus}
+      onBlur={focus.onBlur}
+      style={[styles.item, compact && styles.itemCompact, tight && styles.itemTight, focus.focusVisible && focusRing(theme.focus)]}
     >
       <Ionicons name={icon} size={18} color={color} />
       <Text numberOfLines={1} style={[styles.label, compact && styles.labelCompact, tight && styles.labelTight, selected && styles.labelActive]}>{label}</Text>

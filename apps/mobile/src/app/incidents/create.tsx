@@ -18,7 +18,7 @@ import { requestDeviceLocation } from "@/map/deviceLocation";
 import type { LngLat, MapFocus } from "@/map/types";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
-import { MapPopup } from "@/navigation/MapPopup";
+import { MapPopup, usePopupSheet } from "@/navigation/MapPopup";
 import { GradientButton } from "@/theme/ui";
 import type { components } from "@happengo/api-client";
 
@@ -42,6 +42,7 @@ function CreateIncidentForm() {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const sheet = usePopupSheet();
   const router = useRouter();
   const queryClient = useQueryClient();
   const [category, setCategory] = useState<Category>("fire");
@@ -124,7 +125,7 @@ function CreateIncidentForm() {
 
   return <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Pressable accessibilityRole="button" onPress={() => router.back()}><Text style={styles.back}>‹ {t("eventDetail.back")}</Text></Pressable>
+      {sheet ? null : <Pressable accessibilityRole="button" onPress={() => router.back()}><Text style={styles.back}>‹ {t("eventDetail.back")}</Text></Pressable>}
       <Text style={styles.heading}>{t("incidents.createTitle")}</Text>
       {demo ? <Text style={styles.demo}>{t("createEvent.demoNotice")}</Text> : null}
       <View style={styles.card}>

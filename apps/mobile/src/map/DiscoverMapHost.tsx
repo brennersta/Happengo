@@ -4,11 +4,13 @@ import { usePathname } from "expo-router";
 import { Map } from "@/map/Map";
 import { mapStyleUrl } from "@/map/config";
 import { discoverMapHandlers, discoverMapStore } from "@/map/discoverMapStore";
+import { popupPresence } from "@/navigation/popupPresence";
 
 /** One Discover map for the whole app. Popups and tab changes do not remount it. */
 export function DiscoverMapHost() {
   const path = usePathname();
   const snap = useSyncExternalStore(discoverMapStore.subscribe, discoverMapStore.getSnapshot, discoverMapStore.getSnapshot);
+  const popupOpen = useSyncExternalStore(popupPresence.subscribe, popupPresence.getSnapshot, () => false);
   const plainMap = path === "/" || path === "/index";
 
   useEffect(() => {
@@ -35,7 +37,7 @@ export function DiscoverMapHost() {
       {snap.view ? (
         <Map
           center={snap.view.center}
-          controlsHidden={snap.controlsHidden}
+          controlsHidden={snap.controlsHidden || popupOpen || !plainMap}
           focus={snap.focus}
           largeZoomControls={snap.largeZoomControls}
           markers={snap.markers}
