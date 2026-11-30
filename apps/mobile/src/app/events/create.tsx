@@ -1,4 +1,4 @@
-import { createElement, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,7 +17,9 @@ import { mapStyleUrl, TALLINN } from "@/map/config";
 import { requestDeviceLocation } from "@/map/deviceLocation";
 import type { LngLat, MapFocus } from "@/map/types";
 import { eventDateTimeFields, localDateTimeToIso, localTimeZone, validateCreateEventForm, type CreateEventFormValues } from "@/events/createEventForm";
-import { calendarDaysBetween, defaultEventSchedule, followStartDate, formatDisplayDate, parseDisplayDate } from "@/events/eventSchedule";
+import { DateTimeField } from "@/events/DateTimeField";
+import { calendarDaysBetween, defaultEventSchedule, followStartDate } from "@/events/eventSchedule";
+import { DURATION_PRESETS, draftFromSchedule, freshStartNow, replaceEnd, replaceStart, selectDuration, selectScheduleLater, selectStartNow } from "@/events/whenPreset";
 import { uniqueFriendTags } from "@/friends/friendTags";
 import type { components } from "@happengo/api-client";
 import { EVENT_TAGS, type EventTag } from "@/map/markerStyle";
@@ -94,16 +96,18 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
   const { width } = useWindowDimensions();
   const wide = width >= wideLayoutWidth;
   const created = defaultEventSchedule();
-  const start = event ? eventDateTimeFields(event.startAt, event.timeZoneId) ?? { date: created.startDate, time: created.startTime } : { date: created.startDate, time: created.startTime };
-  const end = event ? eventDateTimeFields(event.endAt, event.timeZoneId) ?? { date: created.endDate, time: created.endTime } : { date: created.endDate, time: created.endTime };
+  const initialStart = event ? eventDateTimeFields(event.startAt, event.timeZoneId) ?? { date: created.startDate, time: created.startTime } : { date: created.startDate, time: created.startTime };
+  const initialEnd = event ? eventDateTimeFields(event.endAt, event.timeZoneId) ?? { date: created.endDate, time: created.endTime } : { date: created.endDate, time: created.endTime };
   const [title, setTitle] = useState(event?.title ?? "");
   const [description, setDescription] = useState(event?.description ?? "");
-  const [startDate, setStartDate] = useState(start.date);
-  const [startTime, setStartTime] = useState(start.time);
-  const [endDate, setEndDate] = useState(end.date);
-  const [endTime, setEndTime] = useState(end.time);
+  const [whenDraft, setWhenDraft] = useState(() => draftFromSchedule({
+    startDate: initialStart.date,
+    startTime: initialStart.time,
+    endDate: initialEnd.date,
+    endTime: initialEnd.time,
+  }));
   const [endDateTouched, setEndDateTouched] = useState(event !== null);
-  const [endDayOffset] = useState(() => calendarDaysBetween(start.date, end.date) ?? 0);
+  const [endDayOffset] = useState(() => calendarDaysBetween(initialStart.date, initialEnd.date) ?? 0);
   const [timeZoneId] = useState(() => event?.timeZoneId ?? localTimeZone());
   const [address, setAddress] = useState(event?.address ?? "");
   const [skipAddressSearch, setSkipAddressSearch] = useState<string | null>(null);
@@ -165,10 +169,26 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
   }
 
   function changeStartDate(next: string) {
-    setStartDate(next);
-    if (endDateTouched) return;
-    const followed = followStartDate(next, endDayOffset);
-    if (followed) setEndDate(followed);
+    setWhenDraft((current) => {
+      const updated = replaceStart(current, { date: next, time: current.start.time });
+      if (updated.duration != null || endDateTouched) return updated;
+      const followed = followStartDate(next, endDayOffset);
+      if (!followed) return updated;
+      return { ...updated, end: { ...updated.end, date: followed } };
+    });
+  }
+
+  function changeStartTime(next: string) {
+    setWhenDraft((current) => replaceStart(current, { date: current.start.date, time: next }));
+  }
+
+  function changeEndDate(next: string) {
+    setEndDateTouched(true);
+    setWhenDraft((current) => replaceEnd(current, { date: next, time: current.end.time }));
+  }
+
+  function changeEndTime(next: string) {
+    setWhenDraft((current) => replaceEnd(current, { date: current.end.date, time: next }));
   }
 
   async function submit() {
@@ -178,8 +198,9 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
       setValidationError("location");
       return;
     }
+    const when = freshStartNow(whenDraft);
     const values: CreateEventFormValues = {
-      title, description, startDate, startTime, endDate, endTime, timeZoneId, address, location, visibility, approvalMode, tags,
+      title, description, startDate: when.start.date, startTime: when.start.time, endDate: when.end.date, endTime: when.end.time, timeZoneId, address, location, visibility, approvalMode, tags,
       invitedFriendTags: visibility === "friends_only" ? invitedFriendTags : undefined,
     };
     const result = validateCreateEventForm(values);
@@ -226,16 +247,17 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
     }
   }
 
-  const startInstant = localDateTimeToIso(startDate, startTime, timeZoneId);
-  const endInstant = localDateTimeToIso(endDate, endTime, timeZoneId);
+  const scheduled = freshStartNow(whenDraft);
+  const startInstant = localDateTimeToIso(scheduled.start.date, scheduled.start.time, timeZoneId);
+  const endInstant = localDateTimeToIso(scheduled.end.date, scheduled.end.time, timeZoneId);
   const scheduleError = startInstant && endInstant && Date.parse(endInstant) <= Date.parse(startInstant) ? "end" : null;
   const validated = validateCreateEventForm({
     title,
     description,
-    startDate,
-    startTime,
-    endDate,
-    endTime,
+    startDate: scheduled.start.date,
+    startTime: scheduled.start.time,
+    endDate: scheduled.end.date,
+    endTime: scheduled.end.time,
     timeZoneId,
     address,
     location: location ?? { longitude: Number.NaN, latitude: Number.NaN },
@@ -263,21 +285,29 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
             <Field label={t("createEvent.titleLabel")} value={title} onChangeText={setTitle} maxLength={200} />
             <Field label={t("createEvent.descriptionLabel")} value={description} onChangeText={setDescription} multiline maxLength={4000} />
             <Text style={styles.label}>{t("createEvent.when")}</Text>
-            <View style={styles.whenGrid}>
-              <DateTimeField label={t("createEvent.startDate")} mode="date" value={startDate} onChange={changeStartDate} />
-              <DateTimeField label={t("createEvent.startTime")} mode="time" value={startTime} onChange={setStartTime} />
-              <DateTimeField
-                label={t("createEvent.endDate")}
-                mode="date"
-                value={endDate}
-                onChange={(next) => {
-                  setEndDateTouched(true);
-                  setEndDate(next);
-                }}
-              />
-              <DateTimeField label={t("createEvent.endTime")} mode="time" value={endTime} onChange={setEndTime} />
+            <View accessibilityRole="radiogroup" style={styles.modeRow} testID="create-when">
+              <Pressable accessibilityRole="button" accessibilityState={{ selected: whenDraft.choice === "now" }} onPress={() => setWhenDraft((current) => selectStartNow(current))} style={[styles.mode, whenDraft.choice === "now" && styles.modeOn]}>
+                <Text style={[styles.modeText, whenDraft.choice === "now" && styles.modeTextOn]}>{t("createEvent.startNow")}</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityState={{ selected: whenDraft.choice === "later" }} onPress={() => setWhenDraft((current) => selectScheduleLater(freshStartNow(current)))} style={[styles.mode, whenDraft.choice === "later" && styles.modeOn]}>
+                <Text style={[styles.modeText, whenDraft.choice === "later" && styles.modeTextOn]}>{t("createEvent.scheduleLater")}</Text>
+              </Pressable>
             </View>
-            <Text style={styles.helper}>{t("createEvent.whenHelp")}</Text>
+            {whenDraft.choice === "now" ? <Text style={styles.helper}>{t("createEvent.startNowHelp")}</Text> : (
+              <View style={styles.whenGrid}>
+                <DateTimeField label={t("createEvent.startDate")} mode="date" value={whenDraft.start.date} onChange={changeStartDate} />
+                <DateTimeField label={t("createEvent.startTime")} mode="time" value={whenDraft.start.time} onChange={changeStartTime} />
+                <DateTimeField label={t("createEvent.endDate")} mode="date" value={whenDraft.end.date} onChange={changeEndDate} />
+                <DateTimeField label={t("createEvent.endTime")} mode="time" value={whenDraft.end.time} onChange={changeEndTime} />
+              </View>
+            )}
+            <Text style={styles.label}>{t("createEvent.duration")}</Text>
+            <View style={styles.chips}>
+              {DURATION_PRESETS.map((minutes) => (
+                <Chip key={minutes} label={durationLabel(t, minutes)} selected={whenDraft.duration === minutes} onPress={() => setWhenDraft((current) => selectDuration(current, minutes))} />
+              ))}
+            </View>
+            {whenDraft.choice === "later" ? <Text style={styles.helper}>{t("createEvent.whenHelp")}</Text> : null}
             {scheduleError ? <Text accessibilityRole="alert" style={styles.error}>{t("createEvent.errors.end")}</Text> : null}
             <Text style={styles.label}>{t("createEvent.tags")}</Text>
             <Text style={styles.helper}>{t("createEvent.tagsHelp")}</Text>
@@ -423,71 +453,11 @@ function Field(props: { label: string; value: string; onChangeText: (value: stri
   );
 }
 
-function DateTimeField({ label, mode, value, onChange }: {
-  label: string;
-  mode: "date" | "time";
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const theme = useTheme();
-  const styles = useThemedStyles(createStyles);
-  const display = mode === "date" ? formatDisplayDate(value) : value;
-  const [draft, setDraft] = useState(display);
-  const [focused, setFocused] = useState(false);
-  const shown = focused ? draft : display;
-  return (
-    <View style={styles.whenCell}>
-      <Text style={styles.label}>{label}</Text>
-      <View style={styles.pickerHost}>
-        {Platform.OS === "web" ? (
-          <>
-            <Text style={styles.inputText}>{display}</Text>
-            {createElement("input", {
-              type: mode === "date" ? "date" : "time",
-              value,
-              "aria-label": label,
-              step: mode === "time" ? 60 : undefined,
-              onChange: (event: { currentTarget: { value: string } }) => {
-                const next = event.currentTarget.value;
-                if (next) onChange(next);
-              },
-              style: {
-                position: "absolute",
-                top: 0,
-                right: 0,
-                bottom: 0,
-                left: 0,
-                width: "100%",
-                height: "100%",
-                opacity: 0,
-                fontSize: 16,
-                cursor: "pointer",
-              },
-            })}
-          </>
-        ) : (
-          <TextInput
-            accessibilityLabel={label}
-            value={shown}
-            keyboardType={mode === "time" ? "numbers-and-punctuation" : "default"}
-            placeholder={mode === "date" ? "dd/mm/yyyy" : "HH:mm"}
-            placeholderTextColor={theme.muted}
-            onFocus={() => {
-              setDraft(display);
-              setFocused(true);
-            }}
-            onBlur={() => setFocused(false)}
-            onChangeText={(text) => {
-              setDraft(text);
-              const next = mode === "date" ? parseDisplayDate(text) : (/^([01]\d|2[0-3]):[0-5]\d$/.test(text) ? text : null);
-              if (next) onChange(next);
-            }}
-            style={styles.nativeEntry}
-          />
-        )}
-      </View>
-    </View>
-  );
+function durationLabel(t: (key: string) => string, minutes: number): string {
+  if (minutes === 30) return t("createEvent.minutes30");
+  if (minutes === 60) return t("createEvent.hour1");
+  if (minutes === 120) return t("createEvent.hours2");
+  return t("createEvent.hours4");
 }
 
 function SelectField({ label, selected, helper, options, onChange }: {
@@ -545,9 +515,12 @@ function createStyles(theme: Palette) {
     cardSide: { flex: 1, minWidth: 0 },
     field: { gap: 6 },
     whenGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-    whenCell: { flexGrow: 1, flexBasis: 140, minWidth: 140, gap: 6 },
+    modeRow: { flexDirection: "row", gap: 8 },
+    mode: { flex: 1, minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface, alignItems: "center", justifyContent: "center", paddingHorizontal: 8, paddingVertical: 8 },
+    modeOn: { backgroundColor: theme.primary, borderColor: theme.primary },
+    modeText: { color: theme.ink, fontSize: 13, fontWeight: "700", textAlign: "center" },
+    modeTextOn: { color: theme.onPrimary },
     pickerHost: { position: "relative", minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface, paddingHorizontal: 12, justifyContent: "center" },
-    nativeEntry: { minHeight: 44, color: theme.ink, fontSize: 16, paddingVertical: 8 },
     selectField: { gap: 6, alignSelf: "stretch" },
     footer: { flexShrink: 0, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.line, backgroundColor: theme.surface, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, gap: 8 },
     footerReason: { color: theme.muted, fontSize: 13 },
