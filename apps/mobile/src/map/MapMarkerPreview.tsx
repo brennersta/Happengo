@@ -3,6 +3,7 @@ import { useState } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
 import type { DiscoverItem } from "@/incidents/discoverItems";
+import { attendanceView } from "@/events/attendanceCopy";
 import { displayAddress } from "@/events/displayAddress";
 import { formatEventTime } from "@/events/mapEvents";
 import { isHappeningNow } from "@/events/liveState";
@@ -58,7 +59,7 @@ export function MapMarkerPreview({ item, now, position, mapSize, onClose, onOpen
             <Text style={styles.meta}>{formatEventTime(item.value, t("localeCode"))}</Text>
             {address ? <Text numberOfLines={1} style={styles.meta}>{address}</Text> : null}
             {item.value.description ? <Text numberOfLines={2} style={styles.description}>{item.value.description}</Text> : null}
-            <Text style={styles.meta}>{t("eventDetail.attendingCount", { count: item.value.attendingCount })}</Text>
+            <Text style={styles.meta}>{t("eventDetail.attendingCount", { count: attendanceView(item.value).attendingCount })}</Text>
             <View style={styles.tags}>
               {item.value.tags.slice(0, 3).map((tag) => <Text key={tag} style={styles.tag}>{t(`tags.${tag}`)}</Text>)}
             </View>

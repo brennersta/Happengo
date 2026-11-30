@@ -11,6 +11,7 @@ import { AddressSearch } from "@/geocoding/AddressSearch";
 import type { GeocodePlace } from "@/geocoding/photon";
 import { discoverQuery, emptyDiscoverFilters, type DiscoverFilters } from "@/events/discoverFilters";
 import { localTimeZone } from "@/events/createEventForm";
+import { attendanceView } from "@/events/attendanceCopy";
 import { displayAddress } from "@/events/displayAddress";
 import { isHappeningNow } from "@/events/liveState";
 import { bboxForBounds, formatEventTime, type MapEvent } from "@/events/mapEvents";
@@ -513,6 +514,7 @@ function EventCard({ event, now, onPress }: { event: MapEvent; now: number; onPr
   const styles = useThemedStyles(createStyles);
   const live = isHappeningNow(event.startAt, event.endAt, new Date(now));
   const address = displayAddress(event.address);
+  const attendance = attendanceView(event);
   return (
     <View style={styles.card}>
       <View style={styles.cardRow}>
@@ -524,11 +526,11 @@ function EventCard({ event, now, onPress }: { event: MapEvent; now: number; onPr
           </View>
           <Text style={styles.meta}>{formatEventTime(event, t("localeCode"))}</Text>
           <Text numberOfLines={1} style={styles.meta}>{address ?? t("discover.addressUnavailable")}</Text>
-          <Text style={styles.meta}>{t("eventDetail.attendingCount", { count: event.attendingCount })}</Text>
-          {event.friendsGoing && event.friendsGoing.count > 0 ? (
-            <View accessibilityRole="text" accessibilityLabel={t("discover.friendsGoingBadge", { count: event.friendsGoing.count })} style={styles.friendsBadge}>
+          <Text style={styles.meta}>{t("eventDetail.attendingCount", { count: attendance.attendingCount })}</Text>
+          {attendance.friendsGoing ? (
+            <View accessibilityRole="text" accessibilityLabel={t("discover.friendsGoingBadge", { count: attendance.friendsGoing.count })} style={styles.friendsBadge}>
               <Ionicons name="people-outline" size={13} color={theme.primaryText} />
-              <Text style={styles.friendsBadgeText}>{t("discover.friendsGoingBadge", { count: event.friendsGoing.count })}</Text>
+              <Text style={styles.friendsBadgeText}>{t("discover.friendsGoingBadge", { count: attendance.friendsGoing.count })}</Text>
             </View>
           ) : null}
         </View>

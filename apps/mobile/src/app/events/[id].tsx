@@ -10,6 +10,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { fetchClient } from "@/api/client";
 import { auth } from "@/auth";
 import { mocksEnabled } from "@/mocks/config";
+import { attendanceView, friendsGoingMessage } from "@/events/attendanceCopy";
 import { detailFacts } from "@/events/detailFacts";
 import { displayAddress } from "@/events/displayAddress";
 import { isHappeningNow } from "@/events/liveState";
@@ -132,6 +133,8 @@ export default function EventDetailScreen() {
   });
 
   const address = displayAddress(event?.address);
+  const attendance = event ? attendanceView(event) : null;
+  const friendsLine = attendance ? friendsGoingMessage((key, options) => t(key, options), attendance.friendsGoing) : null;
   const live = event ? !event.cancelledAt && isHappeningNow(event.startAt, event.endAt, new Date()) : false;
 
   async function shareEvent() {
@@ -205,7 +208,7 @@ export default function EventDetailScreen() {
                   return <FactRow key={fact} icon="person-outline" label={t("eventDetail.host")} value={t("eventDetail.hostedByYou")} />;
                 }
                 if (fact === "attendees") {
-                  return <FactRow key={fact} icon="people-outline" label={t("eventDetail.attendees")} value={t("eventDetail.attendingCount", { count: event.attendingCount })} />;
+                  return <FactRow key={fact} icon="people-outline" label={t("eventDetail.attendees")} value={t("eventDetail.attendingCount", { count: attendance?.attendingCount ?? 0 })} />;
                 }
                 return (
                   <FactRow
@@ -217,18 +220,10 @@ export default function EventDetailScreen() {
                 );
               })}
             </View>
-            {event.friendsGoing && event.friendsGoing.count > 0 ? (
+            {friendsLine ? (
               <View accessibilityRole="text" style={styles.friendsGoing}>
                 <Ionicons name="people-outline" size={18} color={theme.primaryText} />
-                <Text style={styles.friendsGoingText}>
-                  {event.friendsGoing.count === 1
-                    ? event.friendsGoing.names[0]
-                      ? t("eventDetail.friendGoingOne", { name: event.friendsGoing.names[0] })
-                      : t("eventDetail.friendsGoingGeneric", { count: 1 })
-                    : event.friendsGoing.names[0]
-                      ? t("eventDetail.friendsGoingOthers", { name: event.friendsGoing.names[0], count: event.friendsGoing.count - 1 })
-                      : t("eventDetail.friendsGoingGeneric", { count: event.friendsGoing.count })}
-                </Text>
+                <Text style={styles.friendsGoingText}>{friendsLine}</Text>
               </View>
             ) : null}
             {event.isOwner && !event.cancelledAt ? (
