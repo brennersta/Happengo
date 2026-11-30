@@ -1,5 +1,5 @@
 import "@/api/client";
-import i18n, { i18nReady, readSavedLocale } from "@/i18n";
+import i18n, { applyDocumentLanguage, i18nReady, readSavedLocale } from "@/i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -25,13 +25,19 @@ export default function RootLayout() {
 
   useEffect(() => {
     let active = true;
+    const syncDocument = (language: string) => applyDocumentLanguage(language);
+    i18n.on("languageChanged", syncDocument);
     void (async () => {
       await i18nReady;
       const locale = await readSavedLocale();
       if (locale) await i18n.changeLanguage(locale);
+      syncDocument(i18n.resolvedLanguage ?? i18n.language);
       if (active) setLanguageReady(true);
     })();
-    return () => { active = false; };
+    return () => {
+      active = false;
+      i18n.off("languageChanged", syncDocument);
+    };
   }, []);
 
   useEffect(() => {

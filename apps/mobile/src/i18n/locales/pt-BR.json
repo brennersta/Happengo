@@ -57,6 +57,7 @@
     "shareAttendanceHelp": "Seus amigos podem ver quando você vai a um evento.",
     "shareAttendanceError": "Não foi possível atualizar o compartilhamento da presença. Tente novamente.",
     "language": "Idioma",
+    "languageShort": { "en": "EN", "pt-BR": "PT" },
     "languageError": "Não foi possível salvar sua preferência de idioma.",
     "languages": {
       "en": "English",

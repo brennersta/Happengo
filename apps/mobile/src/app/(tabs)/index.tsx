@@ -24,6 +24,7 @@ import { initialMapView } from "@/map/mapView";
 import { readSavedMapView, saveMapView } from "@/map/mapViewStorage";
 import { readGrantedDeviceLocation, requestDeviceLocation } from "@/map/deviceLocation";
 import { Wordmark } from "@/brand/Wordmark";
+import { LanguageSwitch } from "@/i18n/LanguageSwitch";
 import { brandChipPaddingX, brandChipPaddingY, chromeMotion, chromeRevealDelayMs, discoverChromeHidden, discoverCreateLabelFits, discoverFrame, discoverSearchCollapsed, phoneFilterBadgeVisible, phoneLayoutWidth, phoneMapChrome, safeEdge } from "@/map/discoverChrome";
 import { useTheme, useThemedStyles, wordmarkVariant } from "@/theme/ThemeProvider";
 import { wideLayoutWidth, type Palette } from "@/theme/theme";
@@ -257,6 +258,7 @@ export default function DiscoverScreen() {
             <Ionicons name="options-outline" size={18} color={theme.ink} />
             {activeCount ? <View style={styles.badge}><Text style={styles.badgeText}>{activeCount}</Text></View> : null}
           </Pressable>
+          <LanguageSwitch variant="compact" />
           <View style={styles.createWrap}>
             <GradientButton label={showCreateText ? createLabel : "+"} accessibilityLabel={t("discover.create")} accessibilityState={{ expanded: createOptionsOpen }} onPress={() => setCreateOptionsOpen((open) => !open)} />
           </View>
@@ -574,6 +576,7 @@ function FilterDrawer({
               </View>
             </>
           ) : null}
+          {sheet ? <LanguageSwitch /> : null}
           <Text style={styles.section}>{t("discover.when")}</Text>
           <View style={styles.chips}>
             {(["now", "today", "weekend", "next7days"] as const).map((when) => (

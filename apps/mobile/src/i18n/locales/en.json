@@ -57,6 +57,7 @@
     "shareAttendanceHelp": "Friends can see when you are going to an event.",
     "shareAttendanceError": "Could not update attendance sharing. Try again.",
     "language": "Language",
+    "languageShort": { "en": "EN", "pt-BR": "PT" },
     "languageError": "Could not save your language preference.",
     "languages": {
       "en": "English",
