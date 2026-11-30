@@ -49,6 +49,7 @@ jobs:
           EXPO_PUBLIC_AUTH0_AUDIENCE: https://api.happengo
         run: |
           pnpm install --frozen-lockfile --prod=false
+          pnpm exec wrangler --version
           pnpm --filter @happengo/mobile export:web
           test -f apps/mobile/dist/index.html
           # Pages serves index.html for unmatched paths when no root 404.html exists.

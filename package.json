@@ -11,5 +11,8 @@
     "lint": "pnpm --filter @happengo/mobile lint",
     "test": "pnpm -r --if-present test",
     "web:export": "pnpm --filter @happengo/mobile export:web"
+  },
+  "devDependencies": {
+    "wrangler": "^4.169.1"
   }
 }
