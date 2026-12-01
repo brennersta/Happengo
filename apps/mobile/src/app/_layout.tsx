@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Stack, ThemeProvider as NavigationThemeProvider } from "expo-router";
+import { onDisplayNameSeeded } from "@/auth/auth0";
 import { auth } from "@/auth";
 import { SessionSignInDialog } from "@/auth/SessionSignInDialog";
 import { isDemoBuild, mocksEnabled } from "@/mocks/config";
@@ -29,6 +30,11 @@ export default function RootLayout() {
   const [ready, setReady] = useState(!mocksEnabled());
   const [languageReady, setLanguageReady] = useState(false);
   const demo = mocksEnabled();
+
+  useEffect(() => onDisplayNameSeeded(() => {
+    void queryClient.invalidateQueries({ queryKey: ["my-profile"] });
+    void queryClient.invalidateQueries({ queryKey: ["event-comments"] });
+  }), [queryClient]);
 
   useEffect(() => {
     let active = true;
@@ -142,7 +148,7 @@ function createStyles(theme: Palette) {
     demoBanner: {
       backgroundColor: theme.warningSubtle,
       color: theme.warning,
-      fontSize: 13,
+      fontSize: 14, lineHeight: 20,
       fontWeight: "600",
       paddingHorizontal: 12,
       paddingVertical: 8,

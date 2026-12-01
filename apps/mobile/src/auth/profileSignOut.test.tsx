@@ -6,11 +6,13 @@ import ProfileScreen from "@/app/(tabs)/profile";
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: jest.fn(), navigate: jest.fn(), canGoBack: () => false }),
+  useLocalSearchParams: () => ({}),
   usePathname: () => "/profile",
 }));
 jest.mock("@/auth/SignInButton", () => ({ SignInButton: () => null }));
 
 let renderer: ReactTestRenderer;
+let client: QueryClient;
 
 beforeEach(() => {
   jest.spyOn(auth, "getAccessToken").mockResolvedValue(null);
@@ -19,10 +21,11 @@ beforeEach(() => {
 afterEach(async () => {
   jest.restoreAllMocks();
   await act(async () => renderer?.unmount());
+  client?.clear();
 });
 
 test("signed-out profile opens as a popup over the map", async () => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   await act(async () => {
     renderer = create(
       <QueryClientProvider client={client}>

@@ -94,7 +94,7 @@ function createStyles(theme: Palette) {
     card: { backgroundColor: theme.surface, borderRadius: 16, padding: 16, gap: 10, ...theme.shadow },
     heading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
     itemTitle: { color: theme.ink, fontSize: 18, fontWeight: "800", flexShrink: 1 },
-    priority: { color: theme.incidentText, backgroundColor: theme.incidentSubtle, borderRadius: 10, overflow: "hidden", paddingHorizontal: 9, paddingVertical: 5, fontSize: 12, fontWeight: "800" },
+    priority: { color: theme.incidentText, backgroundColor: theme.incidentSubtle, borderRadius: 10, overflow: "hidden", paddingHorizontal: 9, paddingVertical: 5, fontSize: 14, lineHeight: 20, fontWeight: "800" },
     description: { color: theme.ink, lineHeight: 21 },
     meta: { color: theme.muted },
     resolved: { color: theme.success, fontWeight: "700" },

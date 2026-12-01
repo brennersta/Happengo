@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { useScreenActive } from "@/navigation/useScreenActive";
 import { useTranslation } from "react-i18next";
 import { fetchClient } from "@/api/client";
-import { auth } from "@/auth";
+import { useSignedIn } from "@/auth/useSignedIn";
 import { friendInviteUrl, normalizeFriendTags } from "@/friends/friendTags";
 import { mocksEnabled } from "@/mocks/config";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
@@ -19,22 +19,15 @@ export default function FriendsScreen() {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
+  const returnTo = usePathname();
   const queryClient = useQueryClient();
   const isDemo = mocksEnabled();
-  const [signedIn, setSignedIn] = useState(isDemo);
+  const signedIn = useSignedIn().data === true;
   const [token, setToken] = useState<string | null>(null);
   const [path, setPath] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const inviteStarted = useRef(false);
-
-  useEffect(() => {
-    if (isDemo) return;
-    let active = true;
-    void auth.getAccessToken().then((value) => { if (active) setSignedIn(Boolean(value)); })
-      .catch(() => { if (active) setSignedIn(false); });
-    return () => { active = false; };
-  }, [isDemo]);
 
   const friendsQuery = useQuery({
     queryKey: ["friends"],
@@ -114,7 +107,7 @@ export default function FriendsScreen() {
         {!signedIn && !isDemo ? (
           <View style={styles.message}>
             <Text style={styles.body}>{t("friends.signIn")}</Text>
-            <GradientButton label={t("auth.goToSignIn")} onPress={() => router.push("/(tabs)/profile")} />
+            <GradientButton label={t("auth.goToSignIn")} onPress={() => router.push({ pathname: "/(tabs)/profile", params: { returnTo } })} />
           </View>
         ) : (
           <>
@@ -185,7 +178,7 @@ function createStyles(theme: Palette) {
     actions: { flexDirection: "row", alignItems: "center", gap: 12, flexWrap: "wrap" },
     secondary: { borderRadius: 12, backgroundColor: theme.chip, paddingHorizontal: 14, paddingVertical: 10 },
     secondaryText: { color: theme.primaryText, fontWeight: "700" },
-    note: { color: theme.muted, fontSize: 13 },
+    note: { color: theme.muted, fontSize: 14, lineHeight: 20 },
     heading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
     name: { color: theme.ink, fontSize: 18, fontWeight: "800", flex: 1 },
     remove: { color: theme.danger, fontWeight: "700" },

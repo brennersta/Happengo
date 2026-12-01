@@ -5,13 +5,14 @@ import Svg, { Path } from "react-native-svg";
 import { usePathname } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { phoneLayoutWidth } from "@/map/discoverChrome";
 import { discoverMapStore } from "@/map/discoverMapStore";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import { GradientButton } from "@/theme/ui";
 import { typography, type Palette } from "@/theme/theme";
-import { useAnchorRef } from "./tourAnchors";
+import { measureTourAnchor, useAnchorRef } from "./tourAnchors";
 import { measureTourTarget } from "./measureTarget";
-import { frameMapHole, holeFor, placeBubble, roundedCutout, spotlightPad, spotlightRadius, type Box } from "./tourLayout";
+import { frameMapHole, holeFor, placeBubble, placeBubbleBeside, roundedCutout, spotlightPad, spotlightRadius, type Box } from "./tourLayout";
 import { readTourSeen, writeTourSeen } from "./tourPersistence";
 import { tourSession } from "./tourSession";
 import { isDiscoverPath, tourStep, tourStepCount } from "./tourSteps";
@@ -36,12 +37,13 @@ export function DiscoverTour() {
       setDecision("show");
     }
   }
-  const [target, setTarget] = useState<{ index: number; box: Box | null } | null>(null);
+  const [target, setTarget] = useState<{ index: number; box: Box | null; avoid: Box | null } | null>(null);
   const [bubbleHeight, setBubbleHeight] = useState(280);
   const bubbleRef = useAnchorRef();
   const bodyRef = useRef<ComponentRef<typeof Text>>(null);
   const step = tourStep(index);
   const total = tourStepCount();
+  const besidePanel = step.id === "apply" && Platform.OS === "web" && width >= phoneLayoutWidth;
   const onDiscover = isDiscoverPath(path);
   const visible = decision === "show" && onDiscover && map.ready;
 
@@ -84,9 +86,12 @@ export function DiscoverTour() {
     if (!visible) return;
     let alive = true;
     const measure = () => {
-      void measureTourTarget(step.target).then((box) => {
+      void Promise.all([
+        measureTourTarget(step.target),
+        besidePanel ? measureTourAnchor("filters-panel") : null,
+      ]).then(([box, avoid]) => {
         if (alive) {
-          setTarget((previous) => previous?.index === index && sameBox(previous.box, box) ? previous : { index, box });
+          setTarget((previous) => previous?.index === index && sameBox(previous.box, box) && sameBox(previous.avoid, avoid) ? previous : { index, box, avoid });
         }
       });
     };
@@ -108,7 +113,7 @@ export function DiscoverTour() {
       window.removeEventListener("orientationchange", measure);
       window.removeEventListener("scroll", measure, true);
     };
-  }, [visible, index, step.target, width, height]);
+  }, [visible, index, step.target, width, height, besidePanel]);
 
   useEffect(() => {
     if (!visible) return;
@@ -186,9 +191,12 @@ export function DiscoverTour() {
   const placement = hole
     ? placeBubble({ hole, screen: { width, height }, bubble: { width: bubbleWidth, height: bubbleHeight }, safe })
     : { x: safe.left, y: Math.max(safe.top, height / 2 - bubbleHeight / 2) };
-  const position = step.id === "apply" && hole && safe.top + bubbleHeight + 12 < hole.y
+  const beside = besidePanel && hole && target?.index === index && target.avoid
+    ? placeBubbleBeside({ hole, avoid: target.avoid, screen: { width, height }, bubble: { width: bubbleWidth, height: bubbleHeight }, safe })
+    : null;
+  const position = beside ?? (step.id === "apply" && !besidePanel && hole && safe.top + bubbleHeight + 12 < hole.y
     ? { ...placement, y: safe.top }
-    : placement;
+    : placement);
   const dim = step.id === "apply"
     ? "rgba(0,0,0,0.36)"
     : theme.scheme === "dark" ? "rgba(0,0,0,0.78)" : "rgba(20,33,61,0.68)";
@@ -204,7 +212,7 @@ export function DiscoverTour() {
       testID="discover-tour"
       {...(Platform.OS === "web" ? webDialogProps() : {})}
     >
-      <Dim color={dim} hole={hole} width={width} height={height} />
+      <Dim color={dim} hole={beside ? target?.avoid ?? hole : hole} width={width} height={height} />
       {hole && step.id !== "gesture" ? (
         <Pressable
           accessible={false}
@@ -223,7 +231,7 @@ export function DiscoverTour() {
           const next = Math.ceil(event.nativeEvent.layout.height);
           setBubbleHeight((current) => (current === next ? current : next));
         }}
-        style={[styles.bubble, { left: position.x, top: position.y, width: bubbleWidth }]}
+        style={[styles.bubble, { left: position.x, top: position.y, width: beside?.width ?? bubbleWidth }]}
         {...(Platform.OS === "web" ? { tabIndex: -1 as const } : {})}
       >
         <Text style={styles.progress}>{t("tour.progress", { current: index + 1, total })}</Text>

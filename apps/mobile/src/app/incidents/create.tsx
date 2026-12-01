@@ -172,7 +172,7 @@ function createStyles(theme: Palette) {
     content: { padding: 20, gap: 14, width: "100%", maxWidth: 900, alignSelf: "center", paddingBottom: 40 },
     back: { color: theme.primaryText, fontSize: 15, fontWeight: "700" },
     heading: { color: theme.ink, fontSize: 28, fontWeight: "800" },
-    demo: { color: theme.warning, backgroundColor: theme.warningSubtle, borderRadius: 10, padding: 12, fontSize: 13 },
+    demo: { color: theme.warning, backgroundColor: theme.warningSubtle, borderRadius: 10, padding: 12, fontSize: 14, lineHeight: 20 },
     card: { backgroundColor: theme.surface, borderRadius: 18, padding: 16, gap: 10, ...theme.shadow },
     label: { color: theme.ink, fontSize: 14, fontWeight: "700" },
     row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
@@ -182,10 +182,10 @@ function createStyles(theme: Palette) {
     categoryTextSelected: { color: theme.onIncident },
     input: { borderWidth: 1, borderColor: theme.line, borderRadius: 10, padding: 12, color: theme.ink, backgroundColor: theme.surface, fontSize: 16 },
     multiline: { minHeight: 100, textAlignVertical: "top" },
-    helper: { color: theme.muted, fontSize: 12 },
+    helper: { color: theme.muted, fontSize: 14, lineHeight: 20 },
     map: { height: 300, overflow: "hidden", borderRadius: 14 },
     locateButton: { alignSelf: "flex-start", minHeight: 40, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 13, borderRadius: 20, backgroundColor: theme.primarySubtle, borderWidth: 1, borderColor: theme.line },
-    locateText: { color: theme.primaryText, fontSize: 13, fontWeight: "700" },
-    error: { color: theme.danger, backgroundColor: theme.dangerSubtle, borderRadius: 8, padding: 10, fontSize: 13 },
+    locateText: { color: theme.primaryText, fontSize: 14, lineHeight: 20, fontWeight: "700" },
+    error: { color: theme.danger, backgroundColor: theme.dangerSubtle, borderRadius: 8, padding: 10, fontSize: 14, lineHeight: 20 },
   });
 }

@@ -88,7 +88,7 @@ function createStyles(theme: Palette) {
   return StyleSheet.create({
     whenCell: { flexGrow: 1, flexShrink: 1, flexBasis: "46%", minWidth: 0, maxWidth: "100%", gap: 6 },
     whenCellStacked: { flexBasis: "auto", width: "100%" },
-    label: { color: theme.ink, fontSize: 13, fontWeight: "700" },
+    label: { color: theme.ink, fontSize: 14, lineHeight: 20, fontWeight: "700" },
     pickerHost: { minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface, paddingHorizontal: 12, justifyContent: "center" },
     inputText: { color: theme.ink, fontSize: 16 },
     backdrop: { flex: 1, justifyContent: "flex-end", backgroundColor: theme.scrim },

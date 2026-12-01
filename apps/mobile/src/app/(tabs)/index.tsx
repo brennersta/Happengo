@@ -177,15 +177,13 @@ export default function DiscoverScreen() {
   const [tourData, setTourData] = useState<ReturnType<typeof tourEventSet> | null>(null);
   if (tourActive && !tourData) {
     const example = exampleEvent(center, now, t("tour.exampleTitle"), t("tour.example"));
-    setTourData(tourEventSet(discoverKind === "incidents" ? [] : realEvents, example));
+    setTourData(tourEventSet(example));
   } else if (!tourActive && tourData) {
     setTourData(null);
   }
   const tourEvent = tourData?.nearest;
-  const tourEvents = tourData?.events ?? realEvents;
-  const events = tour?.focusPin && tourEvent ? [tourEvent] : tour?.filterApplied
-    ? tourEvents.filter((event) => event.tags.includes("Music") && Date.parse(event.endAt) > now && Date.parse(event.startAt) <= now + 7 * 86_400_000)
-    : tour ? tourEvents : realEvents;
+  const tourEvents = tourData?.events ?? [];
+  const events = tourActive ? tourEvents : realEvents;
   const incidentsQuery = useQuery({
     queryKey: ["discover-incidents", bbox],
     enabled: !tourActive,
@@ -216,7 +214,7 @@ export default function DiscoverScreen() {
     kind: "incident",
     incidentCategory: incident.category,
   }));
-  const visibleMarkers = tour || discoverKind === "events" ? markers : discoverKind === "incidents" ? incidentMarkers : [...markers, ...incidentMarkers];
+  const visibleMarkers = tourActive || discoverKind === "events" ? markers : discoverKind === "incidents" ? incidentMarkers : [...markers, ...incidentMarkers];
   const shownFilters = tour?.filterApplied ? tourFilters : applied;
   const activeCount = shownFilters.tags.length + (shownFilters.happeningNow ? 1 : 0) + (shownFilters.when !== "now" ? 1 : 0);
   const showList = tour ? tour.listOpen : mode === "list";
@@ -708,12 +706,14 @@ function FilterDrawer({
   const styles = useThemedStyles(createStyles);
   const sheet = presentation === "sheet";
   const applyRef = useAnchorRef();
+  const panelRef = useAnchorRef();
+  useTourAnchor("filters-panel", panelRef);
   useTourAnchor("apply", applyRef);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   return (
     <View pointerEvents="auto" style={[styles.drawerScrim, sheet && styles.sheetScrim]} {...discoverChromeProps()}>
       <Pressable accessibilityLabel={t("discover.closeFilters")} style={styles.scrim} onPress={onClose} />
-      <View accessibilityViewIsModal style={[styles.drawer, sheet && styles.sheet]}>
+      <View ref={panelRef} collapsable={false} testID="filters-panel" accessibilityViewIsModal style={[styles.drawer, sheet && styles.sheet]}>
         <GradientHeader>
           <View style={styles.drawerHeader}>
             <Text style={styles.drawerTitle}>{t("discover.filters")}</Text>
@@ -817,7 +817,7 @@ function useReduceMotion() {
 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
-    tourExampleLabel: { position: "absolute", width: 58, textAlign: "center", paddingVertical: 2, borderRadius: 5, backgroundColor: theme.surface, color: theme.ink, fontSize: 11, fontWeight: "700" },
+    tourExampleLabel: { position: "absolute", width: 58, textAlign: "center", paddingVertical: 2, borderRadius: 5, backgroundColor: theme.surface, color: theme.ink, fontSize: 14, lineHeight: 20, fontWeight: "700" },
   screen: { flex: 1, backgroundColor: "transparent" },
   body: { flex: 1, flexDirection: "row" },
   mapPane: { flex: 1 },
@@ -825,7 +825,7 @@ function createStyles(theme: Palette) {
   locationControl: { position: "absolute", right: 16, bottom: 84, alignItems: "flex-end", gap: 8 },
   locateButton: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, borderRadius: 22, backgroundColor: theme.surface, ...theme.shadow },
   locateText: { color: theme.ink, fontSize: 14, fontWeight: "700", flexShrink: 1 },
-  locationMessage: { maxWidth: 240, paddingVertical: 8, paddingHorizontal: 12, overflow: "hidden", borderRadius: 10, backgroundColor: theme.surface, color: theme.ink, fontSize: 13, ...theme.shadow },
+  locationMessage: { maxWidth: 240, paddingVertical: 8, paddingHorizontal: 12, overflow: "hidden", borderRadius: 10, backgroundColor: theme.surface, color: theme.ink, fontSize: 14, lineHeight: 20, ...theme.shadow },
   listOverlay: { zIndex: 20 },
   listPane: { width: 420, maxWidth: "46%", backgroundColor: theme.surface, borderLeftWidth: 1, borderLeftColor: theme.line },
   listFull: { flex: 1, width: "100%", maxWidth: "100%", borderLeftWidth: 0 },
@@ -847,21 +847,21 @@ function createStyles(theme: Palette) {
   segmentOn: { backgroundColor: theme.primary },
   iconButton: { width: 42, height: 42, borderRadius: 12, backgroundColor: theme.surface, alignItems: "center", justifyContent: "center", ...theme.shadow },
   badge: { position: "absolute", top: -4, right: -4, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: theme.primary, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 },
-  badgeText: { color: theme.onPrimary, fontSize: 10, fontWeight: "700" },
+  badgeText: { color: theme.onPrimary, fontSize: 14, lineHeight: 20, fontWeight: "700" },
   createWrap: { ...theme.shadow, borderRadius: 12 },
   createMenu: { width: 260, maxWidth: "100%", alignSelf: "flex-end", padding: 12, gap: 10, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.line, ...theme.shadow },
   createMenuTitle: { color: theme.ink, fontSize: 14, fontWeight: "700" },
   incidentCreateOption: { minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: theme.incidentLine, backgroundColor: theme.incidentSubtle, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 },
   incidentCreateOptionText: { color: theme.incidentText, fontSize: 14, fontWeight: "800" },
   countPill: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: theme.surface, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6, ...theme.shadow },
-  countText: { color: theme.ink, fontSize: 13, fontWeight: "700" },
+  countText: { color: theme.ink, fontSize: 14, lineHeight: 20, fontWeight: "700" },
   kindSelector: { flexDirection: "row", alignSelf: "flex-end", maxWidth: "100%", borderRadius: 12, backgroundColor: theme.surface, padding: 3, ...theme.shadow },
   kindSelectorStretch: { alignSelf: "stretch" },
   kindOption: { paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9 },
   kindOptionGrow: { flex: 1, alignItems: "center", paddingHorizontal: 4 },
   kindOptionOn: { backgroundColor: theme.primary },
-  kindText: { color: theme.ink, fontSize: 12, fontWeight: "700" },
-  kindTextNarrow: { fontSize: 11 },
+  kindText: { color: theme.ink, fontSize: 14, lineHeight: 20, fontWeight: "700" },
+  kindTextNarrow: { fontSize: 14, lineHeight: 20 },
   kindTextOn: { color: theme.onPrimary },
   card: { backgroundColor: theme.surface, borderRadius: 16, padding: 12, gap: 10, borderWidth: 1, borderColor: theme.line },
   cardRow: { flexDirection: "row", gap: 12 },
@@ -869,10 +869,10 @@ function createStyles(theme: Palette) {
   cardBody: { flex: 1, gap: 2 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   cardTitle: { flex: 1, color: theme.ink, fontSize: 16, fontWeight: "700" },
-  nowBadge: { color: theme.live, backgroundColor: theme.liveBg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, fontWeight: "700", overflow: "hidden" },
-  meta: { color: theme.muted, fontSize: 12 },
+  nowBadge: { color: theme.live, backgroundColor: theme.liveBg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, fontSize: 14, lineHeight: 20, fontWeight: "700", overflow: "hidden" },
+  meta: { color: theme.muted, fontSize: 14, lineHeight: 20 },
   friendsBadge: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 4, marginTop: 3, borderRadius: 10, backgroundColor: theme.primarySubtle, paddingHorizontal: 7, paddingVertical: 3 },
-  friendsBadgeText: { color: theme.primaryText, fontSize: 11, fontWeight: "700" },
+  friendsBadgeText: { color: theme.primaryText, fontSize: 14, lineHeight: 20, fontWeight: "700" },
   incidentCard: { borderColor: theme.incidentLine, backgroundColor: theme.incidentSubtle },
   incidentThumb: { width: 52, height: 52, borderRadius: 13, backgroundColor: theme.incidentSubtle, alignItems: "center", justifyContent: "center" },
   incidentLabel: { color: theme.incidentText, fontSize: 15, fontWeight: "800" },

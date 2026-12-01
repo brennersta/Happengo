@@ -335,6 +335,7 @@
     "signInError": "Sign-in could not be completed. Try again.",
     "signIn": "Sign in",
     "sessionSignIn": "Sign in to continue",
+    "joinAndComment": "Sign in to join and comment.",
     "goToSignIn": "Open sign-in",
     "signedIn": "You are signed in. Protected event actions can now use your account.",
     "signOut": "Sign out"
@@ -395,7 +396,8 @@
     "before": "Before",
     "deleteError": "Could not delete the comment. Try again.",
     "keep": "Keep comment",
-    "guest": "Guest",
+    "name": "Your name on comments",
+    "guest": "Participant",
     "post": "Post comment",
     "confirm": "Delete this comment?",
     "older": "Load older comments",

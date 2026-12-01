@@ -335,6 +335,7 @@
     "signInError": "Não foi possível concluir o login. Tente novamente.",
     "signIn": "Entrar",
     "sessionSignIn": "Entre para continuar",
+    "joinAndComment": "Entre para participar e comentar.",
     "goToSignIn": "Abrir login",
     "signedIn": "Você está conectado. As ações protegidas podem usar sua conta.",
     "signOut": "Sair"
@@ -395,7 +396,8 @@
     "before": "Antes",
     "deleteError": "Não foi possível excluir o comentário. Tente novamente.",
     "keep": "Manter comentário",
-    "guest": "Visitante",
+    "name": "Seu nome nos comentários",
+    "guest": "Participante",
     "post": "Publicar comentário",
     "confirm": "Excluir este comentário?",
     "older": "Carregar comentários anteriores",

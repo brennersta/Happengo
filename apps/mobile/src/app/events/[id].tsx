@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ActivityIndicator, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useScreenActive } from "@/navigation/useScreenActive";
@@ -8,7 +8,8 @@ import { useTranslation } from "react-i18next";
 import * as ExpoLinking from "expo-linking";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { fetchClient } from "@/api/client";
-import { auth } from "@/auth";
+import { useSignedIn } from "@/auth/useSignedIn";
+import { InlineSignIn } from "@/auth/InlineSignIn";
 import { mocksEnabled } from "@/mocks/config";
 import { attendanceView, friendsGoingMessage } from "@/events/attendanceCopy";
 import { detailFacts } from "@/events/detailFacts";
@@ -33,18 +34,9 @@ export default function EventDetailScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { id, coverError, shareToken } = useLocalSearchParams<{ id: string; coverError?: string; shareToken?: string }>();
-  const [signedIn, setSignedIn] = useState(false);
+  const signedIn = useSignedIn().data === true;
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const isDemo = mocksEnabled();
-  useEffect(() => {
-    let active = true;
-    void auth.getAccessToken().then((token) => {
-      if (active) setSignedIn(Boolean(token));
-    }).catch(() => {
-      if (active) setSignedIn(false);
-    });
-    return () => { active = false; };
-  }, []);
   const eventQuery = useQuery({
     queryKey: shareToken ? ["event", id, shareToken] : ["event", id],
     enabled: Boolean(id),
@@ -151,7 +143,7 @@ export default function EventDetailScreen() {
 
   if (!active) return null;
   return (
-    <MapPopup>
+    <MapPopup dialog="detail">
       {eventQuery.isLoading ? (
         <View style={styles.center}><ActivityIndicator /><Text style={styles.muted}>{t("eventDetail.loading")}</Text></View>
       ) : eventQuery.isError || !event ? (
@@ -280,9 +272,9 @@ export default function EventDetailScreen() {
                 )}
               </View>
             ) : (
-              <GradientButton label={t("auth.goToSignIn")} onPress={() => router.push("/(tabs)/profile")} />
+              <InlineSignIn message={t("auth.joinAndComment")} queryKeys={[["event", id], ["event-attendance", id], ["event-attendance-requests", id], ["event-comments", id]]} />
             )}
-            {event.isOwner ? null : <ReportAction targetType="event" targetId={event.id} signedIn={signedIn || isDemo} />}
+            {event.isOwner ? null : <ReportAction hideWhenSignedOut targetType="event" targetId={event.id} signedIn={signedIn || isDemo} />}
             <EventComments key={event.id} eventId={event.id} shareToken={shareToken}
               signedIn={signedIn || isDemo} participating={event.isOwner || attendanceQuery.data?.status === "attending"}
               cancelled={Boolean(event.cancelledAt)} />
@@ -341,12 +333,12 @@ function createStyles(theme: Palette) {
     content: { padding: 20, gap: 14, width: "100%", maxWidth: 904, alignSelf: "center", paddingBottom: 40 },
     back: { alignSelf: "flex-start" },
     backText: { color: theme.primaryText, fontWeight: "700", fontSize: 15 },
-    banner: { height: 180, borderRadius: 18, overflow: "hidden" },
+    banner: { height: 180, maxHeight: 280, borderRadius: 18, overflow: "hidden" },
     card: { backgroundColor: theme.surface, borderRadius: 18, padding: 24, gap: 12, ...theme.shadow },
     titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
     title: { flex: 1, minWidth: 0, color: theme.ink, fontSize: 24, fontWeight: "800" },
     titleActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end", gap: 8 },
-    live: { color: theme.live, backgroundColor: theme.liveBg, overflow: "hidden", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4, fontSize: 12, fontWeight: "700" },
+    live: { color: theme.live, backgroundColor: theme.liveBg, overflow: "hidden", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4, fontSize: 14, lineHeight: 20, fontWeight: "700" },
     cancelledBanner: { backgroundColor: theme.dangerSubtle, borderRadius: 12, padding: 12 },
     cancelledBannerText: { color: theme.danger, fontWeight: "800" },
     ownerActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 12 },
@@ -371,7 +363,7 @@ function createStyles(theme: Palette) {
     requestRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
     requestDetails: { flex: 1, minWidth: 120, gap: 2 },
     requestName: { color: theme.ink, fontWeight: "700" },
-    requestMeta: { color: theme.muted, fontSize: 12 },
+    requestMeta: { color: theme.muted, fontSize: 14, lineHeight: 20 },
     error: { color: theme.danger },
     center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24 },
     muted: { color: theme.muted, textAlign: "center" },

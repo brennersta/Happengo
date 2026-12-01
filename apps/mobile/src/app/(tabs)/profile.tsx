@@ -1,11 +1,14 @@
 import { GradientButton } from "@/theme/ui";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useScreenActive } from "@/navigation/useScreenActive";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { auth } from "@/auth";
+import { useSignedIn } from "@/auth/useSignedIn";
+import { myProfileQuery } from "@/auth/myProfileQuery";
+import { validReturnTo } from "@/auth/returnTo";
 import { SignInButton } from "@/auth/SignInButton";
 import { Wordmark } from "@/brand/Wordmark";
 import { LanguageSwitch } from "@/i18n/LanguageSwitch";
@@ -28,18 +31,10 @@ export default function ProfileScreen() {
   const nameFocus = useFocusVisible();
   const queryClient = useQueryClient();
   const router = useRouter();
-  const session = useQuery({
-    queryKey: ["profile-session"],
-    queryFn: async () => Boolean(await auth.getAccessToken()),
-    staleTime: Infinity,
-  });
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
+  const session = useSignedIn();
   const profile = useQuery({
-    queryKey: ["my-profile"],
-    queryFn: async () => {
-      const response = await fetchClient.GET("/v1/me");
-      if (!response.data) throw new Error("profile-load");
-      return response.data as ProfileData;
-    },
+    ...myProfileQuery,
     enabled: session.data === true,
   });
   const [draft, setDraft] = useState<{ id: string; value: string } | null>(null);
@@ -70,6 +65,7 @@ export default function ProfileScreen() {
 
   async function onSignedIn() {
     await queryClient.invalidateQueries({ queryKey: ["profile-session"] });
+    if (validReturnTo(returnTo)) router.replace(returnTo as Parameters<typeof router.replace>[0]);
   }
 
   async function signOut() {
@@ -170,6 +166,6 @@ function createStyles(theme: Palette) {
     actionText: { color: theme.onPrimary, fontWeight: "700" },
     sharingRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 4 },
     sharingCopy: { flex: 1, gap: 2 },
-    error: { color: theme.danger, fontSize: 13, lineHeight: 18 },
+    error: { color: theme.danger, fontSize: 14, lineHeight: 20 },
   });
 }

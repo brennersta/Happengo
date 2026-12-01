@@ -3,6 +3,7 @@ import { Platform } from "react-native";
 import { refreshTokenStore } from "./refreshTokenStore";
 import { createTokenManager } from "./tokenManager";
 import { loadAuth0Configuration, type Auth0Configuration } from "./auth0Config";
+import { seedDisplayName } from "./seedDisplayName";
 import type { AuthClient, AuthTokens } from "./types";
 
 let discoveryPromise: Promise<AuthSession.DiscoveryDocument> | null = null;
@@ -52,17 +53,49 @@ function toAuthTokens(
 ): AuthTokens {
   return {
     accessToken: response.accessToken,
+    idToken: response.idToken,
     refreshToken,
     expiresAtEpochMs: Date.now() + (response.expiresIn ?? 300) * 1000,
   };
 }
 
+let sessionVersion = 0;
+let seededVersion = -1;
+const displayNameListeners = new Set<() => void>();
+
+export function onDisplayNameSeeded(listener: () => void) {
+  displayNameListeners.add(listener);
+  return () => { displayNameListeners.delete(listener); };
+}
+
+function seedSessionName(idToken: string) {
+  const version = sessionVersion;
+  if (seededVersion === version) return;
+  seededVersion = version;
+  void import("@/api/client").then(({ fetchClient }) => seedDisplayName(idToken, {
+    async read() {
+      if (sessionVersion !== version) return undefined;
+      const { data } = await fetchClient.GET("/v1/me");
+      return data?.displayName;
+    },
+    async save(displayName) {
+      if (sessionVersion !== version) return;
+      const { response } = await fetchClient.PUT("/v1/me/display-name", { body: { displayName } });
+      if (response.ok && sessionVersion === version) {
+        displayNameListeners.forEach((listener) => listener());
+      }
+    },
+  })).catch(() => {
+    // The composer can collect a name even if the optional seeding request fails.
+  });
+}
+
 const manager = createTokenManager({
   store: refreshTokenStore,
   refresh: (token) => refreshTokens(token),
+  onIdToken: seedSessionName,
 });
 
-let sessionVersion = 0;
 export const getSessionVersion = () => sessionVersion;
 
 export const auth: AuthClient = {

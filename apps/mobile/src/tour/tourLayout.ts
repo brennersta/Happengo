@@ -99,3 +99,26 @@ export function choosePinBox(
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
+
+export function placeBubbleBeside({
+  hole,
+  avoid,
+  screen,
+  bubble,
+  safe,
+  gap = 16,
+}: {
+  hole: Box;
+  avoid: Box;
+  screen: Pick<Box, "width" | "height">;
+  bubble: Pick<Box, "width" | "height">;
+  safe: SafeInsets;
+  gap?: number;
+}): Box | null {
+  const available = Math.min(avoid.x - gap, screen.width - safe.right) - safe.left;
+  if (available < 220) return null;
+  const width = Math.min(360, available, Math.max(220, bubble.width));
+  const x = clamp(avoid.x - gap - width, safe.left, screen.width - safe.right - width);
+  const y = clamp(hole.y + hole.height - bubble.height, safe.top, Math.max(safe.top, screen.height - safe.bottom - bubble.height));
+  return { x, y, width, height: bubble.height };
+}

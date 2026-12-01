@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, usePathname, useRouter } from "expo-router";
 import { useScreenActive } from "@/navigation/useScreenActive";
 import { useTranslation } from "react-i18next";
 import { auth } from "@/auth";
@@ -24,6 +24,7 @@ export default function MyEventsScreen() {
   const active = useScreenActive((path) => path === "/my-events");
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
+  const returnTo = usePathname();
   const { width } = useWindowDimensions();
   const columns = eventGridColumns(width);
   const cardWidth = columns === 1 ? "100%" : columns === 2 ? "48.5%" : "32%";
@@ -78,7 +79,7 @@ export default function MyEventsScreen() {
         {!signedIn && !isDemo ? (
           <View style={styles.message}>
             <Text style={styles.body}>{t("myEvents.signIn")}</Text>
-            <GradientButton label={t("auth.goToSignIn")} onPress={() => router.push("/(tabs)/profile")} />
+            <GradientButton label={t("auth.goToSignIn")} onPress={() => router.push({ pathname: "/(tabs)/profile", params: { returnTo } })} />
           </View>
         ) : eventsQuery.isLoading ? (
           <View style={styles.message}><ActivityIndicator /><Text style={styles.body}>{t("discover.loading")}</Text></View>
@@ -146,12 +147,12 @@ function createStyles(theme: Palette) {
     cardBody: { padding: 14, gap: 6 },
     heading: { flexDirection: "row", alignItems: "center", gap: 8 },
     eventTitle: { flex: 1, color: theme.ink, fontSize: 18, fontWeight: "800" },
-    badge: { color: theme.onPrimary, backgroundColor: theme.primary, overflow: "hidden", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, fontWeight: "700" },
-    ended: { color: theme.muted, backgroundColor: theme.chip, overflow: "hidden", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, fontWeight: "700" },
+    badge: { color: theme.onPrimary, backgroundColor: theme.primary, overflow: "hidden", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, fontSize: 14, lineHeight: 20, fontWeight: "700" },
+    ended: { color: theme.muted, backgroundColor: theme.chip, overflow: "hidden", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, fontSize: 14, lineHeight: 20, fontWeight: "700" },
     cancelled: { borderWidth: 1, borderColor: theme.danger },
-    cancelledBadge: { color: theme.danger, backgroundColor: theme.dangerSubtle, overflow: "hidden", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, fontWeight: "800" },
+    cancelledBadge: { color: theme.danger, backgroundColor: theme.dangerSubtle, overflow: "hidden", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, fontSize: 14, lineHeight: 20, fontWeight: "800" },
     description: { color: theme.ink, fontSize: 14, lineHeight: 20 },
-    meta: { color: theme.muted, fontSize: 13 },
+    meta: { color: theme.muted, fontSize: 14, lineHeight: 20 },
     tags: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 },
     message: { paddingVertical: 24, gap: 12, alignItems: "center" },
     body: { color: theme.muted, textAlign: "center" },

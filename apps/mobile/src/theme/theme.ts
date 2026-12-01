@@ -81,10 +81,10 @@ export const lightPalette: Palette = palette("light", {
   surface: "#FFFFFF",
   surfaceRaised: "#FFFFFF",
   disabledFill: "#E8EAF0",
-  disabledText: "#535C70",
+  disabledText: "#414959",
   surfaceMuted: "#F1F3F6",
   ink: "#1C1F26",
-  muted: "#5C6570",
+  muted: "#4A525C",
   line: "#E2E5EB",
   focus: "#C2412A",
   scrim: "rgba(20,33,61,0.45)",
@@ -116,19 +116,19 @@ export const darkPalette: Palette = palette("dark", {
   primaryHover: "#FF8164",
   primarySubtle: "#352836",
   onPrimary: navy,
-  primaryText: "#FF8A70",
+  primaryText: "#FF9C86",
   navy,
   onNavy: "#FFFFFF",
   page: "#121417",
   surface: "#1C1F26",
   surfaceRaised: "#262B36",
-  disabledFill: "#303644",
-  disabledText: "#B0B9CB",
+  disabledFill: "#3A4152",
+  disabledText: "#D3D9E3",
   surfaceMuted: "#262B34",
   ink: "#F4F6F8",
-  muted: "#B4BCC7",
+  muted: "#CDD3DC",
   line: "#3A4050",
-  focus: "#FF8A70",
+  focus: "#FF9C86",
   scrim: "rgba(0,0,0,0.62)",
   success: "#7DDEA8",
   successSubtle: "#143028",
@@ -149,7 +149,7 @@ export const darkPalette: Palette = palette("dark", {
     shadowOffset: { width: 0, height: 8 },
     elevation: 6,
   },
-  chipText: "#D5DBE3",
+  chipText: "#E8ECF1",
 });
 
 export function paletteFor(scheme: string | null | undefined): Palette {
@@ -159,10 +159,12 @@ export function paletteFor(scheme: string | null | undefined): Palette {
 /** Light palette. React screens should read `useTheme()` so they follow the system scheme. */
 export const theme = lightPalette;
 
+export const textSize = { caption: 14, body: 16, control: 16, title: 20 } as const;
+
 export const typography = {
   heading: { fontFamily: "HappengoNunito", fontSize: 24, lineHeight: 30 },
   progress: { fontFamily: "HappengoNunito", fontSize: 16, lineHeight: 22 },
-  control: { fontSize: 16, fontWeight: "700" as const, lineHeight: 22 },
+  control: { fontSize: textSize.control, fontWeight: "700" as const, lineHeight: 22 },
   bodyWeb: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
 };
 

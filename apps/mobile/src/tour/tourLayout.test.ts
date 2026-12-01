@@ -1,4 +1,4 @@
-import { choosePinBox, frameMapHole, holeFor, placeBubble, roundedCutout, spotlightPad, spotlightRadius } from "./tourLayout";
+import { choosePinBox, frameMapHole, holeFor, placeBubble, placeBubbleBeside, roundedCutout, spotlightPad, spotlightRadius } from "./tourLayout";
 import { clampTourStep, isDiscoverPath, tourStep, tourStepCount } from "./tourSteps";
 
 const screen = { width: 375, height: 812 };
@@ -97,4 +97,22 @@ test("centers the tooltip under a desktop dialog when the safe area has room", (
     safe: { top: 12, right: 12, bottom: 12, left: 12 },
   });
   expect(placement).toEqual({ x: 540, y: 582 });
+});
+
+test.each([[1440, 900], [1024, 768]])("places Apply beside the filter panel at %ix%i", (width, height) => {
+  const avoid = { x: width - 360, y: 0, width: 360, height };
+  const hole = { x: avoid.x + 12, y: height - 90, width: 336, height: 56 };
+  const bubble = placeBubbleBeside({ hole, avoid, screen: { width, height }, bubble: { width: 360, height: 250 }, safe });
+  expect(bubble).not.toBeNull();
+  expect(bubble!.x).toBeGreaterThanOrEqual(safe.left);
+  expect(bubble!.x + bubble!.width).toBeLessThan(avoid.x);
+  expect(bubble!.y).toBeGreaterThanOrEqual(safe.top);
+  expect(bubble!.y + bubble!.height).toBe(hole.y + hole.height);
+});
+
+test("shrinks the bubble where possible and returns null below 220 px", () => {
+  const hole = { x: 268, y: 400, width: 130, height: 44 };
+  const options = { hole, screen, safe, bubble: { width: 360, height: 250 } };
+  expect(placeBubbleBeside({ ...options, avoid: { ...hole, x: 248 } })).toMatchObject({ x: 12, width: 220 });
+  expect(placeBubbleBeside({ ...options, avoid: { ...hole, x: 247 } })).toBeNull();
 });
