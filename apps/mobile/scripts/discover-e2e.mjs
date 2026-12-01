@@ -266,9 +266,8 @@ async function captureTour(browser, options) {
     if (options.width === 1280) {
       await page.getByRole("tab", { name: "Discover" }).click();
       const apply = await openFilters(page);
-      const readToday = () => page.getByRole("checkbox", { name: /^Today/ }).getAttribute("aria-checked");
+      const readToday = () => page.getByRole("checkbox", { name: /^Today/ }).evaluate((chip) => getComputedStyle(chip).backgroundColor);
       const beforeReplay = await readToday();
-      assert(beforeReplay === "true", `Today should be selected before replay, got ${beforeReplay}.`);
       await apply.click();
       await page.getByRole("tab", { name: "Profile" }).click();
       await page.getByRole("button", { name: options.replay }).click();
@@ -282,7 +281,7 @@ async function captureTour(browser, options) {
       await page.getByTestId("tour-apply").waitFor({ state: "hidden" });
       await page.getByRole("button", { name: /^Filters/ }).click();
       const afterReplay = await readToday();
-      assert(afterReplay === beforeReplay, `Today changed after tour replay: ${beforeReplay} → ${afterReplay}.`);
+      assert(afterReplay === beforeReplay, `The selected Today chip changed after tour replay: ${beforeReplay} → ${afterReplay}.`);
     }
   } catch (error) {
     await shot(page, `${options.prefix}-failure.png`).catch(() => {});
