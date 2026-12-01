@@ -242,6 +242,7 @@ async function captureTour(browser, options) {
       for (const [id, shown] of Object.entries(visible)) {
         await page.getByTestId(id).waitFor({ state: shown ? "visible" : "hidden" });
       }
+      await delay(180);
       if (step === 3 && options.emptyViewport) {
         await page.locator(".maplibregl-marker[aria-label^='Exemplo']").waitFor();
       }

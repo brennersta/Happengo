@@ -85,7 +85,9 @@ export function DiscoverTour() {
     let alive = true;
     const measure = () => {
       void measureTourTarget(step.target).then((box) => {
-        if (alive) setTarget({ index, box });
+        if (alive) {
+          setTarget((previous) => previous?.index === index && sameBox(previous.box, box) ? previous : { index, box });
+        }
       });
     };
     measure();
@@ -123,8 +125,6 @@ export function DiscoverTour() {
       AccessibilityInfo.announceForAccessibility(`${t("tour.progress", { current: index + 1, total })}. ${t(`tour.${step.id}`)}`);
     }
     focus();
-    const timer = setTimeout(focus, 50);
-    return () => clearTimeout(timer);
   }, [bubbleRef, visible, index, t, total, step.id]);
 
   useEffect(() => {
@@ -233,6 +233,11 @@ export function DiscoverTour() {
       </View>
     </View>
   );
+}
+
+function sameBox(a: Box | null, b: Box | null): boolean {
+  if (!a || !b) return a === b;
+  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 }
 
 function GestureHint({ hole }: { hole: Box }) {
