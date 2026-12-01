@@ -423,6 +423,8 @@ async function captureEventDetails(browser, event) {
         assert(new URL(page.url()).pathname === liveEventPath, "Sign-in navigated away from event detail.");
         const cover = card.locator('img[src*="icon-512.png"]');
         await cover.waitFor();
+        await cover.evaluate((node) => node.scrollIntoView({ block: "start" }));
+        await shot(page, `${prefix}-cover.png`);
         await comment.evaluate((node) => node.scrollIntoView({ block: "end", inline: "nearest" }));
         const coverBox = await cover.boundingBox();
         const commentBox = await comment.boundingBox();

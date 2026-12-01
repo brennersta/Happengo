@@ -173,13 +173,14 @@ export default function EventDetailScreen() {
             <View style={styles.titleRow}>
               <Text style={styles.title}>{event.title}</Text>
               <View style={styles.titleActions}>
-                {live ? <Text style={styles.live}>{t("discover.happeningNow")}</Text> : null}
+                {live && !sheet ? <Text style={styles.live}>{t("discover.happeningNow")}</Text> : null}
                 <Pressable accessibilityRole="button" accessibilityLabel={t("eventDetail.share")} onPress={() => void shareEvent()} style={styles.iconButton}>
                   <Ionicons name="share-outline" size={18} color={theme.ink} />
                 </Pressable>
               </View>
             </View>
             <View style={styles.chips}>
+              {live && sheet ? <Text style={styles.live}>{t("discover.happeningNow")}</Text> : null}
               {event.tags.map((tag) => <Chip key={tag} label={t(`tags.${tag}`)} />)}
             </View>
             {event.isOwner ? (
