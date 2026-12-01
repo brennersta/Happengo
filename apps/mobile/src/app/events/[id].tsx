@@ -239,7 +239,7 @@ export default function EventDetailScreen() {
             </View>
           ) : null}
           <View style={styles.banner}><EventCoverImage uri={event.coverPhotoUrl} tag={event.tags[0]} onExpired={() => void eventQuery.refetch()} /></View>
-          <View style={styles.card}>
+          <View style={[styles.card, sheet && styles.cardSheet]}>
             <View style={styles.titleRow}>
               <Text style={styles.title}>{event.title}</Text>
               <View style={styles.titleActions}>
@@ -418,6 +418,7 @@ function createStyles(theme: Palette) {
     backText: { color: theme.primaryText, fontWeight: "700", fontSize: 15 },
     banner: { height: 180, maxHeight: 280, borderRadius: 18, overflow: "hidden" },
     card: { backgroundColor: theme.surface, borderRadius: 18, padding: 24, gap: 12, ...theme.shadow },
+    cardSheet: { paddingHorizontal: 16, paddingTop: 16, gap: 10 },
     titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
     title: { flex: 1, minWidth: 0, color: theme.ink, fontSize: 24, fontWeight: "800" },
     titleActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end", gap: 8 },
