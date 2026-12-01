@@ -1,7 +1,7 @@
 /**
  * Phone-width regression for the Discover map and filter sheet.
  * Starts the demo web app, then checks that map pins render and the filter
- * sheet can be tapped. Set SCREENSHOT_DIR to also save 375, 390, and 1440 shots.
+ * sheet can be tapped. Set SCREENSHOT_DIR to also save 375, 390, 1024, and 1440 shots.
  */
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
@@ -32,47 +32,42 @@ if (!process.env.E2E_BASE_URL && process.platform !== "win32") {
   }
 }
 
-const child = process.env.E2E_BASE_URL
-  ? null
-  : spawn(process.execPath, [require.resolve("expo/bin/cli"), "start", "--web", "--port", String(port)], {
-      cwd: appRoot,
-      env: {
-        ...process.env,
-        CI: "1",
-        EXPO_NO_TELEMETRY: "1",
-        EXPO_PUBLIC_DEMO_MODE: "true",
-      },
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-
-let serverLog = "";
-child?.stdout.on("data", (chunk) => {
-  serverLog += chunk.toString();
-});
-child?.stderr.on("data", (chunk) => {
-  serverLog += chunk.toString();
-});
-
-function stopServer() {
-  if (!child || child.killed) return;
-  child.kill("SIGTERM");
+function startExpo(port, demo) {
+  const processHandle = spawn(process.execPath, [require.resolve("expo/bin/cli"), "start", "--web", "--port", String(port)], {
+    cwd: appRoot,
+    env: {
+      ...process.env,
+      CI: "1",
+      EXPO_NO_TELEMETRY: "1",
+      EXPO_PUBLIC_DEMO_MODE: String(demo),
+      ...(demo ? {} : { EXPO_PUBLIC_API_MOCK: "false", EXPO_PUBLIC_API_URL: "http://localhost:5080" }),
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let log = "";
+  for (const stream of [processHandle.stdout, processHandle.stderr]) {
+    stream.on("data", (chunk) => { log += chunk.toString(); });
+  }
+  return { processHandle, getLog: () => log };
 }
 
-async function waitForServer() {
+const server = process.env.E2E_BASE_URL ? null : startExpo(port, true);
+
+async function waitForServer(url, server) {
   const deadline = Date.now() + 120_000;
   while (Date.now() < deadline) {
-    if (child && child.exitCode != null) {
-      throw new Error(`Expo exited ${child.exitCode} before the server was ready.\n${serverLog.slice(-2000)}`);
+    if (server?.processHandle.exitCode != null) {
+      throw new Error(`Expo exited ${server.processHandle.exitCode} before the server was ready.\n${server.getLog().slice(-2000)}`);
     }
     try {
-      const response = await fetch(base);
+      const response = await fetch(url);
       if (response.ok) return;
     } catch {
       // Metro is still booting.
     }
     await delay(500);
   }
-  throw new Error(`Timed out waiting for ${base}.\n${serverLog.slice(-2000)}`);
+  throw new Error(`Timed out waiting for ${url}.\n${server?.getLog().slice(-2000) ?? ""}`);
 }
 
 async function launchBrowser() {
@@ -188,7 +183,7 @@ async function captureTourShots(browser) {
     for (const colorScheme of ["light", "dark"]) {
       await captureTour(safari, {
         width: 390, height: 844, locale: "pt-BR", colorScheme,
-        prefix: `tour-390-pt-${colorScheme}`, steps: [4, 5, 13],
+        prefix: `tour-390-pt-${colorScheme}`, steps: [4, 5, 8, 13],
         next: "Próximo", skip: "Pular tour", replay: "Ver tour de novo", profile: "Perfil",
         progress: (step) => `Passo ${step} de 14`,
       });
@@ -196,19 +191,14 @@ async function captureTourShots(browser) {
   } finally {
     await safari.close();
   }
-  for (const colorScheme of ["light", "dark"]) await captureTour(browser, {
-    width: 1440,
-    height: 900,
-    locale: "en",
-    colorScheme,
-    prefix: `tour-1440-${colorScheme}`,
-    steps: [1, 4, 5, 8, 10, 12, 13, 14],
-    next: "Next",
-    skip: "Skip tour",
-    replay: "Replay tour",
-    profile: "Profile",
-    progress: (step) => `Step ${step} of 14`,
-  });
+  for (const [width, height, colorScheme] of [[1440, 900, "light"], [1440, 900, "dark"], [1024, 768, "dark"]]) {
+    await captureTour(browser, {
+      width, height, locale: "pt-BR", colorScheme,
+      prefix: `tour-${width}-pt-${colorScheme}`, steps: [1, 4, 5, 8, 10, 12, 13, 14],
+      next: "Próximo", skip: "Pular tour", replay: "Ver tour de novo", profile: "Perfil",
+      progress: (step) => `Passo ${step} de 14`,
+    });
+  }
 }
 async function captureTour(browser, options) {
   const context = await browser.newContext({
@@ -231,6 +221,12 @@ async function captureTour(browser, options) {
     await page.goto(base, { waitUntil: "domcontentloaded", timeout: 120_000 });
     await page.waitForSelector("canvas.maplibregl-canvas", { timeout: 45_000 });
     await page.getByText(options.progress(1)).waitFor({ timeout: 20_000 });
+    if (!options.emptyViewport) {
+      const list = await page.evaluate(() => fetch(
+        "http://localhost:5080/v1/events?bbox=24.6,59.3,25.0,59.6&timeZoneId=Europe%2FTallinn",
+      ).then((response) => response.json()));
+      assert(list.items?.some(({ title }) => title === "Harbour choir"), "Expected API fixtures in the tour viewport.");
+    }
     for (let step = 1; step <= 14; step += 1) {
       await page.getByText(options.progress(step)).waitFor();
       const ring = page.getByTestId("tour-spotlight");
@@ -255,6 +251,7 @@ async function captureTour(browser, options) {
         await page.locator(".maplibregl-marker[aria-label^='Exemplo']").waitFor();
       }
       if (step === 4) {
+        await page.getByTestId("tour-preview").getByText("Exemplo · Café com música ao vivo", { exact: true }).waitFor();
         const card = await page.getByTestId("tour-preview").boundingBox();
         const cover = await page.getByTestId("event-preview-cover").boundingBox();
         const hole = await ring.boundingBox();
@@ -263,6 +260,7 @@ async function captureTour(browser, options) {
           hole.y <= card.y && hole.y + hole.height >= card.y + card.height,
         `The pin preview or its cover is clipped: ${JSON.stringify({ card, cover, hole })}.`);
       }
+      if (step === 8 && options.width >= 768) await assertTourFilterPanel(page);
       if (step === 5 || step === 13) await assertTourCard(page, options, step);
       if (options.steps.includes(step)) await shot(page, `${options.prefix}-step-${step}.png`);
       if ([3, 4, 7, 8, 9, 11].includes(step)) {
@@ -274,21 +272,20 @@ async function captureTour(browser, options) {
       }
     }
     await page.getByTestId("discover-tour").waitFor({ state: "hidden" });
-    if (options.emptyViewport) {
-      await page.locator(".maplibregl-marker[aria-label^='Exemplo']").waitFor({ state: "hidden" });
-    }
+    await page.locator(".maplibregl-marker[aria-label^='Exemplo']").waitFor({ state: "hidden" });
     await page.getByRole("tab", { name: options.profile }).click();
     await page.getByRole("button", { name: options.replay }).waitFor();
     await delay(400);
     await shot(page, `${options.prefix}-profile.png`);
     if (options.width !== 375) await captureCreate(page, options);
     if (options.width === 1440 && options.colorScheme === "light") {
-      await page.getByRole("tab", { name: "Discover" }).click();
-      const apply = await openFilters(page);
-      const readToday = () => page.getByRole("checkbox", { name: /^Today/ }).evaluate((chip) => getComputedStyle(chip).backgroundColor);
+      await page.getByRole("tab", { name: "Descobrir" }).click();
+      await page.getByRole("button", { name: /^Filtros/ }).click();
+      const apply = page.getByRole("button", { name: "Aplicar filtros" });
+      const readToday = () => page.getByRole("checkbox", { name: /^Hoje/ }).evaluate((chip) => getComputedStyle(chip).backgroundColor);
       const beforeReplay = await readToday();
       await apply.click();
-      await page.getByRole("tab", { name: "Profile" }).click();
+      await page.getByRole("tab", { name: options.profile }).click();
       await page.getByRole("button", { name: options.replay }).click();
       for (let step = 1; step <= 8; step += 1) {
         await page.getByText(options.progress(step)).waitFor();
@@ -298,7 +295,7 @@ async function captureTour(browser, options) {
       await page.keyboard.press("Escape");
       await page.getByTestId("discover-tour").waitFor({ state: "hidden" });
       await page.getByTestId("tour-apply").waitFor({ state: "hidden" });
-      await page.getByRole("button", { name: /^Filters/ }).click();
+      await page.getByRole("button", { name: /^Filtros/ }).click();
       const afterReplay = await readToday();
       assert(afterReplay === beforeReplay, `The selected Today chip changed after tour replay: ${beforeReplay} → ${afterReplay}.`);
     }
@@ -312,6 +309,25 @@ async function captureTour(browser, options) {
 
 function intersects(a, b) {
   return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+}
+
+async function assertTourFilterPanel(page) {
+  const panel = page.getByTestId("filters-panel");
+  const heading = panel.getByText("Quando", { exact: true });
+  const [panelBox, bubbleBox, applyRing] = await Promise.all([
+    panel.boundingBox(),
+    page.getByTestId("tour-bubble").boundingBox(),
+    page.getByTestId("tour-spotlight").boundingBox(),
+  ]);
+  assert(panelBox && bubbleBox && applyRing && !intersects(bubbleBox, panelBox) &&
+    !intersects(bubbleBox, applyRing), "The Apply tooltip overlaps the filter panel or spotlight.");
+  assert(await heading.evaluate((node) => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    const top = document.elementFromPoint(x + width / 2, y + height / 2);
+    return node.contains(top);
+  }), "The Quando heading is covered.");
+  const apply = await panel.getByTestId("tour-apply").boundingBox();
+  assert(apply && intersects(apply, applyRing), "Apply is outside its spotlight.");
 }
 
 async function assertTourCard(page, options, step) {
@@ -367,6 +383,139 @@ async function captureCreate(page, options) {
   await shot(page, `${options.prefix}-create.png`);
 }
 
+async function captureEventDetails(browser, event) {
+  const authPort = port + 1;
+  const authBase = `http://127.0.0.1:${authPort}`;
+  const authServer = startExpo(authPort, false);
+  try {
+    await waitForServer(authBase, authServer);
+    for (const [width, height, colorScheme] of [
+      [1440, 900, "light"], [1440, 900, "dark"], [1024, 768, "dark"], [390, 844, "light"], [390, 844, "dark"],
+    ]) {
+      const prefix = `detail-${width}-pt-${colorScheme}`;
+      const context = await browser.newContext({ viewport: { width, height }, colorScheme, isMobile: width < 768, hasTouch: width < 768 });
+      try {
+        await context.addInitScript(() => {
+          localStorage.setItem("happengo.locale", "pt-BR");
+          localStorage.setItem("happengo.discover-tour", "seen");
+        });
+        const page = await context.newPage();
+        await prepare(page);
+        await mockDetailRequests(context, authBase, event);
+        await page.goto(`${authBase}${liveEventPath}`, { waitUntil: "domcontentloaded", timeout: 120_000 });
+        const card = page.locator("[data-popup-placement]");
+        await card.getByText(event.title, { exact: true }).waitFor({ timeout: 45_000 });
+        assert(await card.getAttribute("data-popup-placement") === (width >= 768 ? "dialog" : "sheet"),
+          `Wrong detail placement at ${width}px.`);
+        const box = await card.boundingBox();
+        assert(box && (width < 768 || Math.abs(box.x + box.width / 2 - width / 2) <= 2),
+          `The detail dialog is off-center at ${width}px.`);
+        const signIn = card.getByRole("button", { name: "Entrar", exact: true });
+        await signIn.waitFor();
+        assert(await signIn.count() === 1, "Expected exactly one sign-in button in event detail.");
+        const comment = card.getByText("Ensaio aberto para todos.");
+        await comment.waitFor();
+        await signIn.scrollIntoViewIfNeeded();
+        await shot(page, `${prefix}-signed-out.png`);
+        await signIn.click();
+        const join = card.getByRole("button", { name: "Participar do evento", exact: true });
+        await join.waitFor();
+        assert(new URL(page.url()).pathname === liveEventPath, "Sign-in navigated away from event detail.");
+        const cover = card.locator('img[src*="icon-512.png"]');
+        await cover.waitFor();
+        await comment.evaluate((node) => node.scrollIntoView({ block: "end", inline: "nearest" }));
+        const coverBox = await cover.boundingBox();
+        const commentBox = await comment.boundingBox();
+        assert(coverBox && commentBox && coverBox.y + coverBox.height > box.y + 44 &&
+          commentBox.y + commentBox.height <= box.y + box.height + 1,
+        `Expected both cover and comment at ${width}px: ${JSON.stringify({ box, coverBox, commentBox })}.`);
+        await shot(page, `${prefix}.png`);
+        await join.click();
+        const name = card.getByLabel("Seu nome nos comentários", { exact: true });
+        await name.waitFor();
+        await name.scrollIntoViewIfNeeded();
+        const publish = card.getByRole("button", { name: "Publicar comentário" });
+        await publish.click();
+        const draft = card.getByLabel("Escreva um comentário");
+        assert(await draft.evaluate((node) => document.activeElement === node), "Publishing an empty draft did not focus it.");
+        await name.scrollIntoViewIfNeeded();
+        await shot(page, `${prefix}-name-prompt.png`);
+        await name.fill("Ana Sá");
+        await draft.fill("Até logo!");
+        await publish.click();
+        await card.getByText("Até logo!", { exact: true }).waitFor();
+        await card.getByText("Ana Sá", { exact: true }).waitFor();
+        await shot(page, `${prefix}-comments.png`);
+      } finally {
+        await context.close();
+      }
+    }
+  } finally {
+    authServer.processHandle.kill("SIGTERM");
+  }
+}
+
+async function mockDetailRequests(context, appUrl, event) {
+  const mockIssuer = "https://login.happengo.app";
+  await context.route(`${mockIssuer}/**`, async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/.well-known/openid-configuration") return route.fulfill({ json: {
+      authorization_endpoint: `${mockIssuer}/authorize`, token_endpoint: `${mockIssuer}/oauth/token`,
+    }, headers: { "Access-Control-Allow-Origin": "*" } });
+    if (url.pathname === "/authorize") {
+      const redirect = new URL(appUrl);
+      redirect.searchParams.set("code", "fixture-code");
+      redirect.searchParams.set("state", url.searchParams.get("state"));
+      return route.fulfill({ status: 302, headers: { location: redirect.href } });
+    }
+    return route.fulfill({ json: { access_token: "fixture-access", token_type: "Bearer", expires_in: 3600 },
+      headers: { "Access-Control-Allow-Origin": "*" } });
+  });
+
+  let attending = false;
+  let displayName = null;
+  const attendance = () => ({ status: attending ? "attending" : "none", attendingCount: attending ? 1 : 0 });
+  const profile = () => ({ id: "fixture-user", displayName, shareAttendanceWithFriends: true, isModerator: false });
+  const comments = [{
+    id: "fixture-comment", authorDisplayName: "Bruno", authorPhotoUrl: null, body: "Ensaio aberto para todos.",
+    createdAt: new Date().toISOString(), phase: "during", canDelete: false,
+  }];
+  await context.route("http://localhost:5080/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const method = request.method();
+    const headers = {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Headers": "authorization,content-type",
+      "Access-Control-Allow-Methods": "GET,POST,PUT,OPTIONS",
+    };
+    const respond = (json, status = 200) => route.fulfill({ status, headers, json });
+    if (method === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (path === "/v1/events") return respond({ items: [event] });
+    if (path === "/v1/incidents") return respond({ items: [] });
+    if (path === `/v1${liveEventPath}`) return respond({ ...event, description: null, friendsGoing: null, coverPhotoUrl: `${appUrl}/icon-512.png` });
+    if (path === `/v1${liveEventPath}/comments` && method === "GET") return respond({ items: comments, nextCursor: null });
+    if (await request.headerValue("authorization") !== "Bearer fixture-access") return respond({}, 401);
+    if (path === `/v1${liveEventPath}/attendance/me`) return respond(attendance());
+    if (path === `/v1${liveEventPath}/attendance` && method === "POST") {
+      attending = true;
+      return respond(attendance());
+    }
+    if (path === "/v1/me") return respond(profile());
+    if (path === "/v1/me/display-name" && method === "PUT") {
+      displayName = request.postDataJSON().displayName;
+      return respond(profile());
+    }
+    if (path === `/v1${liveEventPath}/comments` && method === "POST" && attending && displayName) {
+      const comment = { ...comments[0], id: "new-comment", authorDisplayName: displayName,
+        body: request.postDataJSON().body, canDelete: true };
+      comments.unshift(comment);
+      return respond(comment, 201);
+    }
+    return respond({}, 404);
+  });
+}
+
 async function shot(page, name) {
   if (!screenshotDir) return;
   mkdirSync(screenshotDir, { recursive: true });
@@ -374,7 +523,7 @@ async function shot(page, name) {
 }
 
 async function run() {
-  await waitForServer();
+  await waitForServer(base, server);
   const browser = await launchBrowser();
   const page = await browser.newPage();
   await page.addInitScript(() => {
@@ -444,6 +593,8 @@ async function run() {
     assert(scrim, "The event popup scrim is missing.");
     assert(await page.locator("canvas.maplibregl-canvas").count() > 0, "The Discover map unmounted under the event popup.");
     await shot(page, "discover-event-popup-1440.png");
+    const detailFixture = await page.evaluate((path) => fetch(`http://localhost:5080/v1${path}`)
+      .then((response) => response.json()), liveEventPath);
 
     if (screenshotDir) {
       await page.setViewportSize({ width: 375, height: 812 });
@@ -459,6 +610,7 @@ async function run() {
     await page.getByRole("button", { name: "Replay tour" }).waitFor();
 
     await captureTourShots(browser);
+    await captureEventDetails(browser, detailFixture);
   } catch (error) {
     if (screenshotDir) await page.screenshot({ path: resolve(screenshotDir, "discover-e2e-failure.png") }).catch(() => {});
     throw error;
@@ -474,7 +626,7 @@ try {
   console.error(error);
   process.exitCode = 1;
 } finally {
-  stopServer();
+  server?.processHandle.kill("SIGTERM");
   await delay(300);
-  child?.kill("SIGKILL");
+  if (server?.processHandle.exitCode === null) server.processHandle.kill("SIGKILL");
 }
