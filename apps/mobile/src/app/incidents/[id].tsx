@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useScreenActive } from "@/navigation/useScreenActive";
@@ -6,7 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { fetchClient } from "@/api/client";
-import { auth } from "@/auth";
+import { useSignedIn } from "@/auth/useSignedIn";
+import { InlineSignIn } from "@/auth/InlineSignIn";
 import { mocksEnabled } from "@/mocks/config";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
@@ -26,13 +26,8 @@ export default function IncidentDetailScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [signedIn, setSignedIn] = useState(false);
+  const signedIn = useSignedIn().data === true;
   const demo = mocksEnabled();
-  useEffect(() => {
-    let active = true;
-    void auth.getAccessToken().then((token) => { if (active) setSignedIn(Boolean(token)); }).catch(() => { if (active) setSignedIn(false); });
-    return () => { active = false; };
-  }, []);
   const incidentQuery = useQuery({
     queryKey: ["incident", id],
     enabled: Boolean(id),
@@ -64,7 +59,7 @@ export default function IncidentDetailScreen() {
   });
   const incident = incidentQuery.data;
   if (!active) return null;
-  return <MapPopup>
+  return <MapPopup dialog="detail">
     {incidentQuery.isLoading ? <View style={styles.center}><ActivityIndicator /><Text style={styles.muted}>{t("incidents.loading")}</Text></View>
       : incidentQuery.isError || !incident ? <View style={styles.center}><Text style={styles.muted}>{t("incidents.notFound")}</Text><GradientButton label={t("discover.retry")} onPress={() => void incidentQuery.refetch()} /></View>
       : <ScrollView contentContainerStyle={styles.content}>
@@ -88,7 +83,7 @@ export default function IncidentDetailScreen() {
             </View>
             {(voteMutation.isError || closeMutation.isError) ? <Text accessibilityRole="alert" style={styles.error}>{t("incidents.actionError")}</Text> : null}
             {incident.isReporter ? <Pressable accessibilityRole="button" disabled={closeMutation.isPending} onPress={() => closeMutation.mutate()} style={styles.closeButton}><Text style={styles.closeText}>{t("incidents.closeIncident")}</Text></Pressable> : null}
-          </> : <GradientButton label={t("incidents.signInToVote")} onPress={() => router.push("/(tabs)/profile")} />) : null}
+          </> : incident.isReporter && <InlineSignIn message={t("incidents.signInToVote")} queryKeys={[["incident", id]]} />) : null}
           {!incident.isReporter ? <ReportAction targetType="incident" targetId={incident.id} signedIn={signedIn || demo} /> : null}
         </View>
       </ScrollView>}

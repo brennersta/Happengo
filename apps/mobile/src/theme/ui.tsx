@@ -116,7 +116,7 @@ function createStyles(theme: Palette) {
     header: { paddingHorizontal: 16, paddingVertical: 14 },
     chip: { borderRadius: 16, backgroundColor: theme.chip, paddingHorizontal: 12, paddingVertical: 7 },
     chipSelected: { backgroundColor: theme.primary },
-    chipText: { color: theme.chipText, fontSize: 13, fontWeight: "600" },
+    chipText: { color: theme.chipText, fontSize: 14, lineHeight: 20, fontWeight: "600" },
     chipTextSelected: { color: theme.onPrimary },
     cover: { width: "100%", height: "100%" },
   });

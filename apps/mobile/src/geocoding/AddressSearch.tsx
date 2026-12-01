@@ -207,9 +207,9 @@ function createStyles(theme: Palette) {
       alignItems: "center",
       gap: 4,
     },
-    pillHintText: { flexShrink: 1, color: theme.muted, fontSize: 13 },
+    pillHintText: { flexShrink: 1, color: theme.muted, fontSize: 14, lineHeight: 20 },
     pillCountWrap: { flexDirection: "row", alignItems: "center", gap: 4, paddingRight: 10, flexShrink: 0 },
-    pillCount: { color: theme.muted, fontSize: 12, fontWeight: "600", flexShrink: 0 },
+    pillCount: { color: theme.muted, fontSize: 14, lineHeight: 20, fontWeight: "600", flexShrink: 0 },
     input: {
       minHeight: 42,
       borderRadius: 12,
@@ -234,7 +234,7 @@ function createStyles(theme: Palette) {
     option: { paddingHorizontal: 12, paddingVertical: 8 },
     optionActive: { backgroundColor: theme.primarySubtle },
     optionText: { color: theme.ink, fontSize: 14 },
-    message: { color: theme.muted, fontSize: 13, paddingHorizontal: 12, paddingVertical: 8 },
-    attribution: { color: theme.muted, fontSize: 11, paddingHorizontal: 12, paddingTop: 6, paddingBottom: 8 },
+    message: { color: theme.muted, fontSize: 14, lineHeight: 20, paddingHorizontal: 12, paddingVertical: 8 },
+    attribution: { color: theme.muted, fontSize: 14, lineHeight: 20, paddingHorizontal: 12, paddingTop: 6, paddingBottom: 8 },
   });
 }

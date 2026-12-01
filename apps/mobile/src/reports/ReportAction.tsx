@@ -2,16 +2,15 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { useRouter } from "expo-router";
+import { InlineSignIn } from "@/auth/InlineSignIn";
 import { fetchClient } from "@/api/client";
 import { useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
 import { REPORT_REASONS, type ReportReason } from "./reasons";
 
-export function ReportAction({ targetType, targetId, signedIn }: { targetType: "event" | "incident"; targetId: string; signedIn: boolean }) {
+export function ReportAction({ targetType, targetId, signedIn, hideWhenSignedOut }: { targetType: "event" | "incident"; targetId: string; signedIn: boolean; hideWhenSignedOut?: boolean }) {
   const { t } = useTranslation();
   const styles = useThemedStyles(createStyles);
-  const router = useRouter();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -27,8 +26,9 @@ export function ReportAction({ targetType, targetId, signedIn }: { targetType: "
       await queryClient.invalidateQueries({ queryKey: ["moderation-queue"] });
     },
   });
+  if (!signedIn) return hideWhenSignedOut ? null : <InlineSignIn message={t("reports.signIn")} queryKeys={[[targetType, targetId]]} />;
   return <View style={styles.root}>
-    {!signedIn ? <Pressable accessibilityRole="button" onPress={() => router.push("/(tabs)/profile")} style={styles.reportButton}><Text style={styles.reportText}>{t("reports.signIn")}</Text></Pressable> : submitted ? <Text accessibilityRole="text" style={styles.success}>{t("reports.submitted")}</Text> : <>
+    {submitted ? <Text accessibilityRole="text" style={styles.success}>{t("reports.submitted")}</Text> : <>
       <Pressable accessibilityRole="button" onPress={() => setOpen((value) => !value)} style={styles.reportButton}><Text style={styles.reportText}>{t("reports.report")}</Text></Pressable>
       {open ? <View style={styles.reasonList}>
         {REPORT_REASONS.map((reason) => <Pressable accessibilityRole="button" disabled={mutation.isPending} key={reason} onPress={() => mutation.mutate(reason)} style={styles.reason}><Text style={styles.reasonText}>{t(`reports.reasons.${reason}`)}</Text></Pressable>)}

@@ -4,6 +4,7 @@ import type { RefreshTokenStore } from "./memoryRefreshTokenStore";
 export function createTokenManager(options: {
   store: RefreshTokenStore;
   refresh: (refreshToken: string) => Promise<AuthTokens>;
+  onIdToken?: (idToken: string) => void;
   now?: () => number;
   refreshSkewMs?: number;
 }) {
@@ -18,7 +19,9 @@ export function createTokenManager(options: {
       generation += 1;
       if (tokens.refreshToken) await options.store.set(tokens.refreshToken);
       else await options.store.clear();
-      activeTokens = tokens;
+      const { idToken, ...sessionTokens } = tokens;
+      activeTokens = sessionTokens;
+      if (idToken) options.onIdToken?.(idToken);
     },
 
     async getAccessToken(): Promise<string | null> {
@@ -34,9 +37,12 @@ export function createTokenManager(options: {
         try {
           const refreshed = await options.refresh(refreshToken);
           if (generation !== currentGeneration) return null;
-          const nextTokens = { ...refreshed, refreshToken: refreshed.refreshToken ?? refreshToken };
+          const { idToken, ...sessionTokens } = refreshed;
+          const nextTokens = { ...sessionTokens, refreshToken: refreshed.refreshToken ?? refreshToken };
           await options.store.set(nextTokens.refreshToken!);
+          if (generation !== currentGeneration) return null;
           activeTokens = nextTokens;
+          if (idToken) options.onIdToken?.(idToken);
           return nextTokens.accessToken;
         } catch {
           return null;

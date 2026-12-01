@@ -95,6 +95,6 @@ function createStyles(theme: Palette) {
   return StyleSheet.create({
     whenCell: { flexGrow: 1, flexShrink: 1, flexBasis: "46%", minWidth: 0, maxWidth: "100%", gap: 6 },
     whenCellStacked: { flexBasis: "auto", width: "100%" },
-    label: { color: theme.ink, fontSize: 13, fontWeight: "700" },
+    label: { color: theme.ink, fontSize: 14, lineHeight: 20, fontWeight: "700" },
   });
 }

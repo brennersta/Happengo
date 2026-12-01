@@ -90,7 +90,7 @@ function Auth0SignInButton({ onSignedIn }: { onSignedIn?: () => void }) {
 function createStyles(theme: Palette) {
   return StyleSheet.create({
     muted: { color: theme.muted, fontSize: 14, lineHeight: 20 },
-    error: { color: theme.danger, fontSize: 13, lineHeight: 18 },
+    error: { color: theme.danger, fontSize: 14, lineHeight: 20 },
     button: { minHeight: 46, alignItems: "center", justifyContent: "center", borderRadius: 11, backgroundColor: theme.primary, paddingHorizontal: 16, marginTop: 8 },
     buttonText: { color: theme.onPrimary, fontSize: 15, fontWeight: "700" },
     disabled: { opacity: 0.5 },

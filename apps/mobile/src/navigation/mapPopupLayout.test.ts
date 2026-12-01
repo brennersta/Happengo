@@ -19,3 +19,11 @@ test("uses centered dialogs only on wide web when explicitly requested", () => {
   expect(mapPopupPlacement(1440, false, "form")).toBe("panel");
   expect(mapPopupPlacement(390, true, "tour")).toBe("sheet");
 });
+
+test("uses a detail dialog at the web breakpoint and preserves native placements", () => {
+  expect(mapPopupPlacement(767, true, "detail")).toBe("sheet");
+  expect(mapPopupPlacement(768, true, "detail")).toBe("dialog");
+  expect(mapPopupPlacement(1024, true, "detail")).toBe("dialog");
+  expect(mapPopupPlacement(768, false, "detail")).toBe("panel");
+  expect(mapPopupPlacement(390, false, "detail")).toBe("sheet");
+});

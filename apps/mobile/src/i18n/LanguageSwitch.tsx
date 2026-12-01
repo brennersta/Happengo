@@ -75,9 +75,9 @@ function createStyles(theme: Palette) {
     compactRow: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 2, borderRadius: 22, backgroundColor: theme.surface, paddingLeft: 10, paddingRight: 4, ...theme.shadow },
     compactChoice: { flexDirection: "row", alignItems: "center" },
     compactButton: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: 22, paddingHorizontal: 6 },
-    compactText: { color: theme.muted, fontSize: 13, fontWeight: "700" },
+    compactText: { color: theme.muted, fontSize: 14, lineHeight: 20, fontWeight: "700" },
     compactTextSelected: { color: theme.primaryText },
-    dot: { color: theme.muted, fontSize: 13, fontWeight: "700" },
-    error: { color: theme.danger, fontSize: 13, lineHeight: 18 },
+    dot: { color: theme.muted, fontSize: 14, lineHeight: 20, fontWeight: "700" },
+    error: { color: theme.danger, fontSize: 14, lineHeight: 20 },
   });
 }

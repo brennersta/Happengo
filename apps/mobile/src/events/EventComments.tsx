@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useRef, useState, type ComponentRef } from "react";
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { myProfileQuery } from "@/auth/myProfileQuery";
 import { fetchClient } from "@/api/client";
 import { useThemedStyles } from "@/theme/ThemeProvider";
-import type { Palette } from "@/theme/theme";
+import { textSize, type Palette } from "@/theme/theme";
 import { Chip, GradientButton } from "@/theme/ui";
 import { commentBody, commentPhaseLabel } from "./commentCopy";
 
@@ -19,10 +19,15 @@ export function EventComments({ eventId, shareToken, signedIn, participating, ca
   cancelled: boolean;
 }) {
   const { t, i18n } = useTranslation();
-  const router = useRouter();
   const styles = useThemedStyles(createStyles);
   const client = useQueryClient();
   const [draft, setDraft] = useState("");
+  const [name, setName] = useState("");
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const nameRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const canPost = signedIn && participating && !cancelled;
+  const profile = useQuery({ ...myProfileQuery, enabled: canPost });
+  const needsName = profile.data?.displayName === null;
   const [confirmId, setConfirmId] = useState<string>();
   const queryKey = ["event-comments", eventId, shareToken, signedIn] as const;
   const comments = useInfiniteQuery({
@@ -39,17 +44,26 @@ export function EventComments({ eventId, shareToken, signedIn, participating, ca
   });
   const post = useMutation({
     mutationFn: async (body: string) => {
+      const current = await client.fetchQuery(myProfileQuery);
+      if (current.displayName === null) {
+        const displayName = name.trim();
+        if (!displayName) throw new Error("comment-name");
+        const { data } = await fetchClient.PUT("/v1/me/display-name", { body: { displayName } });
+        if (!data) throw new Error("comment-name");
+        client.setQueryData(myProfileQuery.queryKey, data);
+        void client.invalidateQueries({ queryKey: ["event-comments"] });
+      }
       const { data } = await fetchClient.POST(path, { params: { path: { eventId }, query: { shareToken } }, body: { body } });
       if (!data) throw new Error("comment-post");
       return data;
     },
     onSuccess: async (comment) => {
       await client.cancelQueries({ queryKey, exact: true });
-      const previous = comments.data;
+      const previous = client.getQueryData<typeof comments.data>(queryKey);
       if (previous?.pages.length) {
         client.setQueryData(queryKey, {
           ...previous,
-          pages: previous.pages.map((page, index) => index === 0 ? { ...page, items: [comment, ...page.items] } : page),
+          pages: previous.pages.map((page, index) => index === 0 ? { ...page, items: [comment, ...page.items.filter((item) => item.id !== comment.id)] } : page),
         });
       } else {
         void client.invalidateQueries({ queryKey, exact: true });
@@ -71,21 +85,26 @@ export function EventComments({ eventId, shareToken, signedIn, participating, ca
   });
   const body = commentBody(draft);
   const items = comments.data?.pages.flatMap((page) => page.items) ?? [];
-  const canPost = signedIn && participating && !cancelled;
-  const dateFormat = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
+  const dateFormat = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Tallinn" });
 
   return <View style={styles.section}>
     <Text accessibilityRole="header" style={styles.heading}>{t("comments.title")}</Text>
     {canPost ? <View style={styles.composer}>
-      <TextInput accessibilityLabel={t("comments.placeholder")} placeholder={t("comments.placeholder")}
+      {needsName && <>
+        <Text style={styles.meta}>{t("comments.name")}</Text>
+        <TextInput ref={nameRef} accessibilityLabel={t("comments.name")} value={name}
+          onChangeText={setName} maxLength={40} editable={!post.isPending} style={styles.nameInput} />
+      </>}
+      <TextInput ref={inputRef} accessibilityLabel={t("comments.placeholder")} placeholder={t("comments.placeholder")}
         placeholderTextColor={styles.meta.color} value={draft} onChangeText={setDraft}
         maxLength={1000} multiline editable={!post.isPending} style={styles.input} />
-      <GradientButton label={t("comments.post")} disabled={!body || post.isPending}
-        onPress={() => { if (body) post.mutate(body); }} />
-    </View> : <View style={styles.composer}>
-      <Text style={styles.meta}>{t(cancelled ? "comments.closed" : signedIn ? "comments.participate" : "comments.signIn")}</Text>
-      {!signedIn && !cancelled && <Action label={t("auth.goToSignIn")} onPress={() => router.push("/(tabs)/profile")} />}
-    </View>}
+      <GradientButton label={t("comments.post")} disabled={post.isPending}
+        onPress={() => {
+          if (!body) inputRef.current?.focus();
+          else if (needsName && !name.trim()) nameRef.current?.focus();
+          else post.mutate(body);
+        }} />
+    </View> : signedIn && <Text style={styles.meta}>{t(cancelled ? "comments.closed" : "comments.participate")}</Text>}
     {post.isError && <Text accessibilityRole="alert" style={styles.error}>{t("comments.postError")}</Text>}
     {comments.isError && <View>
       <Text accessibilityRole="alert" style={styles.error}>{t("comments.listError")}</Text>
@@ -141,16 +160,17 @@ function CommentAvatar({ photo, name }: { photo: string | null; name: string }) 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
     section: { borderTopWidth: 1, borderTopColor: theme.line, paddingTop: 16, gap: 12 },
-    heading: { color: theme.ink, fontSize: 20, fontWeight: "800" },
+    heading: { color: theme.ink, fontSize: textSize.title, fontWeight: "800" },
     composer: { gap: 8 },
     item: { backgroundColor: theme.surfaceMuted, borderRadius: 12, padding: 12, gap: 8 },
     header: { flexDirection: "row", alignItems: "center", gap: 8 },
     avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: theme.primarySubtle, alignItems: "center", justifyContent: "center" },
     authorInfo: { flex: 1 },
     name: { color: theme.ink, fontWeight: "700" },
-    meta: { color: theme.muted },
-    body: { color: theme.ink, lineHeight: 21 },
-    input: { borderWidth: 1, borderColor: theme.line, minHeight: 72, borderRadius: 10, padding: 10, color: theme.ink, textAlignVertical: "top" },
+    meta: { color: theme.muted, fontSize: textSize.caption, lineHeight: 20 },
+    body: { color: theme.ink, fontSize: textSize.body, lineHeight: 22 },
+    nameInput: { borderWidth: 1, borderColor: theme.line, borderRadius: 10, padding: 10, color: theme.ink, fontSize: textSize.control },
+    input: { borderWidth: 1, borderColor: theme.line, minHeight: 72, borderRadius: 10, padding: 10, color: theme.ink, fontSize: textSize.control, textAlignVertical: "top" },
     error: { color: theme.danger },
     actions: { flexDirection: "row", gap: 16 },
     action: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },

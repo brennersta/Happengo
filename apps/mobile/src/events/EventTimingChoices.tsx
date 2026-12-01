@@ -55,11 +55,11 @@ function durationLabel(t: (key: string) => string, minutes: number): string {
 function createStyles(theme: Palette) {
   return StyleSheet.create({
     section: { gap: 8 },
-    label: { color: theme.ink, fontSize: 13, fontWeight: "700" },
+    label: { color: theme.ink, fontSize: 14, lineHeight: 20, fontWeight: "700" },
     modeRow: { flexDirection: "row", gap: 8 },
     mode: { flex: 1, minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface, alignItems: "center", justifyContent: "center", paddingHorizontal: 8, paddingVertical: 8 },
     modeOn: { backgroundColor: theme.primary, borderColor: theme.primary },
-    modeText: { color: theme.ink, fontSize: 13, fontWeight: "700", textAlign: "center" },
+    modeText: { color: theme.ink, fontSize: 14, lineHeight: 20, fontWeight: "700", textAlign: "center" },
     modeTextOn: { color: theme.onPrimary },
     chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   });

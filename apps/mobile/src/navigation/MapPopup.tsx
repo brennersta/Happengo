@@ -22,6 +22,8 @@ export function MapPopup({ children, onClose, dialog }: { children: ReactNode; o
   const placement = mapPopupPlacement(width, Platform.OS === "web", dialog);
   const sheet = placement === "sheet";
   const tourDialog = placement === "dialog" && dialog === "tour";
+  const detailDialog = placement === "dialog" && dialog === "detail";
+  const dialogHeight = height - mapPopupTabClearance - 56;
   const cardRef = useRef<ComponentRef<typeof View>>(null);
   const [drag, setDrag] = useState(0);
 
@@ -71,7 +73,7 @@ export function MapPopup({ children, onClose, dialog }: { children: ReactNode; o
         ref={cardRef}
         style={[
           styles.card,
-          sheet ? styles.sheet : placement === "dialog" && dialog ? [styles.dialog, { width: mapPopupDialogWidths[dialog] }, tourDialog ? styles.tourDialog : { height: height - mapPopupTabClearance - 56 }] : styles.panel,
+          sheet ? styles.sheet : placement === "dialog" && dialog ? [styles.dialog, { width: mapPopupDialogWidths[dialog] }, tourDialog ? styles.tourDialog : detailDialog ? { maxHeight: dialogHeight } : { height: dialogHeight }] : styles.panel,
           { transform: [{ translateY: drag }] },
         ]}
         {...webData("popupPlacement", placement)} {...(Platform.OS === "web" ? { tabIndex: -1 as const } : {})}
@@ -87,7 +89,7 @@ export function MapPopup({ children, onClose, dialog }: { children: ReactNode; o
             <Ionicons name="close" size={22} color={theme.ink} />
           </Pressable>
         </View>}
-        <View style={tourDialog ? undefined : styles.body}>{children}</View>
+        <View style={tourDialog ? undefined : [styles.body, detailDialog && styles.detailBody]}>{children}</View>
       </View>
     </View>
   );
@@ -122,6 +124,7 @@ function createStyles(theme: Palette) {
     handleRow: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
     handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: theme.line },
     close: { position: "absolute", right: 8, width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+    detailBody: { flexGrow: 0, flexShrink: 1, flexBasis: "auto" },
     body: { flex: 1, minHeight: 0 },
   });
 }

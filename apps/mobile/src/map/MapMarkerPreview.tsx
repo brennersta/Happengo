@@ -107,11 +107,11 @@ function createStyles(theme: Palette) {
     header: { flexDirection: "row", alignItems: "center", gap: 8 },
     title: { flex: 1, color: theme.ink, fontSize: 17, fontWeight: "800" },
     incidentTitle: { color: theme.incidentText },
-    live: { color: theme.live, backgroundColor: theme.liveBg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, fontWeight: "700", overflow: "hidden" },
+    live: { color: theme.live, backgroundColor: theme.liveBg, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, fontSize: 14, lineHeight: 20, fontWeight: "700", overflow: "hidden" },
     close: { width: 30, height: 30, alignItems: "center", justifyContent: "center", borderRadius: 15, backgroundColor: theme.page },
-    meta: { color: theme.muted, fontSize: 12 },
-    description: { color: theme.ink, fontSize: 13, lineHeight: 18 },
+    meta: { color: theme.muted, fontSize: 14, lineHeight: 20 },
+    description: { color: theme.ink, fontSize: 14, lineHeight: 20 },
     tags: { flexDirection: "row", flexWrap: "wrap", gap: 5 },
-    tag: { color: theme.primaryText, backgroundColor: theme.primarySubtle, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, fontSize: 11, overflow: "hidden" },
+    tag: { color: theme.primaryText, backgroundColor: theme.primarySubtle, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, fontSize: 14, lineHeight: 20, overflow: "hidden" },
   });
 }
