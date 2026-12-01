@@ -25,7 +25,7 @@ afterEach(async () => {
 });
 
 test("signed-out profile opens as a popup over the map", async () => {
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } } });
   await act(async () => {
     renderer = create(
       <QueryClientProvider client={client}>

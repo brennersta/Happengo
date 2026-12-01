@@ -17,7 +17,7 @@ jest.mock("@/auth/SignInButton", () => ({ SignInButton: () => null }));
 jest.mock("@/api/client", () => ({ fetchClient: { GET: jest.fn() } }));
 
 test("signs in once in event detail and reveals Join without navigation", async () => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } } });
   const event = {
     id: "example", title: "Test concert", tags: ["Music"], isOwner: false, approvalMode: "open",
     startAt: "2026-12-01T10:00:00Z", endAt: "2026-12-01T12:00:00Z",

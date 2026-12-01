@@ -598,10 +598,15 @@ export default function DiscoverScreen() {
           counts={tour ? tourEvents : countSource}
           kind={phone ? discoverKind : undefined}
           onKind={phone ? (kind) => { setDiscoverKind(kind); clearSelectedMarker(); } : undefined}
-          onChange={setDraft}
-          onClose={() => setFiltersOpen(false)}
-          onApply={() => { setApplied(draft); setFiltersOpen(false); }}
+          onChange={(next) => { if (!tour) setDraft(next); }}
+          onClose={() => { if (!tour) setFiltersOpen(false); }}
+          onApply={() => {
+            if (tour) return;
+            setApplied(draft);
+            setFiltersOpen(false);
+          }}
           onClear={() => {
+            if (tour) return;
             setDraft(emptyDiscoverFilters);
             setApplied(emptyDiscoverFilters);
             if (phone) setDiscoverKind("all");

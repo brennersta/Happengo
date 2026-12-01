@@ -24,7 +24,7 @@ test("prompts for a comment name, then saves it before posting the first comment
       id: "comment", authorDisplayName: "Ana Sá", body: "See you there!", createdAt: "2026-12-01T10:00:00Z",
     } } as never;
   });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } } });
   client.setQueryData(["my-profile"], profile);
   let renderer!: ReactTestRenderer;
   try {
