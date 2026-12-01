@@ -39,6 +39,11 @@ internal static class ProductionConfiguration
             throw new InvalidOperationException(
                 $"Authentication:Authority must be configured outside Development ({environment.EnvironmentName}). The development placeholder is not an issuer.");
         }
+
+        if (string.IsNullOrWhiteSpace(configuration["Storage:AccountName"]))
+        {
+            throw new InvalidOperationException($"Storage:AccountName must be configured outside Development ({environment.EnvironmentName}).");
+        }
     }
 
     private static bool IsDevelopmentDatabase(string connectionString)

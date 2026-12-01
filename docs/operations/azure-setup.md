@@ -22,6 +22,12 @@
 4. Hosted Expo builds default to `EXPO_PUBLIC_API_URL=https://api.happengo.app`. See `apps/mobile/.env.example` for all three public `EXPO_PUBLIC_AUTH0_*` settings and how to use localhost for local development. GitHub Pages uses demo mode and mock data, with Auth0 sign-in disabled.
 5. Open Discover in the API-backed build, sign in, and check event creation and reads. Review per-client rate limiting before broader rollout. The template leaves trusted forwarding disabled until the ingress proxy ranges are verified and configured. Behind ingress, the app may see proxy IPs instead of client IPs.
 
+## Event cover storage
+
+Before deploying an API image with event covers, make sure `happengo-api` has `Storage__AccountName=happengomedia` and `Storage__PhotosContainer=event-photos`. Bicep passes both to the app. Production and Staging require the account name at startup. The existing private container and the app's managed identity provide access. The app needs **Storage Blob Data Contributor** and **Storage Blob Delegator** on the storage account.
+
+The browser uploads directly to Blob Storage. Keep the existing Blob CORS configuration for `https://happengo.app`. To test uploads from local web against Azure, add that specific origin in the storage account portal. Without a configured account, the development API uses an in-memory storage double. The Pages demo previews photos locally for the current session.
+
 ## Custom domain and sign-in
 
 - The deployment workflow reads the named Container App's current binding and passes the managed certificate name into Bicep. Keep the direct CNAME pointing at the generated hostname and keep the Azure domain verification TXT record. For a fresh environment, apply Bicep separately with `bootstrap=true`, run the migration job, then apply with `bootstrap=false` to enable external ingress. Bind the custom domain and issue a CNAME-validated managed certificate in the Azure portal before using the workflow. For direct Bicep redeploys targeting the existing environment, pass the managed certificate resource name as `apiManagedCertificateName`.

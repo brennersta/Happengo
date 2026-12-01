@@ -14,7 +14,8 @@ import { formatEventTime } from "@/events/mapEvents";
 import { useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
 import { MapPopup } from "@/navigation/MapPopup";
-import { Chip, CoverPlaceholder, GradientButton } from "@/theme/ui";
+import { Chip, GradientButton } from "@/theme/ui";
+import { EventCoverImage } from "@/events/EventCoverImage";
 
 type EventPeriod = "upcoming" | "past";
 
@@ -101,7 +102,7 @@ export default function MyEventsScreen() {
                 <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={t("discover.openDetails", { title: item.title })}
                   onPress={() => router.push({ pathname: "/events/[id]", params: { id: item.id } })}
                   style={[styles.card, { width: cardWidth }, ended && styles.past, cancelled && styles.cancelled]}>
-                  <View style={styles.cover}><CoverPlaceholder tag={item.tags[0]} /></View>
+                  <View style={styles.cover}><EventCoverImage uri={item.coverPhotoUrl} tag={item.tags[0]} onExpired={() => void eventsQuery.refetch()} /></View>
                   <View style={styles.cardBody}>
                     <View style={styles.heading}>
                       <Text style={[styles.eventTitle, ended && styles.pastTitle]}>{item.title}</Text>

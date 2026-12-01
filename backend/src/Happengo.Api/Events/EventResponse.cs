@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Happengo.Api.Friends;
 using Happengo.Api.Infrastructure.Persistence;
+using Happengo.Api.Media;
 using Microsoft.EntityFrameworkCore;
 
 namespace Happengo.Api.Events;
@@ -25,7 +26,8 @@ public sealed record EventResponse(
     string? ShareToken,
     IReadOnlyList<string>? InvitedFriendTags,
     DateTimeOffset? CancelledAt,
-    FriendsGoingResponse? FriendsGoing);
+    FriendsGoingResponse? FriendsGoing,
+    string? CoverPhotoUrl);
 
 public sealed record EventMapResponse(
     IReadOnlyList<EventResponse> Items,
@@ -42,7 +44,8 @@ internal static class EventMapping
         NodaTime.Instant now,
         int attendingCount,
         IReadOnlyList<string>? invitedFriendTags = null,
-        FriendsGoingResponse? friendsGoing = null) =>
+        FriendsGoingResponse? friendsGoing = null,
+        string? coverPhotoUrl = null) =>
         new(
             e.Id,
             e.Title,
@@ -65,7 +68,8 @@ internal static class EventMapping
             // and are still absent as values for other readers.
             InvitedFriendTags: viewerId is not null && e.OwnerId == viewerId ? invitedFriendTags ?? [] : null,
             CancelledAt: e.CancelledAt?.ToDateTimeOffset(),
-            FriendsGoing: friendsGoing);
+            FriendsGoing: friendsGoing,
+            CoverPhotoUrl: coverPhotoUrl);
 
     public static async Task<EventResponse[]> ToResponsesAsync(
         this IReadOnlyList<Event> events,
@@ -73,6 +77,7 @@ internal static class EventMapping
         Guid? viewerId,
         NodaTime.Instant now,
         IReadOnlyDictionary<Guid, int> counts,
+        IEventPhotoStorage storage,
         CancellationToken cancellationToken)
     {
         var ownedIds = events
@@ -112,8 +117,9 @@ internal static class EventMapping
                             .ToArray()));
         }
 
-        return events
-            .Select(e => e.ToResponse(
+        var expiresAt = DateTimeOffset.UtcNow.AddHours(1);
+        return await Task.WhenAll(events
+            .Select(async e => e.ToResponse(
                 viewerId,
                 now,
                 counts.GetValueOrDefault(e.Id),
@@ -122,7 +128,9 @@ internal static class EventMapping
                     : null,
                 viewerId is null
                     ? null
-                    : friendsGoing.GetValueOrDefault(e.Id) ?? new FriendsGoingResponse(0, [])))
-            .ToArray();
+                    : friendsGoing.GetValueOrDefault(e.Id) ?? new FriendsGoingResponse(0, []),
+                e.CoverBlobName is { } name
+                    ? (await storage.CreateReadUrlAsync(name, expiresAt, cancellationToken)).AbsoluteUri
+                    : null)));
     }
 }

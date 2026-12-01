@@ -39,6 +39,7 @@ function createFixtures(now: Date): EventResponse[] {
     isOwner: false,
     attendingCount: 0,
     friendsGoing: null,
+    coverPhotoUrl: null,
     invitedFriendTags: null,
     cancelledAt: null,
     longitude: tallinn.longitude,
@@ -194,6 +195,7 @@ export function createDemoEvent(request: CreateEventRequest, now = new Date()): 
     isOwner: true,
     attendingCount: 1,
     friendsGoing: null,
+    coverPhotoUrl: null,
     invitedFriendTags: request.visibility === "friends_only" ? [...(request.invitedFriendTags ?? [])] : [],
     cancelledAt: null,
     longitude: request.longitude,
@@ -332,6 +334,13 @@ function updateDemoAttendingCount(eventId: string, attendingCount: number): void
     const event = fixtures[fixtureIndex];
     if (event) fixtures[fixtureIndex] = { ...event, attendingCount };
   }
+}
+
+export function setDemoEventCover(id: string, coverPhotoUrl: string | null): EventResponse | null {
+  const event = [...demoEvents, ...fixtures].find((item) => item.id === id && item.isOwner);
+  if (!event || event.cancelledAt || hasEnded(event.endAt, new Date())) return null;
+  event.coverPhotoUrl = coverPhotoUrl;
+  return getEvent(id);
 }
 
 export function getEvent(id: string, now = new Date()): EventResponse | null {

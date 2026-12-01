@@ -21,6 +21,9 @@ import { DateTimeField } from "@/events/DateTimeField";
 import { calendarDaysBetween, defaultEventSchedule, followStartDate } from "@/events/eventSchedule";
 import { draftFromSchedule, freshStartNow, replaceEnd, replaceStart, selectDuration, selectScheduleLater, selectStartNow } from "@/events/whenPreset";
 import { EventTimingChoices } from "@/events/EventTimingChoices";
+import { EventCoverImage } from "@/events/EventCoverImage";
+import { pickCover, saveCover, type PreparedCover } from "@/events/coverPhoto";
+import { setDemoEventCover } from "@/mocks/contract";
 import { uniqueFriendTags } from "@/friends/friendTags";
 import type { components } from "@happengo/api-client";
 import { EVENT_TAGS, type EventTag } from "@/map/markerStyle";
@@ -124,6 +127,11 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
   const [validationError, setValidationError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<"signInRequired" | "createError" | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [cover, setCover] = useState<PreparedCover | null>();
+  const [pickingCover, setPickingCover] = useState(false);
+  const [savingCover, setSavingCover] = useState(false);
+  const [coverError, setCoverError] = useState(false);
+  const coverUri = cover === undefined ? event?.coverPhotoUrl : cover?.uri;
   const isDemo = mocksEnabled();
   const friendsQuery = useQuery({
     queryKey: ["friends"],
@@ -134,6 +142,19 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
     },
   });
   const friendTags = uniqueFriendTags(friendsQuery.data ?? []);
+
+  async function chooseCover() {
+    setCoverError(false);
+    setPickingCover(true);
+    try {
+      const photo = await pickCover();
+      if (photo) setCover(photo);
+    } catch {
+      setCoverError(true);
+    } finally {
+      setPickingCover(false);
+    }
+  }
 
   async function chooseMapLocation(next: LngLat) {
     const sequence = ++locationSequence.current;
@@ -238,9 +259,24 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
         setSubmitError("createError");
         return;
       }
+      let savedEvent = data;
+      let photoFailed = false;
+      if (cover !== undefined && (cover !== null || event?.coverPhotoUrl)) {
+        setSavingCover(true);
+        try {
+          savedEvent = isDemo
+            ? setDemoEventCover(data.id, cover?.uri ?? null) ?? data
+            : await saveCover(data.id, cover);
+        } catch {
+          photoFailed = true;
+        } finally {
+          setSavingCover(false);
+        }
+      }
+      queryClient.setQueryData(["event", data.id], savedEvent);
       await queryClient.invalidateQueries({ queryKey: ["discover-events"] });
       await queryClient.invalidateQueries({ queryKey: ["my-events"] });
-      router.replace({ pathname: "/events/[id]", params: { id: data.id } });
+      router.replace({ pathname: "/events/[id]", params: { id: data.id, ...(photoFailed ? { coverError: "1" } : {}) } });
     } catch {
       setSubmitError("createError");
     } finally {
@@ -285,6 +321,17 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
           <View style={[styles.card, wide && styles.cardSide]}>
             <Field label={t("createEvent.titleLabel")} value={title} onChangeText={setTitle} maxLength={200} />
             <Field label={t("createEvent.descriptionLabel")} value={description} onChangeText={setDescription} multiline maxLength={4000} />
+            <View style={styles.coverSection}>
+              <Text style={styles.label}>{t("coverPhoto.label")}</Text>
+              {coverUri ? <View style={styles.coverPreview}><EventCoverImage uri={coverUri} tag={tags[0]} /></View> : null}
+              <GradientButton label={t(coverUri ? "coverPhoto.replace" : "coverPhoto.choose")}
+                disabled={submitting || pickingCover} busy={pickingCover} onPress={() => void chooseCover()} />
+              {coverUri ? <Pressable accessibilityRole="button" disabled={pickingCover || submitting} onPress={() => { setCover(null); setCoverError(false); }}>
+                <Text style={styles.backText}>{t("coverPhoto.remove")}</Text>
+              </Pressable> : null}
+              {coverError ? <Text accessibilityRole="alert" style={styles.error}>{t("coverPhoto.pickError")}</Text> : null}
+              {savingCover ? <Text accessibilityLiveRegion="polite" style={styles.helper}>{t("coverPhoto.saving")}</Text> : null}
+            </View>
             <EventTimingChoices
               choice={whenDraft.choice}
               duration={whenDraft.duration}
@@ -415,7 +462,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
           label={submitLabel}
           onPress={() => void submit()}
           busy={submitting}
-          disabled={Boolean(blocker) || submitting}
+          disabled={Boolean(blocker) || submitting || pickingCover}
           accessibilityLabel={blockerText ? `${submitLabel}. ${blockerText}` : submitLabel}
           accessibilityState={{ disabled: Boolean(blocker) || submitting }}
         />
@@ -484,6 +531,8 @@ function SelectField({ label, selected, helper, options, onChange }: {
 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
+    coverSection: { gap: 8 },
+    coverPreview: { height: 150, borderRadius: 12, overflow: "hidden" },
     inviteTags: { gap: 8 },
     fill: { flex: 1, minHeight: 0, backgroundColor: "transparent" },
     content: { padding: 20, paddingBottom: 16, gap: 14, width: "100%", maxWidth: 1100, alignSelf: "center" },

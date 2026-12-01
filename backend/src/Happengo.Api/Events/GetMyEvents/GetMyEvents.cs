@@ -1,3 +1,4 @@
+using Happengo.Api.Media;
 using Happengo.Api.Attendance;
 using Happengo.Api.Infrastructure;
 using Happengo.Api.Infrastructure.Auth;
@@ -30,6 +31,7 @@ internal static class GetMyEvents
         HappengoDbContext db,
         ViewerContext viewerContext,
         IClock clock,
+        IEventPhotoStorage storage,
         CancellationToken cancellationToken)
     {
         if (viewerContext.Viewer.UserId is not Guid userId)
@@ -55,7 +57,7 @@ internal static class GetMyEvents
         if (truncated) rows.RemoveAt(rows.Count - 1);
 
         var counts = await AttendanceAccess.AttendingCountsAsync(db, rows.Select(e => e.Id).ToArray(), cancellationToken);
-        var items = await rows.ToResponsesAsync(db, userId, now, counts, cancellationToken);
+        var items = await rows.ToResponsesAsync(db, userId, now, counts, storage, cancellationToken);
         return TypedResults.Ok(new EventMapResponse(items, EventQueries.MapResultLimit, truncated));
     }
 }

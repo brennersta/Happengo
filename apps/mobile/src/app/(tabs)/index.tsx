@@ -32,7 +32,8 @@ import { LanguageSwitch } from "@/i18n/LanguageSwitch";
 import { brandChipPaddingX, brandChipPaddingY, chromeMotion, chromeRevealDelayMs, controlEdge, discoverChromeHidden, discoverCreateLabelFits, discoverFrame, discoverSearchCollapsed, phoneFilterBadgeVisible, phoneLayoutWidth, phoneMapChrome, safeEdge } from "@/map/discoverChrome";
 import { useTheme, useThemedStyles, wordmarkVariant } from "@/theme/ThemeProvider";
 import { wideLayoutWidth, type Palette } from "@/theme/theme";
-import { Chip, CoverPlaceholder, GradientButton, GradientHeader } from "@/theme/ui";
+import { Chip, GradientButton, GradientHeader } from "@/theme/ui";
+import { EventCoverImage } from "@/events/EventCoverImage";
 import { useAnchorRef, useTourAnchor } from "@/tour/tourAnchors";
 import { tourSession } from "@/tour/tourSession";
 import { exampleEvent, tourEventSet, tourFilters, tourPresentation } from "@/tour/tourDemo";
@@ -575,7 +576,7 @@ export default function DiscoverScreen() {
                   {items.map((item, index) => (
                     <View key={`${item.kind}:${item.value.id}`} ref={index === 0 ? listItemAnchor : undefined} collapsable={false} testID={index === 0 ? "tour-listItem" : undefined}>
                       {item.kind === "event"
-                        ? <EventCard event={item.value} now={now} onPress={() => router.push({ pathname: "/events/[id]", params: { id: item.value.id } })} />
+                        ? <EventCard event={item.value} now={now} onExpired={tour ? undefined : () => void activeQuery.refetch()} onPress={() => router.push({ pathname: "/events/[id]", params: { id: item.value.id } })} />
                         : <IncidentCard incident={item.value} onPress={() => router.push({ pathname: "/incidents/[id]" as never, params: { id: item.value.id } })} />}
                     </View>
                   ))}
@@ -611,7 +612,7 @@ export default function DiscoverScreen() {
   );
 }
 
-function EventCard({ event, now, onPress }: { event: MapEvent; now: number; onPress: () => void }) {
+function EventCard({ event, now, onPress, onExpired }: { event: MapEvent; now: number; onPress: () => void; onExpired?: () => void }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -621,7 +622,7 @@ function EventCard({ event, now, onPress }: { event: MapEvent; now: number; onPr
   return (
     <View style={styles.card}>
       <View style={styles.cardRow}>
-        <View style={styles.thumb}><CoverPlaceholder tag={event.tags[0]} /></View>
+        <View style={styles.thumb}><EventCoverImage uri={event.coverPhotoUrl} tag={event.tags[0]} onExpired={onExpired} /></View>
         <View style={styles.cardBody}>
           <View style={styles.titleRow}>
             <Text numberOfLines={1} style={styles.cardTitle}>{event.title}</Text>

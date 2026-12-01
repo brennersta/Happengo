@@ -84,6 +84,8 @@ var commonEnv = [
   { name: 'Database__UseManagedIdentity', value: 'true' }
   { name: 'Authentication__Authority', value: authAuthority }
   { name: 'Authentication__Audience', value: authAudience }
+  { name: 'Storage__AccountName', value: 'happengomedia' }
+  { name: 'Storage__PhotosContainer', value: 'event-photos' }
 ]
 var moderatorEnv = [for (id, i) in moderatorUserIds: {
   name: 'Moderation__ModeratorUserIds__${i}'

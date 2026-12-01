@@ -1,4 +1,5 @@
 using Happengo.Api.Infrastructure.Persistence;
+using Happengo.Api.Media;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Hosting;
@@ -23,6 +24,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public PostGisFixture Database { get; } = new();
 
     public MutableClock Clock { get; } = new(TestData.Now);
+    internal InMemoryEventPhotoStorage Photos { get; } = new();
 
     public async Task InitializeAsync()
     {
@@ -39,6 +41,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     public async Task ResetAsync()
     {
         Clock.Set(TestData.Now);
+        Photos.Clear();
         await using var scope = Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<HappengoDbContext>();
         await db.Database.ExecuteSqlRawAsync(
@@ -75,6 +78,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             services.RemoveAll<HappengoDbContext>();
             services.RemoveAll<IDbContextOptionsConfiguration<HappengoDbContext>>();
             services.RemoveAll<IClock>();
+            services.RemoveAll<IEventPhotoStorage>();
+            services.AddSingleton<IEventPhotoStorage>(Photos);
 
             services.AddDbContext<HappengoDbContext>(options =>
                 options.UseHappengo(Database.ConnectionString));
