@@ -11,7 +11,7 @@ import { AddressSearch } from "@/geocoding/AddressSearch";
 import type { GeocodePlace } from "@/geocoding/photon";
 import { discoverQuery, emptyDiscoverFilters, type DiscoverFilters } from "@/events/discoverFilters";
 import { localTimeZone } from "@/events/createEventForm";
-import { attendanceView } from "@/events/attendanceCopy";
+import { attendanceCountsMessage, attendanceView } from "@/events/attendanceCopy";
 import { displayAddress } from "@/events/displayAddress";
 import { isHappeningNow } from "@/events/liveState";
 import { bboxForBounds, formatEventTime, type MapEvent } from "@/events/mapEvents";
@@ -85,6 +85,7 @@ export default function DiscoverScreen() {
   const tourActive = useSyncExternalStore(tourSession.subscribe, tourSession.isActive, () => false);
   const tourStep = useSyncExternalStore(tourSession.subscribe, tourSession.getStep, () => null);
   const tour = tourPresentation(tourStep);
+  const [exampleLabelWidth, setExampleLabelWidth] = useState(0);
   const pinPoint = useSyncExternalStore(discoverMapStore.subscribe, () => discoverMapStore.getSnapshot().pinPoint, () => null);
   const lastView = useRef<(SavedMapView & { orientation?: Pick<MapCamera, "bearing" | "pitch"> }) | null>(null);
   const mapAnchor = useAnchorRef();
@@ -532,7 +533,9 @@ export default function DiscoverScreen() {
           }}>
             {initialView ? null : <View style={styles.mapLoading}><ActivityIndicator /></View>}
             {tourStep === "pins" && tourData?.isExample && pinPoint ? (
-              <Text pointerEvents="none" style={[styles.tourExampleLabel, { left: pinPoint.x - 29, top: pinPoint.y - 49 }]}>
+              <Text pointerEvents="none" testID="tour-example-label"
+                onLayout={({ nativeEvent }) => setExampleLabelWidth(nativeEvent.layout.width)}
+                style={[styles.tourExampleLabel, { left: pinPoint.x - exampleLabelWidth / 2, top: pinPoint.y - 49, opacity: exampleLabelWidth ? 1 : 0 }]}>
                 {t("tour.example")}
               </Text>
             ) : null}
@@ -638,7 +641,7 @@ function EventCard({ event, now, onPress, onExpired }: { event: MapEvent; now: n
           </View>
           <Text style={styles.meta}>{formatEventTime(event, t("localeCode"))}</Text>
           <Text numberOfLines={1} style={styles.meta}>{address ?? t("discover.addressUnavailable")}</Text>
-          <Text style={styles.meta}>{t("eventDetail.attendingCount", { count: attendance.attendingCount })}</Text>
+          <Text style={styles.meta}>{attendanceCountsMessage(t, event)}</Text>
           {attendance.friendsGoing ? (
             <View accessibilityRole="text" accessibilityLabel={t("discover.friendsGoingBadge", { count: attendance.friendsGoing.count })} style={styles.friendsBadge}>
               <Ionicons name="people-outline" size={13} color={theme.primaryText} />
@@ -822,7 +825,7 @@ function useReduceMotion() {
 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
-    tourExampleLabel: { position: "absolute", width: 58, textAlign: "center", paddingVertical: 2, borderRadius: 5, backgroundColor: theme.surface, color: theme.ink, fontSize: 14, lineHeight: 20, fontWeight: "700" },
+    tourExampleLabel: { position: "absolute", textAlign: "center", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5, backgroundColor: theme.surface, color: theme.ink, fontSize: 14, lineHeight: 20, fontWeight: "700" },
   screen: { flex: 1, backgroundColor: "transparent" },
   body: { flex: 1, flexDirection: "row" },
   mapPane: { flex: 1 },
@@ -851,7 +854,7 @@ function createStyles(theme: Palette) {
   segmentButton: { width: 40, height: 42, alignItems: "center", justifyContent: "center" },
   segmentOn: { backgroundColor: theme.primary },
   iconButton: { width: 42, height: 42, borderRadius: 12, backgroundColor: theme.surface, alignItems: "center", justifyContent: "center", ...theme.shadow },
-  badge: { position: "absolute", top: -4, right: -4, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: theme.primary, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 },
+  badge: { position: "absolute", top: -4, right: -4, minWidth: 22, minHeight: 22, borderRadius: 12, backgroundColor: theme.primary, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 },
   badgeText: { color: theme.onPrimary, fontSize: 14, lineHeight: 20, fontWeight: "700" },
   createWrap: { ...theme.shadow, borderRadius: 12 },
   createMenu: { width: 260, maxWidth: "100%", alignSelf: "flex-end", padding: 12, gap: 10, borderRadius: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.line, ...theme.shadow },

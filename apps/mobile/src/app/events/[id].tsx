@@ -1,20 +1,19 @@
 import type { ReactNode } from "react";
-import { useState } from "react";
-import { ActivityIndicator, Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useScreenActive } from "@/navigation/useScreenActive";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import * as ExpoLinking from "expo-linking";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { fetchClient } from "@/api/client";
 import { useSignedIn } from "@/auth/useSignedIn";
 import { InlineSignIn } from "@/auth/InlineSignIn";
 import { mocksEnabled } from "@/mocks/config";
-import { attendanceView, friendsGoingMessage } from "@/events/attendanceCopy";
+import { attendanceCountsMessage, attendanceView, friendsGoingMessage } from "@/events/attendanceCopy";
 import { detailFacts } from "@/events/detailFacts";
 import { displayAddress } from "@/events/displayAddress";
-import { isHappeningNow } from "@/events/liveState";
+import { hasEnded, isHappeningNow } from "@/events/liveState";
 import { formatEventTime } from "@/events/mapEvents";
 import { formatRelativeRequestTime } from "@/events/relativeRequestTime";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
@@ -22,6 +21,9 @@ import type { Palette } from "@/theme/theme";
 import { MapPopup, usePopupSheet } from "@/navigation/MapPopup";
 import { Chip, GradientButton } from "@/theme/ui";
 import { EventCoverImage } from "@/events/EventCoverImage";
+import { eventShareUrl } from "@/events/eventShareUrl";
+import { getSessionVersion } from "@/auth/auth0";
+import { Toast, useToast } from "@/theme/Toast";
 import { EventComments } from "@/events/EventComments";
 import { ReportAction } from "@/reports/ReportAction";
 
@@ -35,6 +37,9 @@ export default function EventDetailScreen() {
   const queryClient = useQueryClient();
   const { id, coverError, shareToken } = useLocalSearchParams<{ id: string; coverError?: string; shareToken?: string }>();
   const signedIn = useSignedIn().data === true;
+  const { toast, showToast } = useToast();
+  const shareTokens = useRef(new Map<string, string>());
+  const [sharing, setSharing] = useState(false);
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const isDemo = mocksEnabled();
   const eventQuery = useQuery({
@@ -73,6 +78,28 @@ export default function EventDetailScreen() {
       return data;
     },
   });
+  async function refreshParticipation() {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["event", id] }),
+      queryClient.invalidateQueries({ queryKey: ["event-attendance", id] }),
+      queryClient.invalidateQueries({ queryKey: ["discover-events"] }),
+      queryClient.invalidateQueries({ queryKey: ["my-events"] }),
+    ]);
+  }
+
+  const interestMutation = useMutation({
+    mutationFn: async (marked: boolean) => {
+      const options = { params: { path: { eventId: id }, query: { shareToken } } };
+      const { response } = await (marked
+        ? fetchClient.PUT("/v1/events/{eventId}/interest", options)
+        : fetchClient.DELETE("/v1/events/{eventId}/interest", options));
+      if (!response.ok) throw new Error(response.statusText);
+    },
+    onSuccess: async (_, marked) => {
+      showToast(t(marked ? "eventDetail.interestMarked" : "eventDetail.interestRemoved"));
+      await refreshParticipation();
+    },
+  });
   const attendanceMutation = useMutation({
     mutationFn: async (action: { type: "join" } | { type: "cancel" } | { type: "approve" | "reject"; userId: string }) => {
       if (action.type === "join") {
@@ -101,13 +128,12 @@ export default function EventDetailScreen() {
       if (error || !data) throw new Error(response.statusText);
       return data;
     },
-    onSuccess: async () => {
+    onSuccess: async (result, action) => {
+      if (action.type === "join" && result.status === "attending") showToast(t("eventDetail.attendanceConfirmed"));
+      if (action.type === "cancel") showToast(t("eventDetail.attendanceCancelled"));
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["event", id] }),
-        queryClient.invalidateQueries({ queryKey: ["event-attendance", id] }),
+        refreshParticipation(),
         queryClient.invalidateQueries({ queryKey: ["event-attendance-requests", id] }),
-        queryClient.invalidateQueries({ queryKey: ["discover-events"] }),
-        queryClient.invalidateQueries({ queryKey: ["my-events"] }),
       ]);
     },
   });
@@ -137,8 +163,52 @@ export default function EventDetailScreen() {
   const live = event ? !event.cancelledAt && isHappeningNow(event.startAt, event.endAt, new Date()) : false;
 
   async function shareEvent() {
-    const url = ExpoLinking.createURL(`/events/${id}`);
-    await Share.share({ message: url, url });
+    if (!event || sharing) return;
+    setSharing(true);
+    const unlisted = event.visibility === "unlisted";
+    async function resolveUrl() {
+      if (!event) throw new Error("Missing event");
+      let token = shareToken;
+      if (unlisted && event.isOwner) {
+        const cacheKey = `${getSessionVersion()}:${id}`;
+        token = shareTokens.current.get(cacheKey);
+        if (!token) {
+          const { data } = await fetchClient.GET("/v1/events/{eventId}/share-link", {
+            params: { path: { eventId: id } },
+          });
+          if (!data?.shareToken) throw new Error("Share link unavailable");
+          token = data.shareToken;
+          shareTokens.current.set(cacheKey, token);
+        }
+      }
+      return eventShareUrl({
+        id, visibility: event.visibility, token,
+        override: process.env.EXPO_PUBLIC_WEB_URL,
+        webOrigin: Platform.OS === "web" ? window.location.origin : undefined,
+        basePath: process.env.EXPO_BASE_URL,
+      });
+    }
+    try {
+      if (Platform.OS === "web") {
+        // Start the clipboard operation during the tap, before an owner token request resolves.
+        if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
+          await navigator.clipboard.write([new ClipboardItem({
+            "text/plain": resolveUrl().then((url) => new Blob([url], { type: "text/plain" })),
+          })]);
+        } else {
+          await navigator.clipboard.writeText(await resolveUrl());
+        }
+        showToast(t("eventDetail.shareCopied"), unlisted ? t("eventDetail.shareUnlisted") : undefined);
+      } else {
+        const url = await resolveUrl();
+        await Share.share({ message: Platform.OS === "ios" && unlisted ? t("eventDetail.shareUnlisted") : url, url });
+        if (unlisted) showToast(t("eventDetail.shareUnlisted"));
+      }
+    } catch {
+      showToast(t("eventDetail.shareError"));
+    } finally {
+      setSharing(false);
+    }
   }
 
   if (!active) return null;
@@ -174,7 +244,7 @@ export default function EventDetailScreen() {
               <Text style={styles.title}>{event.title}</Text>
               <View style={styles.titleActions}>
                 {live && !sheet ? <Text style={styles.live}>{t("discover.happeningNow")}</Text> : null}
-                <Pressable accessibilityRole="button" accessibilityLabel={t("eventDetail.share")} onPress={() => void shareEvent()} style={styles.iconButton}>
+                <Pressable accessibilityRole="button" accessibilityLabel={t("eventDetail.share")} disabled={sharing} onPress={() => void shareEvent()} style={styles.iconButton}>
                   <Ionicons name="share-outline" size={18} color={theme.ink} />
                 </Pressable>
               </View>
@@ -215,7 +285,7 @@ export default function EventDetailScreen() {
                   return <FactRow key={fact} icon="person-outline" label={t("eventDetail.host")} value={t("eventDetail.hostedByYou")} />;
                 }
                 if (fact === "attendees") {
-                  return <FactRow key={fact} icon="people-outline" label={t("eventDetail.attendees")} value={t("eventDetail.attendingCount", { count: attendance?.attendingCount ?? 0 })} />;
+                  return <FactRow key={fact} icon="people-outline" label={t("eventDetail.attendees")} value={attendanceCountsMessage(t, event)} />;
                 }
                 return (
                   <FactRow
@@ -256,7 +326,7 @@ export default function EventDetailScreen() {
             ) : event.cancelledAt ? null : (signedIn || isDemo) ? (
               <View style={styles.attendance}>
                 {attendanceQuery.isLoading ? <ActivityIndicator /> : null}
-                {attendanceQuery.isError || attendanceMutation.isError ? <Text accessibilityRole="alert" style={styles.error}>{t("eventDetail.actionError")}</Text> : null}
+                {attendanceQuery.isError || attendanceMutation.isError || interestMutation.isError ? <Text accessibilityRole="alert" style={styles.error}>{t("eventDetail.actionError")}</Text> : null}
                 {attendanceQuery.data?.status === "attending" ? (
                   <>
                     <View style={styles.attending}><Text style={styles.attendingText}>{t("eventDetail.attendingCheck")}</Text></View>
@@ -269,8 +339,17 @@ export default function EventDetailScreen() {
                 ) : attendanceQuery.data?.status === "rejected" || attendanceQuery.data?.status === "cancelled" ? (
                   <Text style={styles.meta}>{t(`eventDetail.attendance.${attendanceQuery.data.status}`)}</Text>
                 ) : (
-                  <GradientButton label={t(event.approvalMode === "open" ? "eventDetail.join" : "eventDetail.requestToJoin")} onPress={() => attendanceMutation.mutate({ type: "join" })} disabled={attendanceMutation.isPending} />
+                  <GradientButton label={t(event.approvalMode === "open" ? "eventDetail.join" : "eventDetail.requestToJoin")} onPress={() => attendanceMutation.mutate({ type: "join" })} disabled={attendanceMutation.isPending || interestMutation.isPending} />
                 )}
+                {!event.isOwner && !hasEnded(event.endAt, new Date()) && attendanceQuery.isSuccess
+                  && attendanceQuery.data.status !== "attending" ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={t(event.isInterested ? "eventDetail.unmarkInterest" : "eventDetail.markInterest")}
+                    accessibilityState={{ selected: event.isInterested }}
+                    disabled={interestMutation.isPending || attendanceMutation.isPending}
+                    onPress={() => interestMutation.mutate(!event.isInterested)}>
+                    <Text style={styles.link}>{t(event.isInterested ? "eventDetail.unmarkInterest" : "eventDetail.markInterest")}</Text>
+                  </Pressable>
+                ) : null}
               </View>
             ) : (
               <InlineSignIn message={t("auth.joinAndComment")} queryKeys={[["event", id], ["event-attendance", id], ["event-attendance-requests", id], ["event-comments", id]]} />
@@ -282,6 +361,7 @@ export default function EventDetailScreen() {
           </View>
         </ScrollView>
       )}
+      <Toast toast={toast} />
       {cancelConfirmOpen ? (
         <View accessibilityViewIsModal style={styles.modalScrim}>
           <View style={styles.confirmModal}>

@@ -18,6 +18,9 @@ import {
   getDemoAttendance,
   getDemoPendingRequests,
   getEvent,
+  getSharedDemoEvent,
+  revealDemoShareToken,
+  setDemoInterest,
   isValidListDateFilter,
   listEvents,
   listMyEvents,
@@ -140,9 +143,26 @@ export async function enableFetchMocks(): Promise<void> {
       return Response.json(listDemoFriends());
     }
 
+    const shared = path.match(/\/v1\/events\/shared\/([^/]+)$/);
+    if (shared?.[1] && request.method === "GET") {
+      const event = getSharedDemoEvent(shared[1]);
+      return event ? Response.json(event) : problem(404);
+    }
+    const share = path.match(/\/v1\/events\/([^/]+)\/share-link$/);
+    if (share?.[1] && request.method === "GET") {
+      const token = revealDemoShareToken(share[1]);
+      return token ? Response.json(token) : problem(404);
+    }
+    const interest = path.match(/\/v1\/events\/([^/]+)\/interest$/);
+    if (interest?.[1] && (request.method === "PUT" || request.method === "DELETE")) {
+      const body = request.method === "PUT" && request.body
+        ? await request.json() as { shareToken?: string } : undefined;
+      const status = setDemoInterest(interest[1], request.method === "PUT", body?.shareToken ?? url.searchParams.get("shareToken"));
+      return status === 204 ? new Response(null, { status }) : problem(status);
+    }
     const me = path.match(/\/v1\/events\/([^/]+)\/attendance\/me$/);
     if (request.method === "GET" && me?.[1]) {
-      const response = getDemoAttendance(me[1]);
+      const response = getDemoAttendance(me[1], url.searchParams.get("shareToken"));
       return response ? Response.json(response) : new Response(null, { status: 404 });
     }
     const requests = path.match(/\/v1\/events\/([^/]+)\/attendance\/requests$/);
