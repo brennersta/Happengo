@@ -31,18 +31,23 @@ test("signs in once in event detail and reveals Join without navigation", async 
   client.setQueryData(["profile-session"], false);
   client.setQueryData(["event", "example"], event);
   let renderer!: ReactTestRenderer;
+  jest.useFakeTimers();
   try {
     await act(async () => {
       renderer = create(<QueryClientProvider client={client}><EventDetailScreen /></QueryClientProvider>);
     });
     expect(renderer.root.findAllByType(SignInButton)).toHaveLength(1);
     expect(renderer.root.findAllByType(GradientButton).some((button) => button.props.label === "Join event")).toBe(false);
-    await act(async () => renderer.root.findByType(SignInButton).props.onSignedIn());
+    await act(async () => {
+      renderer.root.findByType(SignInButton).props.onSignedIn();
+      await jest.runOnlyPendingTimersAsync();
+    });
     expect(renderer.root.findAllByType(SignInButton)).toHaveLength(0);
     expect(renderer.root.findAllByType(GradientButton).some((button) => button.props.label === "Join event")).toBe(true);
     expect(mockNavigate).not.toHaveBeenCalled();
   } finally {
     await act(async () => renderer?.unmount());
     client.clear();
+    jest.useRealTimers();
   }
 });
