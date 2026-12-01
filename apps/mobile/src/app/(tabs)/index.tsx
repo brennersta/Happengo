@@ -528,7 +528,7 @@ export default function DiscoverScreen() {
           }}>
             {initialView ? null : <View style={styles.mapLoading}><ActivityIndicator /></View>}
             {tourStep === "pins" && tourData?.isExample && pinPoint ? (
-              <Text pointerEvents="none" style={[styles.tourExampleLabel, { left: pinPoint.x + 14, top: pinPoint.y - 28 }]}>
+              <Text pointerEvents="none" style={[styles.tourExampleLabel, { left: pinPoint.x - 29, top: pinPoint.y - 49 }]}>
                 {t("tour.example")}
               </Text>
             ) : null}
@@ -588,6 +588,7 @@ export default function DiscoverScreen() {
 
       {shownDrawer ? (
         <FilterDrawer
+          guided={Boolean(tour)}
           presentation={phone ? "sheet" : "drawer"}
           draft={tour ? tourFilters : draft}
           counts={tour ? tourEvents : countSource}
@@ -674,6 +675,7 @@ function discoverChromeProps() {
 }
 
 function FilterDrawer({
+  guided,
   presentation,
   draft,
   counts,
@@ -684,6 +686,7 @@ function FilterDrawer({
   onApply,
   onClear,
 }: {
+  guided: boolean;
   presentation: "drawer" | "sheet";
   draft: DiscoverFilters;
   counts: MapEvent[];
@@ -700,6 +703,7 @@ function FilterDrawer({
   const sheet = presentation === "sheet";
   const applyRef = useAnchorRef();
   useTourAnchor("apply", applyRef);
+  const scrollRef = useRef<ScrollView>(null);
   return (
     <View pointerEvents="auto" style={[styles.drawerScrim, sheet && styles.sheetScrim]} {...discoverChromeProps()}>
       <Pressable accessibilityLabel={t("discover.closeFilters")} style={styles.scrim} onPress={onClose} />
@@ -712,7 +716,7 @@ function FilterDrawer({
             </Pressable>
           </View>
         </GradientHeader>
-        <ScrollView style={styles.drawerScroll} contentContainerStyle={[styles.drawerBody, sheet && styles.sheetBody]}>
+        <ScrollView ref={scrollRef} style={styles.drawerScroll} contentContainerStyle={[styles.drawerBody, sheet && styles.sheetBody]}>
           {sheet && kind && onKind ? (
             <>
               <Text style={styles.section}>{t("discover.kindLabel")}</Text>
@@ -726,7 +730,9 @@ function FilterDrawer({
             </>
           ) : null}
           {sheet ? <LanguageSwitch /> : null}
-          <Text style={styles.section}>{t("discover.when")}</Text>
+          <Text style={styles.section} onLayout={guided ? (event) => {
+            scrollRef.current?.scrollTo({ y: Math.max(0, event.nativeEvent.layout.y - 8), animated: false });
+          } : undefined}>{t("discover.when")}</Text>
           <View style={styles.chips}>
             {(["now", "today", "weekend", "next7days"] as const).map((when) => (
               <Chip
@@ -805,7 +811,7 @@ function useReduceMotion() {
 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
-    tourExampleLabel: { position: "absolute", paddingHorizontal: 5, paddingVertical: 2, borderRadius: 5, backgroundColor: theme.surface, color: theme.ink, fontSize: 11, fontWeight: "700" },
+    tourExampleLabel: { position: "absolute", width: 58, textAlign: "center", paddingVertical: 2, borderRadius: 5, backgroundColor: theme.surface, color: theme.ink, fontSize: 11, fontWeight: "700" },
   screen: { flex: 1, backgroundColor: "transparent" },
   body: { flex: 1, flexDirection: "row" },
   mapPane: { flex: 1 },

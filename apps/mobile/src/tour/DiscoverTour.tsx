@@ -177,8 +177,11 @@ export function DiscoverTour() {
   };
   const bubbleWidth = Math.min(360, Math.max(220, width - safe.left - safe.right));
   const targetBox = target?.index === index ? target.box : null;
+  const mapHole = step.target === "map" && targetBox ? frameMapHole(targetBox, { width, height }) : null;
+  const useScreenEdge = mapHole && mapHole.y < safe.top + bubbleHeight + 12
+    && mapHole.y + mapHole.height + bubbleHeight + 12 > height - safe.bottom;
   const hole = !targetBox ? null : step.target === "map"
-    ? frameMapHole(targetBox, { width, height })
+    ? useScreenEdge ? holeFor({ x: 0, y: 0, width, height }, 0, { width, height }) : mapHole
     : holeFor(targetBox, spotlightPad(step.target), { width, height });
   const placement = hole
     ? placeBubble({ hole, screen: { width, height }, bubble: { width: bubbleWidth, height: bubbleHeight }, safe })
@@ -186,7 +189,9 @@ export function DiscoverTour() {
   const position = step.id === "apply" && hole && safe.top + bubbleHeight + 12 < hole.y
     ? { ...placement, y: safe.top }
     : placement;
-  const dim = theme.scheme === "dark" ? "rgba(0,0,0,0.78)" : "rgba(20,33,61,0.68)";
+  const dim = step.id === "apply"
+    ? "rgba(0,0,0,0.36)"
+    : theme.scheme === "dark" ? "rgba(0,0,0,0.78)" : "rgba(20,33,61,0.68)";
   const body = t(`tour.${step.id}`);
 
   return (
