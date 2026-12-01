@@ -10,6 +10,11 @@ internal static class HappengoRelationships
 {
     public static void Configure(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<Comments.Comment>().HasOne<Events.Event>().WithMany()
+            .HasForeignKey(row => row.EventId).OnDelete(DeleteBehavior.Cascade);
+        modelBuilder.Entity<Comments.Comment>().HasOne<Identity.User>().WithMany()
+            .HasForeignKey(row => row.AuthorUserId).OnDelete(DeleteBehavior.Restrict);
+
         modelBuilder.Entity<Events.Event>()
             .HasOne<Identity.User>()
             .WithMany()

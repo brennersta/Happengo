@@ -41,6 +41,7 @@ internal static class FeatureBoundaries
         "Happengo.Api.Attendance",
         "Happengo.Api.Friends",
         "Happengo.Api.Media",
+        "Happengo.Api.Comments",
         "Happengo.Api.Identity",
         "Happengo.Api.Incidents",
         "Happengo.Api.Reports",

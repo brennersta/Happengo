@@ -11,6 +11,7 @@ import {
   rotateDemoInvite,
 } from "./friends";
 import {
+  demoCommentResponse,
   cancelDemoAttendance,
   cancelDemoEvent,
   createDemoEvent,
@@ -27,7 +28,20 @@ import {
 } from "./contract";
 import { closeDemoIncident, createDemoIncident, getDemoIncident, listDemoIncidents, voteDemoIncident, type CreateIncident } from "./incidents";
 
+function commentResponse(request: Request, eventId: string, commentId?: string, body?: unknown) {
+  const result = demoCommentResponse(request.method, new URL(request.url), eventId, commentId, body);
+  return result.status === 204 ? new HttpResponse(null, { status: 204 })
+    : HttpResponse.json(result.data ?? { status: result.status }, { status: result.status });
+}
+
 export const handlers = [
+  http.get("/v1/events/:eventId/comments", ({ params, request }) => commentResponse(request, String(params.eventId))),
+  http.post("/v1/events/:eventId/comments", async ({ params, request }) => {
+    const { body } = await request.json() as { body?: unknown };
+    return commentResponse(request, String(params.eventId), undefined, body);
+  }),
+  http.delete("/v1/events/:eventId/comments/:commentId", ({ params, request }) =>
+    commentResponse(request, String(params.eventId), String(params.commentId))),
   http.post("/v1/reports", async ({ request }) => {
     const body = await request.json() as { targetType: string; targetId: string; reason: string };
     return HttpResponse.json({ ...body, createdAt: new Date().toISOString(), reportCount: 1, priorityReview: false }, { status: 201 });

@@ -1,0 +1,159 @@
+import { useState } from "react";
+import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "expo-router";
+import { useTranslation } from "react-i18next";
+import { fetchClient } from "@/api/client";
+import { useThemedStyles } from "@/theme/ThemeProvider";
+import type { Palette } from "@/theme/theme";
+import { Chip, GradientButton } from "@/theme/ui";
+import { commentBody, commentPhaseLabel } from "./commentCopy";
+
+const path = "/v1/events/{eventId}/comments";
+
+export function EventComments({ eventId, shareToken, signedIn, participating, cancelled }: {
+  eventId: string;
+  shareToken?: string;
+  signedIn: boolean;
+  participating: boolean;
+  cancelled: boolean;
+}) {
+  const { t, i18n } = useTranslation();
+  const router = useRouter();
+  const styles = useThemedStyles(createStyles);
+  const client = useQueryClient();
+  const [draft, setDraft] = useState("");
+  const [confirmId, setConfirmId] = useState<string>();
+  const queryKey = ["event-comments", eventId, shareToken, signedIn] as const;
+  const comments = useInfiniteQuery({
+    queryKey,
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam, signal }) => {
+      const { data } = await fetchClient.GET(path, {
+        params: { path: { eventId }, query: { cursor: pageParam, shareToken } }, signal,
+      });
+      if (!data) throw new Error("comment-list");
+      return data;
+    },
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+  const post = useMutation({
+    mutationFn: async (body: string) => {
+      const { data } = await fetchClient.POST(path, { params: { path: { eventId }, query: { shareToken } }, body: { body } });
+      if (!data) throw new Error("comment-post");
+      return data;
+    },
+    onSuccess: async (comment) => {
+      await client.cancelQueries({ queryKey, exact: true });
+      const previous = comments.data;
+      if (previous?.pages.length) {
+        client.setQueryData(queryKey, {
+          ...previous,
+          pages: previous.pages.map((page, index) => index === 0 ? { ...page, items: [comment, ...page.items] } : page),
+        });
+      } else {
+        void client.invalidateQueries({ queryKey, exact: true });
+      }
+      setDraft("");
+    },
+  });
+  const remove = useMutation({
+    mutationFn: async (commentId: string) => {
+      const { response } = await fetchClient.DELETE("/v1/events/{eventId}/comments/{commentId}", {
+        params: { path: { eventId, commentId }, query: { shareToken } },
+      });
+      if (!response.ok) throw new Error("comment-delete");
+    },
+    onSuccess: async () => {
+      setConfirmId(undefined);
+      await client.invalidateQueries({ queryKey, exact: true });
+    },
+  });
+  const body = commentBody(draft);
+  const items = comments.data?.pages.flatMap((page) => page.items) ?? [];
+  const canPost = signedIn && participating && !cancelled;
+  const dateFormat = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
+
+  return <View style={styles.section}>
+    <Text accessibilityRole="header" style={styles.heading}>{t("comments.title")}</Text>
+    {canPost ? <View style={styles.composer}>
+      <TextInput accessibilityLabel={t("comments.placeholder")} placeholder={t("comments.placeholder")}
+        placeholderTextColor={styles.meta.color} value={draft} onChangeText={setDraft}
+        maxLength={1000} multiline editable={!post.isPending} style={styles.input} />
+      <GradientButton label={t("comments.post")} disabled={!body || post.isPending}
+        onPress={() => { if (body) post.mutate(body); }} />
+    </View> : <View style={styles.composer}>
+      <Text style={styles.meta}>{t(cancelled ? "comments.closed" : signedIn ? "comments.participate" : "comments.signIn")}</Text>
+      {!signedIn && !cancelled && <Action label={t("auth.goToSignIn")} onPress={() => router.push("/(tabs)/profile")} />}
+    </View>}
+    {post.isError && <Text accessibilityRole="alert" style={styles.error}>{t("comments.postError")}</Text>}
+    {comments.isError && <View>
+      <Text accessibilityRole="alert" style={styles.error}>{t("comments.listError")}</Text>
+      {!comments.hasNextPage && <Action label={t("comments.retry")} onPress={() => void comments.refetch()} />}
+    </View>}
+    {comments.isSuccess && items.length === 0 && <Text style={styles.meta}>{t("comments.empty")}</Text>}
+    {items.map((item) => {
+      const name = item.authorDisplayName || t("comments.guest");
+      return <View key={item.id} style={styles.item}>
+        <View style={styles.header}>
+          <CommentAvatar photo={item.authorPhotoUrl} name={name} />
+          <View style={styles.authorInfo}>
+            <Text style={styles.name}>{name}</Text>
+            <Text style={styles.meta}>{dateFormat.format(new Date(item.createdAt))}</Text>
+          </View>
+          <Chip label={t(commentPhaseLabel(item.phase))} />
+        </View>
+        <Text style={styles.body}>{item.body}</Text>
+        {item.canDelete && (confirmId === item.id ? <View style={styles.composer}>
+          <Text style={styles.meta}>{t("comments.confirm")}</Text>
+          {remove.isError && <Text accessibilityRole="alert" style={styles.error}>{t("comments.deleteError")}</Text>}
+          <View style={styles.actions}>
+            <Action label={t("comments.delete")} disabled={remove.isPending} onPress={() => remove.mutate(item.id)} />
+            <Action label={t("comments.keep")} disabled={remove.isPending} onPress={() => setConfirmId(undefined)} />
+          </View>
+        </View> : <Action label={t("comments.delete")} disabled={remove.isPending} onPress={() => {
+          remove.reset();
+          setConfirmId(item.id);
+        }} />)}
+      </View>;
+    })}
+    {comments.hasNextPage && <Action label={t("comments.older")} disabled={comments.isFetching}
+      onPress={() => void comments.fetchNextPage()} />}
+  </View>;
+}
+
+function Action({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+  const styles = useThemedStyles(createStyles);
+  return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={styles.action}>
+    <Text style={styles.actionText}>{label}</Text>
+  </Pressable>;
+}
+
+function CommentAvatar({ photo, name }: { photo: string | null; name: string }) {
+  const styles = useThemedStyles(createStyles);
+  const [failedPhoto, setFailedPhoto] = useState<string>();
+  const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0]).join("").toUpperCase();
+  return photo && photo !== failedPhoto
+    ? <Image source={{ uri: photo }} style={styles.avatar} onError={() => setFailedPhoto(photo)} />
+    : <View style={styles.avatar}><Text style={styles.name}>{initials}</Text></View>;
+}
+
+function createStyles(theme: Palette) {
+  return StyleSheet.create({
+    section: { borderTopWidth: 1, borderTopColor: theme.line, paddingTop: 16, gap: 12 },
+    heading: { color: theme.ink, fontSize: 20, fontWeight: "800" },
+    composer: { gap: 8 },
+    item: { backgroundColor: theme.surfaceMuted, borderRadius: 12, padding: 12, gap: 8 },
+    header: { flexDirection: "row", alignItems: "center", gap: 8 },
+    avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: theme.primarySubtle, alignItems: "center", justifyContent: "center" },
+    authorInfo: { flex: 1 },
+    name: { color: theme.ink, fontWeight: "700" },
+    meta: { color: theme.muted },
+    body: { color: theme.ink, lineHeight: 21 },
+    input: { borderWidth: 1, borderColor: theme.line, minHeight: 72, borderRadius: 10, padding: 10, color: theme.ink, textAlignVertical: "top" },
+    error: { color: theme.danger },
+    actions: { flexDirection: "row", gap: 16 },
+    action: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
+    actionText: { color: theme.primaryText, fontWeight: "700" },
+  });
+}

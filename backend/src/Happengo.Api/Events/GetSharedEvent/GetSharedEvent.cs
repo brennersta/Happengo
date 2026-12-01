@@ -32,7 +32,7 @@ internal static class GetSharedEvent
         HappengoDbContext db,
         ViewerContext viewerContext,
         IClock clock,
-        IEventPhotoStorage storage,
+        IEventPhotoStorage storage, ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
         if (!ShareToken.TryCanonicalize(token, out var canonical))
@@ -53,7 +53,7 @@ internal static class GetSharedEvent
 
         var viewer = viewerContext.Viewer;
         var counts = await AttendanceAccess.AttendingCountsAsync(db, [e.Id], cancellationToken);
-        var items = await new[] { e }.ToResponsesAsync(db, viewer.UserId, now, counts, storage, cancellationToken);
+        var items = await new[] { e }.ToResponsesAsync(db, viewer.UserId, now, counts, storage, loggerFactory, cancellationToken);
         return TypedResults.Ok(items[0]);
     }
 }

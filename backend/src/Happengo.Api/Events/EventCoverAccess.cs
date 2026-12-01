@@ -17,7 +17,7 @@ public static class EventCoverAccess
 
     public static async Task<EventResponse?> SetAsync(
         HappengoDbContext db, Guid id, Guid owner, string? previous, string? name,
-        Instant now, IEventPhotoStorage storage, CancellationToken cancellationToken)
+        Instant now, IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken cancellationToken)
     {
         var changed = await db.Events
             .Where(e => e.Id == id && e.OwnerId == owner && e.EndAt > now && e.CancelledAt == null && e.CoverBlobName == previous)
@@ -28,7 +28,7 @@ public static class EventCoverAccess
 
         var row = await db.Events.AsNoTracking().SingleAsync(e => e.Id == id, cancellationToken);
         var counts = await AttendanceAccess.AttendingCountsAsync(db, [id], cancellationToken);
-        var responses = await new[] { row }.ToResponsesAsync(db, owner, now, counts, storage, cancellationToken);
+        var responses = await new[] { row }.ToResponsesAsync(db, owner, now, counts, storage, loggerFactory, cancellationToken);
         return responses[0];
     }
 }

@@ -1,4 +1,5 @@
 using Happengo.Api.Infrastructure.Persistence;
+using Happengo.Api.Infrastructure.Auth;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
 
@@ -16,8 +17,28 @@ public sealed record EventAttendanceContext(
 
 public sealed record EventModerationSummary(Guid Id, string Title, string? Description, string Address, bool IsHidden);
 
+public sealed record ReadableEventContext(Guid OwnerId, Instant StartAt, Instant EndAt, Instant? CancelledAt);
+
 public static class EventAccess
 {
+    public static async Task<ReadableEventContext?> FindReadableAsync(
+        HappengoDbContext db, Guid eventId, Viewer viewer, Instant now, string? shareToken,
+        CancellationToken cancellationToken)
+    {
+        var events = db.Events.AsNoTracking().Where(row => row.Id == eventId);
+        var context = await Project(events.VisibleTo(db, viewer, now, EventReadScope.Direct))
+            .SingleOrDefaultAsync(cancellationToken);
+        if (context is not null || shareToken is null || !ShareToken.TryCanonicalize(shareToken, out var canonical))
+        {
+            return context;
+        }
+
+        return await Project(events.VisibleByShareToken(canonical, now)).SingleOrDefaultAsync(cancellationToken);
+
+        static IQueryable<ReadableEventContext> Project(IQueryable<Event> query) =>
+            query.Select(row => new ReadableEventContext(row.OwnerId, row.StartAt, row.EndAt, row.CancelledAt));
+    }
+
     public static Task<bool> IsReportableAsync(
         HappengoDbContext db,
         Guid eventId,

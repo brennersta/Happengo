@@ -77,7 +77,7 @@ internal static class EventMapping
         Guid? viewerId,
         NodaTime.Instant now,
         IReadOnlyDictionary<Guid, int> counts,
-        IEventPhotoStorage storage,
+        IEventPhotoStorage storage, ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
         var ownedIds = events
@@ -117,6 +117,7 @@ internal static class EventMapping
                             .ToArray()));
         }
 
+        var logger = loggerFactory.CreateLogger("Happengo.Api.Events.EventMapping");
         var expiresAt = DateTimeOffset.UtcNow.AddHours(1);
         return await Task.WhenAll(events
             .Select(async e => e.ToResponse(
@@ -130,7 +131,20 @@ internal static class EventMapping
                     ? null
                     : friendsGoing.GetValueOrDefault(e.Id) ?? new FriendsGoingResponse(0, []),
                 e.CoverBlobName is { } name
-                    ? (await storage.CreateReadUrlAsync(name, expiresAt, cancellationToken)).AbsoluteUri
+                    ? await ReadCoverAsync(name)
                     : null)));
+
+        async Task<string?> ReadCoverAsync(string name)
+        {
+            try
+            {
+                return (await storage.CreateReadUrlAsync(name, expiresAt, cancellationToken)).AbsoluteUri;
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            {
+                logger.LogWarning(exception, "Could not create an event cover read URL for {BlobName}.", name);
+                return null;
+            }
+        }
     }
 }

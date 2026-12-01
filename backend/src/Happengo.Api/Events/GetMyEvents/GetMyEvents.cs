@@ -31,7 +31,7 @@ internal static class GetMyEvents
         HappengoDbContext db,
         ViewerContext viewerContext,
         IClock clock,
-        IEventPhotoStorage storage,
+        IEventPhotoStorage storage, ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
         if (viewerContext.Viewer.UserId is not Guid userId)
@@ -57,7 +57,7 @@ internal static class GetMyEvents
         if (truncated) rows.RemoveAt(rows.Count - 1);
 
         var counts = await AttendanceAccess.AttendingCountsAsync(db, rows.Select(e => e.Id).ToArray(), cancellationToken);
-        var items = await rows.ToResponsesAsync(db, userId, now, counts, storage, cancellationToken);
+        var items = await rows.ToResponsesAsync(db, userId, now, counts, storage, loggerFactory, cancellationToken);
         return TypedResults.Ok(new EventMapResponse(items, EventQueries.MapResultLimit, truncated));
     }
 }

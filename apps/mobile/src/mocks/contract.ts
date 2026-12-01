@@ -479,3 +479,43 @@ function parseBbox(value: string | null): readonly [number, number, number, numb
   if (minLng > maxLng || minLat > maxLat) return null;
   return [minLng, minLat, maxLng, maxLat];
 }
+
+type DemoComment = import("@happengo/api-client").components["schemas"]["CommentResponse"];
+const demoComments = new Map<string, DemoComment[]>();
+
+export function demoCommentResponse(method: string, url: URL, eventId: string, commentId?: string, value?: unknown) {
+  const event = getEvent(eventId);
+  if (!event) return { status: 404 };
+  const existing = demoComments.get(eventId) ?? (eventId === "demo-event-1" ? [{
+    id: "demo-comment-1", eventId, authorUserId: "demo-comment-author", authorDisplayName: "Ana",
+    authorPhotoUrl: null, body: "See you there!", createdAt: event.startAt, phase: "during" as const, canDelete: false,
+  }] : []);
+  if (method === "GET") {
+    const limit = Number(url.searchParams.get("limit") ?? 20);
+    const cursor = url.searchParams.get("cursor");
+    const start = cursor ? existing.findIndex((item) => item.id === cursor) + 1 : 0;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 50 || (cursor && start === 0)) return { status: 400 };
+    const items = existing.slice(start, start + limit);
+    return { status: 200, data: { items, nextCursor: start + limit < existing.length ? items.at(-1)?.id : null } };
+  }
+  if (method === "DELETE") {
+    const comment = existing.find((item) => item.id === commentId);
+    if (!comment) return { status: 404 };
+    if (!comment.canDelete && !event.isOwner) return { status: 403 };
+    demoComments.set(eventId, existing.filter((item) => item.id !== commentId));
+    return { status: 204 };
+  }
+  if (event.cancelledAt) return { status: 409 };
+  if (!event.isOwner && getDemoAttendance(eventId)?.status !== "attending") return { status: 403 };
+  const body = typeof value === "string" ? value.trim() : "";
+  if (!body || body.length > 1000) return { status: 400 };
+  const createdAt = new Date().toISOString();
+  const comment: DemoComment = {
+    id: globalThis.crypto?.randomUUID?.() ?? `demo-comment-${Date.now()}-${Math.random()}`,
+    eventId, authorUserId: "demo-viewer", authorDisplayName: "Demo", authorPhotoUrl: null, body, createdAt,
+    phase: createdAt < event.startAt ? "before" : createdAt < event.endAt ? "during" : "after",
+    canDelete: true,
+  };
+  demoComments.set(eventId, [comment, ...existing]);
+  return { status: 201, data: comment };
+}

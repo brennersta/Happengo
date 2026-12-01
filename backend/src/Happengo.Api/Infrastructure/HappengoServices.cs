@@ -28,6 +28,7 @@ using Npgsql;
 using Azure.Identity;
 using Azure.Storage.Blobs;
 using Happengo.Api.Media;
+using Happengo.Api.Comments;
 
 namespace Happengo.Api.Infrastructure;
 
@@ -276,6 +277,7 @@ public static class HappengoServices
         CancelEvent.Map(v1);
         CreateEvent.Map(v1);
         AttendanceRoutes.Map(v1);
+        CommentRoutes.Map(v1);
         GetSharedEvent.Map(v1);
         GetEvent.Map(v1);
         IncidentRoutes.Map(v1);

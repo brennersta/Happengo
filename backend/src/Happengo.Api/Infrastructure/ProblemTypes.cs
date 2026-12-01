@@ -12,6 +12,7 @@ public static class ProblemTypes
     public const string InvalidEvent = "https://happengo.app/problems/invalid-event";
     public const string NotFound = "https://happengo.app/problems/not-found";
     public const string Unauthorized = "https://happengo.app/problems/unauthorized";
+    public const string InvalidComment = "https://happengo.app/problems/invalid-comment";
     public const string Forbidden = "https://happengo.app/problems/forbidden";
     public const string InvalidAttendance = "https://happengo.app/problems/invalid-attendance";
     public const string EventConflict = "https://happengo.app/problems/event-conflict";
