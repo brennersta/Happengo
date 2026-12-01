@@ -453,13 +453,13 @@ export default function DiscoverScreen() {
         ref={filtersAnchor}
         testID="tour-filters"
         accessibilityRole="button"
-        accessibilityLabel={filterBadge ? t("discover.filtersActive") : t("discover.filters")}
+        accessibilityLabel={activeCount ? t("discover.filtersCount", { count: activeCount }) : filterBadge ? t("discover.filtersActive") : t("discover.filters")}
         accessibilityState={{ expanded: filtersOpen }}
         onPress={() => setFiltersOpen(true)}
         style={styles.phoneIcon}
       >
         <Ionicons name="options-outline" size={22} color={theme.ink} />
-        {filterBadge ? <View style={styles.dot} /> : null}
+        {activeCount ? <View style={styles.badge}><Text style={styles.badgeText}>{activeCount}</Text></View> : filterBadge ? <View style={styles.dot} /> : null}
       </Pressable>
     </Animated.View>
   ) : null;
