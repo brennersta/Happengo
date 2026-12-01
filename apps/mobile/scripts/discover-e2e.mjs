@@ -360,6 +360,7 @@ async function captureCreate(page, options) {
     const later = await schedule.boundingBox();
     assert(later && later.height < 25, "Schedule for later wraps in the desktop form.");
   }
+  await page.locator('input[type="time"]').last().scrollIntoViewIfNeeded();
   await shot(page, `${options.prefix}-create.png`);
 }
 

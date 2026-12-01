@@ -21,6 +21,7 @@ export function MapPopup({ children, onClose, dialog }: { children: ReactNode; o
   const { width } = useWindowDimensions();
   const placement = mapPopupPlacement(width, Platform.OS === "web", dialog);
   const sheet = placement === "sheet";
+  const tourDialog = placement === "dialog" && dialog === "tour";
   const cardRef = useRef<ComponentRef<typeof View>>(null);
   const [drag, setDrag] = useState(0);
 
@@ -65,7 +66,7 @@ export function MapPopup({ children, onClose, dialog }: { children: ReactNode; o
 
   return (
     <View pointerEvents="box-none" style={[styles.host, Platform.OS === "web" && !sheet && styles.wideHost]} {...webData("mapPopup", "true")}>
-      <Pressable accessibilityLabel={t("popup.close")} onPress={close} style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrim }]} />
+      {!tourDialog && <Pressable accessibilityLabel={t("popup.close")} onPress={close} style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrim }]} />}
       <View
         ref={cardRef}
         style={[
@@ -75,7 +76,7 @@ export function MapPopup({ children, onClose, dialog }: { children: ReactNode; o
         ]}
         {...webData("popupPlacement", placement)} {...(Platform.OS === "web" ? { tabIndex: -1 as const } : {})}
       >
-        <View
+        {!tourDialog && <View
           accessibilityLabel={sheet ? t("popup.drag") : undefined}
           accessibilityRole={sheet ? "adjustable" : undefined}
           style={styles.handleRow}
@@ -85,8 +86,8 @@ export function MapPopup({ children, onClose, dialog }: { children: ReactNode; o
           <Pressable accessibilityLabel={t("popup.close")} accessibilityRole="button" onPress={close} style={styles.close}>
             <Ionicons name="close" size={22} color={theme.ink} />
           </Pressable>
-        </View>
-        <View style={placement === "dialog" && dialog === "tour" ? undefined : styles.body}>{children}</View>
+        </View>}
+        <View style={tourDialog ? undefined : styles.body}>{children}</View>
       </View>
     </View>
   );
