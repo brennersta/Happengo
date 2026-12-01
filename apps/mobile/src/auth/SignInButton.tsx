@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text } from "react-native";
+import { useRouter } from "expo-router";
+import { rememberReturnTo, takeReturnTo } from "./returnTo";
 import * as AuthSession from "expo-auth-session";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -16,6 +18,7 @@ export function SignInButton({ onSignedIn }: { onSignedIn?: () => void }) {
 }
 
 function Auth0SignInButton({ onSignedIn }: { onSignedIn?: () => void }) {
+  const router = useRouter();
   const { t } = useTranslation();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -60,6 +63,13 @@ function Auth0SignInButton({ onSignedIn }: { onSignedIn?: () => void }) {
         onPress={() => {
           setError(false);
           setProcessing(true);
+          if (Platform.OS === "web") {
+            try {
+              rememberReturnTo(window.sessionStorage, window.location.pathname + window.location.search);
+            } catch {
+              // The web popup can still sign in when storage is unavailable.
+            }
+          }
           void promptAsync().then(async (result) => {
             if (result.type === "error") {
               setError(true);
@@ -74,7 +84,18 @@ function Auth0SignInButton({ onSignedIn }: { onSignedIn?: () => void }) {
             const tokens = await exchangeAuthorizationCode(code, request.codeVerifier, request.redirectUri, config);
             await auth.establishSession(tokens);
             queryClient.setQueryData(["profile-session"], true);
+            let returnTo: string | undefined;
+            if (Platform.OS === "web") {
+              try {
+                returnTo = takeReturnTo(window.sessionStorage);
+              } catch {
+                // Storage may be unavailable in the browser.
+              }
+            }
             onSignedIn?.();
+            if (returnTo && returnTo !== window.location.pathname + window.location.search) {
+              router.replace(returnTo as Parameters<typeof router.replace>[0]);
+            }
           }).catch(() => setError(true)).finally(() => setProcessing(false));
         }}
         onFocus={focus.onFocus}

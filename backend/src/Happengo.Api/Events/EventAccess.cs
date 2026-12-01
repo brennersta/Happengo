@@ -21,6 +21,11 @@ public sealed record ReadableEventContext(Guid OwnerId, Instant StartAt, Instant
 
 public static class EventAccess
 {
+    // Hold the event row until the transaction completes so attendance and interest
+    // transitions for the same event cannot race.
+    public static Task LockForUpdateAsync(HappengoDbContext db, Guid eventId, CancellationToken ct) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM events WHERE id = {eventId} FOR UPDATE", ct);
+
     public static async Task<ReadableEventContext?> FindReadableAsync(
         HappengoDbContext db, Guid eventId, Viewer viewer, Instant now, string? shareToken,
         CancellationToken cancellationToken)
@@ -101,7 +106,7 @@ public static class EventAccess
         string? shareToken,
         CancellationToken cancellationToken)
     {
-        // Compare the hash only. The plaintext share token is not stored (PR #11).
+        // Compare the hash only.
         byte[]? tokenHash = null;
         if (!string.IsNullOrEmpty(shareToken) && ShareToken.TryCanonicalize(shareToken, out var canonical))
         {

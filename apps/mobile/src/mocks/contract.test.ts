@@ -2,6 +2,10 @@ import {
   cancelDemoEvent,
   editDemoEvent,
   getEvent,
+  getSharedDemoEvent,
+  requestDemoAttendance,
+  setDemoInterest,
+  unlistedEventId,
   listEvents,
   listMyEvents,
   resetDemoEvents,
@@ -44,4 +48,16 @@ test("demo cancellation stays visible in My Events and detail but leaves map dis
   expect(getEvent(studioEventId, now)?.cancelledAt).toBe(now.toISOString());
   expect(listMyEvents(now).items.find((event) => event.id === studioEventId)?.cancelledAt).toBe(now.toISOString());
   expect(listEvents("24.7,59.4,24.9,59.5", now).items.some((event) => event.id === studioEventId)).toBe(false);
+});
+
+test("demo interest requires an unlisted token and clears on open join", () => {
+  const token = "demo-unlisted-token";
+  expect(getEvent(unlistedEventId)).toBeNull();
+  expect(setDemoInterest(unlistedEventId, true)).toBe(404);
+  expect(setDemoInterest(unlistedEventId, true, token)).toBe(204);
+  expect(setDemoInterest(unlistedEventId, true, token)).toBe(204);
+  expect(getSharedDemoEvent(token)).toMatchObject({ isInterested: true, interestedCount: 1 });
+  expect(listMyEvents().items.some((event) => event.id === unlistedEventId)).toBe(false);
+  expect(requestDemoAttendance(unlistedEventId, token)?.status).toBe("attending");
+  expect(getSharedDemoEvent(token)).toMatchObject({ isInterested: false, interestedCount: 0 });
 });

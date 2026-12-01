@@ -707,8 +707,59 @@
           "Events"
         ],
         "summary": "Rotate an unlisted event\u0027s share link.",
-        "description": "Owner only. Returns the new plaintext token once; only its SHA-256 hash is stored. Rotation creates no attendance or invite grants.",
+        "description": "Owner only. Returns a new token and invalidates the previous link. Rotation creates no attendance or invite grants.",
         "operationId": "RotateEventShareLink",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotateShareLinkResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Reveal the current share link for an owned unlisted event.",
+        "description": "Owner only. Issues a token once if the event has no recoverable token.",
+        "operationId": "RevealEventShareLink",
         "parameters": [
           {
             "name": "eventId",
@@ -878,6 +929,144 @@
           },
           "404": {
             "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events/{eventId}/interest": {
+      "put": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Mark interest in a visible event.",
+        "operationId": "MarkEventInterest",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "shareToken",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SetInterestRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Events"
+        ],
+        "summary": "Remove interest from a visible event.",
+        "operationId": "UnmarkEventInterest",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "shareToken",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -2836,6 +3025,8 @@
           "happeningNow",
           "isOwner",
           "attendingCount",
+          "interestedCount",
+          "isInterested",
           "longitude",
           "latitude",
           "invitedFriendTags",
@@ -2893,6 +3084,13 @@
           "attendingCount": {
             "type": "integer",
             "format": "int32"
+          },
+          "interestedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isInterested": {
+            "type": "boolean"
           },
           "longitude": {
             "type": "number",
@@ -3516,6 +3714,20 @@
           },
           "shareToken": {
             "type": "string"
+          }
+        }
+      },
+      "SetInterestRequest": {
+        "required": [
+          "shareToken"
+        ],
+        "type": "object",
+        "properties": {
+          "shareToken": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

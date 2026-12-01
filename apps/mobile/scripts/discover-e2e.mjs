@@ -16,6 +16,8 @@ const port = Number(process.env.E2E_PORT ?? 8095);
 const base = process.env.E2E_BASE_URL ?? `http://127.0.0.1:${port}`;
 const screenshotDir = process.env.SCREENSHOT_DIR;
 const liveEventPath = "/events/00000000-0000-4000-8000-000000000001";
+const unlistedToken = "fixture-share-token";
+const incidentPath = "/incidents/00000000-0000-4000-8000-000000000202";
 const require = createRequire(import.meta.url);
 const workerSource = readFileSync(require.resolve("maplibre-gl/dist/maplibre-gl-worker.mjs"));
 
@@ -161,6 +163,63 @@ async function assertEscapeSkips(browser) {
   }
 }
 
+async function assertTextFits(label, container = label) {
+  await label.waitFor();
+  const bounds = await container.boundingBox();
+  assert(bounds, "Missing text container bounds.");
+  assert(await label.evaluate((node, box) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const rects = [...range.getClientRects()];
+    return rects.length > 0 && rects.every((rect) =>
+      rect.left >= box.x - 1 && rect.right <= box.x + box.width + 1 &&
+      rect.top >= box.y - 1 && rect.bottom <= box.y + box.height + 1 &&
+      rect.left >= -1 && rect.right <= window.innerWidth + 1);
+  }, bounds), `Text is clipped: ${await label.textContent()}`);
+}
+
+async function captureCompactDiscover(browser) {
+  for (const [width, locale, labels] of [
+    [320, "pt-BR", ["Descobrir", "Meus Eventos", "Amigos", "Perfil"]],
+    [360, "pt-BR", ["Descobrir", "Meus Eventos", "Amigos", "Perfil"]],
+    [320, "en", ["Discover", "My Events", "Friends", "Profile"]],
+    [360, "en", ["Discover", "My Events", "Friends", "Profile"]],
+  ]) {
+    const context = await browser.newContext({ viewport: { width, height: 844 }, isMobile: true, hasTouch: true });
+    try {
+      await context.addInitScript((language) => localStorage.setItem("happengo.locale", language), locale);
+      const page = await context.newPage();
+      await prepare(page);
+      await page.goto(base, { waitUntil: "domcontentloaded", timeout: 120_000 });
+      const pt = locale === "pt-BR";
+      const next = page.getByRole("button", { name: pt ? "Próximo" : "Next", exact: true });
+      const tour = page.getByTestId("discover-tour");
+      await tour.waitFor({ timeout: 45_000 });
+      await next.click();
+      await next.click();
+      const label = page.getByTestId("tour-example-label");
+      assert(await label.textContent() === (pt ? "Exemplo" : "Example"), "Wrong example label.");
+      await assertTextFits(label);
+      await shot(page, `tour-pins-${width}-${locale}.png`);
+      await page.keyboard.press("Escape");
+      await tour.waitFor({ state: "hidden" });
+      for (const name of labels) {
+        const tab = page.getByRole("tab", { name, exact: true });
+        await assertTextFits(tab.getByText(name, { exact: true }), tab);
+      }
+      const filters = page.getByTestId("tour-filters");
+      await filters.click();
+      await page.getByRole("checkbox", { name: pt ? /^Hoje/ : /^Today/ }).click();
+      await page.getByRole("button", { name: pt ? "Aplicar filtros" : "Apply Filters" }).click();
+      const badge = filters.getByText("1", { exact: true });
+      await assertTextFits(badge, badge.locator(".."));
+      await shot(page, `discover-tabs-and-badge-${width}-${locale}.png`);
+    } finally {
+      await context.close();
+    }
+  }
+}
+
 async function captureTourShots(browser) {
   const safari = await webkit.launch();
   try {
@@ -247,6 +306,10 @@ async function captureTour(browser, options) {
         await page.getByTestId(id).waitFor({ state: shown ? "visible" : "hidden" });
       }
       await delay(180);
+      if (step === 3) {
+        await assertTextFits(page.getByTestId("tour-example-label"));
+        await shot(page, `${options.prefix}-pins.png`);
+      }
       if (step === 3 && options.emptyViewport) {
         await page.locator(".maplibregl-marker[aria-label^='Exemplo']").waitFor();
       }
@@ -398,11 +461,15 @@ async function captureEventDetails(browser, event) {
         await context.addInitScript(() => {
           localStorage.setItem("happengo.locale", "pt-BR");
           localStorage.setItem("happengo.discover-tour", "seen");
+          Object.defineProperty(navigator, "clipboard", { value: {
+            writeText: async (text) => sessionStorage.setItem("fixture-copied-link", text),
+          } });
         });
         const page = await context.newPage();
         await prepare(page);
         await mockDetailRequests(context, authBase, event);
-        await page.goto(`${authBase}${liveEventPath}`, { waitUntil: "domcontentloaded", timeout: 120_000 });
+        const eventUrl = `${authBase}${liveEventPath}?shareToken=${unlistedToken}`;
+        await page.goto(eventUrl, { waitUntil: "domcontentloaded", timeout: 120_000 });
         const card = page.locator("[data-popup-placement]");
         await card.getByText(event.title, { exact: true }).waitFor({ timeout: 45_000 });
         assert(await card.getAttribute("data-popup-placement") === (width >= 768 ? "dialog" : "sheet"),
@@ -415,12 +482,31 @@ async function captureEventDetails(browser, event) {
         assert(await signIn.count() === 1, "Expected exactly one sign-in button in event detail.");
         const comment = card.getByText("Ensaio aberto para todos.");
         await comment.waitFor();
+        await card.getByRole("button", { name: "Compartilhar", exact: true }).click();
+        await card.getByText("Link do evento copiado", { exact: true }).waitFor();
+        await card.getByText("Qualquer pessoa com este link pode ver o evento.", { exact: true }).waitFor();
+        assert(await page.evaluate(() => sessionStorage.getItem("fixture-copied-link")) === eventUrl, "The copied unlisted link lost its token.");
+        await shot(page, `${prefix}-share-toast.png`);
         await signIn.scrollIntoViewIfNeeded();
-        await shot(page, `${prefix}-signed-out.png`);
+        await shot(page, `${prefix}-signed-out-unlisted.png`);
         await signIn.click();
         const join = card.getByRole("button", { name: "Participar do evento", exact: true });
         await join.waitFor();
-        assert(new URL(page.url()).pathname === liveEventPath, "Sign-in navigated away from event detail.");
+        assert(page.url() === eventUrl, "Sign-in lost the unlisted event link.");
+        const mark = card.getByRole("button", { name: "Tenho interesse", exact: true });
+        const unmark = card.getByRole("button", { name: "Remover interesse", exact: true });
+        const counts = (number) => card.getByText(
+          `0 pessoas participando · ${number === 1 ? "1 pessoa interessada" : "0 pessoas interessadas"}`, { exact: true },
+        );
+        await counts(0).waitFor();
+        await mark.click();
+        await counts(1).waitFor();
+        await card.getByText("Interesse registrado", { exact: true }).waitFor();
+        await unmark.scrollIntoViewIfNeeded();
+        await shot(page, `${prefix}-interested.png`);
+        await unmark.click();
+        await counts(0).waitFor();
+        await card.getByText("Interesse removido", { exact: true }).waitFor();
         const cover = card.locator('img[src*="icon-512.png"]');
         await cover.waitFor();
         await cover.evaluate((node) => node.scrollIntoView({ block: "start" }));
@@ -433,6 +519,8 @@ async function captureEventDetails(browser, event) {
         `Expected both cover and comment at ${width}px: ${JSON.stringify({ box, coverBox, commentBox })}.`);
         await shot(page, `${prefix}.png`);
         await join.click();
+        await card.getByText("Presença confirmada", { exact: true }).waitFor();
+        await mark.waitFor({ state: "hidden" });
         const name = card.getByLabel("Seu nome nos comentários", { exact: true });
         await name.waitFor();
         await name.scrollIntoViewIfNeeded();
@@ -448,6 +536,13 @@ async function captureEventDetails(browser, event) {
         await card.getByText("Até logo!", { exact: true }).waitFor();
         await card.getByText("Ana Sá", { exact: true }).waitFor();
         await shot(page, `${prefix}-comments.png`);
+
+        // A fresh document has no in-memory Auth0 session.
+        await page.goto(`${authBase}${incidentPath}`, { waitUntil: "domcontentloaded", timeout: 120_000 });
+        await card.getByText("Entre para votar ou denunciar este incidente.", { exact: true }).waitFor();
+        assert(await card.getByRole("button", { name: "Entrar", exact: true }).count() === 1, "Expected one incident sign-in.");
+        assert(await card.getByText("Entre para denunciar", { exact: true }).count() === 0, "Incident showed a report-only sign-in.");
+        await shot(page, `${prefix}-incident-signed-out.png`);
       } finally {
         await context.close();
       }
@@ -475,6 +570,7 @@ async function mockDetailRequests(context, appUrl, event) {
   });
 
   let attending = false;
+  let interested = false;
   let displayName = null;
   const attendance = () => ({ status: attending ? "attending" : "none", attendingCount: attending ? 1 : 0 });
   const profile = () => ({ id: "fixture-user", displayName, shareAttendanceWithFriends: true, isModerator: false });
@@ -484,23 +580,41 @@ async function mockDetailRequests(context, appUrl, event) {
   }];
   await context.route("http://localhost:5080/**", async (route) => {
     const request = route.request();
-    const path = new URL(request.url()).pathname;
+    const url = new URL(request.url());
+    const path = url.pathname;
     const method = request.method();
     const headers = {
       "Access-Control-Allow-Origin": "*",
       "Access-Control-Allow-Headers": "authorization,content-type",
-      "Access-Control-Allow-Methods": "GET,POST,PUT,OPTIONS",
+      "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
     };
     const respond = (json, status = 200) => route.fulfill({ status, headers, json });
     if (method === "OPTIONS") return route.fulfill({ status: 204, headers });
     if (path === "/v1/events") return respond({ items: [event] });
     if (path === "/v1/incidents") return respond({ items: [] });
-    if (path === `/v1${liveEventPath}`) return respond({ ...event, description: null, friendsGoing: null, coverPhotoUrl: `${appUrl}/icon-512.png` });
-    if (path === `/v1${liveEventPath}/comments` && method === "GET") return respond({ items: comments, nextCursor: null });
+    if (path === `/v1${incidentPath}`) return respond({
+      id: incidentPath.split("/").at(-1), category: "traffic_collision", description: "Incidente de teste",
+      address: "Tallinn", isActive: true, isReporter: false, myVote: null,
+      latitude: 59.437, longitude: 24.7536, createdAt: new Date().toISOString(),
+      lastConfirmedAt: new Date().toISOString(), stillThereCount: 1, goneCount: 0,
+    });
+    if (path === `/v1/events/shared/${unlistedToken}`) return respond({
+      ...event, visibility: "unlisted", attendingCount: attending ? 1 : 0,
+      interestedCount: interested ? 1 : 0, isInterested: interested,
+      description: null, friendsGoing: null, coverPhotoUrl: `${appUrl}/icon-512.png`,
+    });
+    if (path === `/v1${liveEventPath}`) return respond({}, 404);
+    const queryToken = url.searchParams.get("shareToken") === unlistedToken;
+    if (path === `/v1${liveEventPath}/comments` && method === "GET" && queryToken) return respond({ items: comments, nextCursor: null });
     if (await request.headerValue("authorization") !== "Bearer fixture-access") return respond({}, 401);
-    if (path === `/v1${liveEventPath}/attendance/me`) return respond(attendance());
-    if (path === `/v1${liveEventPath}/attendance` && method === "POST") {
+    if (path === `/v1${liveEventPath}/attendance/me` && queryToken) return respond(attendance());
+    if (path === `/v1${liveEventPath}/interest` && queryToken && !attending && ["PUT", "DELETE"].includes(method)) {
+      interested = method === "PUT";
+      return route.fulfill({ status: 204, headers });
+    }
+    if (path === `/v1${liveEventPath}/attendance` && method === "POST" && request.postDataJSON().shareToken === unlistedToken) {
       attending = true;
+      interested = false;
       return respond(attendance());
     }
     if (path === "/v1/me") return respond(profile());
@@ -508,7 +622,7 @@ async function mockDetailRequests(context, appUrl, event) {
       displayName = request.postDataJSON().displayName;
       return respond(profile());
     }
-    if (path === `/v1${liveEventPath}/comments` && method === "POST" && attending && displayName) {
+    if (path === `/v1${liveEventPath}/comments` && method === "POST" && attending && displayName && queryToken) {
       const comment = { ...comments[0], id: "new-comment", authorDisplayName: displayName,
         body: request.postDataJSON().body, canDelete: true };
       comments.unshift(comment);
@@ -611,6 +725,7 @@ async function run() {
     await page.getByRole("tab", { name: "Profile" }).click();
     await page.getByRole("button", { name: "Replay tour" }).waitFor();
 
+    await captureCompactDiscover(browser);
     await captureTourShots(browser);
     await captureEventDetails(browser, detailFixture);
   } catch (error) {

@@ -1,4 +1,6 @@
 using Happengo.Api.Identity;
+using Happengo.Api.Events;
+using Happengo.Api.Interest;
 using Happengo.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
@@ -28,6 +30,8 @@ public static class AttendanceAccess
         Instant now,
         CancellationToken cancellationToken)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await EventAccess.LockForUpdateAsync(db, eventId, cancellationToken);
         var existing = await db.Attendances
             .FirstOrDefaultAsync(row => row.EventId == eventId && row.UserId == userId, cancellationToken);
         if (existing is not null)
@@ -38,7 +42,13 @@ public static class AttendanceAccess
         }
 
         Add(db, eventId, userId, requestedStatus, now);
+        if (requestedStatus == AttendanceStatus.Attending)
+        {
+            await InterestAccess.RemoveAsync(db, eventId, userId, cancellationToken);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return new AttendanceMutationResult(true, requestedStatus);
     }
 
@@ -50,6 +60,8 @@ public static class AttendanceAccess
         AttendanceStatus nextStatus,
         CancellationToken cancellationToken)
     {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await EventAccess.LockForUpdateAsync(db, eventId, cancellationToken);
         var row = await db.Attendances
             .FirstOrDefaultAsync(item => item.EventId == eventId && item.UserId == userId, cancellationToken);
         if (row is null)
@@ -68,7 +80,13 @@ public static class AttendanceAccess
         }
 
         row.Status = nextStatus;
+        if (nextStatus == AttendanceStatus.Attending)
+        {
+            await InterestAccess.RemoveAsync(db, eventId, userId, cancellationToken);
+        }
+
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return new AttendanceMutationResult(true, nextStatus);
     }
 

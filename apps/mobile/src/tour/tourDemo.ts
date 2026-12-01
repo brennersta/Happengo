@@ -20,6 +20,8 @@ export function exampleEvent(center: LngLat, now: number, title: string, address
     approvalMode: "open",
     happeningNow: false,
     attendingCount: 0,
+    interestedCount: 0,
+    isInterested: false,
     isOwner: false,
     invitedFriendTags: null,
     cancelledAt: null,

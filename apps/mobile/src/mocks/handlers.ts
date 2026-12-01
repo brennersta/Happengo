@@ -20,6 +20,9 @@ import {
   getDemoAttendance,
   getDemoPendingRequests,
   getEvent,
+  getSharedDemoEvent,
+  revealDemoShareToken,
+  setDemoInterest,
   isValidListDateFilter,
   listEvents,
   listMyEvents,
@@ -108,8 +111,25 @@ export const handlers = [
     removeDemoFriend(String(params.userId)) ? new HttpResponse(null, { status: 204 }) : new HttpResponse(null, { status: 404 })
   )),
   http.get("/v1/friends", () => HttpResponse.json(listDemoFriends())),
-  http.get("/v1/events/:id/attendance/me", ({ params }) => {
-    const response = getDemoAttendance(String(params.id));
+  http.get("/v1/events/shared/:token", ({ params }) => {
+    const event = getSharedDemoEvent(String(params.token));
+    return event ? HttpResponse.json(event) : new HttpResponse(null, { status: 404 });
+  }),
+  http.get("/v1/events/:id/share-link", ({ params }) => {
+    const token = revealDemoShareToken(String(params.id));
+    return token ? HttpResponse.json(token) : new HttpResponse(null, { status: 404 });
+  }),
+  http.put("/v1/events/:id/interest", async ({ params, request }) => {
+    const body = request.body ? await request.json() as { shareToken?: string } : undefined;
+    const token = body?.shareToken ?? new URL(request.url).searchParams.get("shareToken");
+    return new HttpResponse(null, { status: setDemoInterest(String(params.id), true, token) });
+  }),
+  http.delete("/v1/events/:id/interest", ({ params, request }) => {
+    const token = new URL(request.url).searchParams.get("shareToken");
+    return new HttpResponse(null, { status: setDemoInterest(String(params.id), false, token) });
+  }),
+  http.get("/v1/events/:id/attendance/me", ({ params, request }) => {
+    const response = getDemoAttendance(String(params.id), new URL(request.url).searchParams.get("shareToken"));
     return response ? HttpResponse.json(response) : new HttpResponse(null, { status: 404 });
   }),
   http.get("/v1/events/:id/attendance/requests", ({ params }) => {

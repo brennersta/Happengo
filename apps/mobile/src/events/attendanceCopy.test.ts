@@ -1,5 +1,5 @@
 import i18n from "@/i18n";
-import { attendanceView, friendsGoingMessage } from "./attendanceCopy";
+import { attendanceCountsMessage, attendanceView, friendsGoingMessage } from "./attendanceCopy";
 
 const anaAndTwo = { count: 3, names: ["Ana", "Bruno", "Camila"] };
 
@@ -38,4 +38,14 @@ test("a larger attendee total stays larger than the friends who are named", () =
     attendingCount: 0,
     friendsGoing: null,
   });
+});
+
+test.each([
+  ["en", "0 people attending · 1 person interested", "1 person attending · 2 people interested"],
+  ["pt-BR", "0 pessoas participando · 1 pessoa interessada", "1 pessoa participando · 2 pessoas interessadas"],
+])("combines counts with independent plurals in %s", async (locale, zero, several) => {
+  await i18n.changeLanguage(locale);
+  const translate = (key: string, options: { count: number }) => i18n.t(key, options);
+  expect(attendanceCountsMessage(translate, { attendingCount: 0, interestedCount: 1 })).toBe(zero);
+  expect(attendanceCountsMessage(translate, { attendingCount: 1, interestedCount: 2 })).toBe(several);
 });

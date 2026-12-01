@@ -38,6 +38,8 @@ function createFixtures(now: Date): EventResponse[] {
     happeningNow: false,
     isOwner: false,
     attendingCount: 0,
+    interestedCount: 0,
+    isInterested: false,
     friendsGoing: null,
     coverPhotoUrl: null,
     invitedFriendTags: null,
@@ -194,6 +196,8 @@ export function createDemoEvent(request: CreateEventRequest, now = new Date()): 
     happeningNow: isHappeningNow(request.startAt, request.endAt, now),
     isOwner: true,
     attendingCount: 1,
+    interestedCount: 0,
+    isInterested: false,
     friendsGoing: null,
     coverPhotoUrl: null,
     invitedFriendTags: request.visibility === "friends_only" ? [...(request.invitedFriendTags ?? [])] : [],
@@ -227,15 +231,15 @@ export function resetDemoEvents(): void {
     const event = fixtures[index];
     if (!event) continue;
     const owned = event.id === studioEventId || event.id === picnicEventId;
-    fixtures[index] = { ...event, attendingCount: owned ? 1 : 0 };
+    fixtures[index] = { ...event, attendingCount: owned ? 1 : 0, interestedCount: 0, isInterested: false };
   }
   seedFixtureRelations();
 }
 
 seedFixtureRelations();
 
-export function getDemoAttendance(eventId: string): MyAttendanceResponse | null {
-  const event = getEvent(eventId);
+export function getDemoAttendance(eventId: string, token?: string | null): MyAttendanceResponse | null {
+  const event = readableDemoEvent(eventId, token);
   if (!event) return null;
   return { eventId, status: attendance.get(attendanceKey(eventId)) ?? null };
 }
@@ -245,8 +249,43 @@ export function getDemoPendingRequests(eventId: string): PendingAttendanceRespon
   return event ? { requests: (pendingUsers.get(eventId) ?? []).map((request) => ({ ...request })) } : null;
 }
 
-export function requestDemoAttendance(eventId: string, shareToken: string | null): AttendanceResponse | null {
+export function revealDemoShareToken(eventId: string) {
   const event = getEvent(eventId);
+  const shareToken = shareTokens.get(eventId);
+  return event?.isOwner && event.visibility === "unlisted" && shareToken ? { eventId, shareToken } : null;
+}
+
+export function getSharedDemoEvent(token: string, now = new Date()): EventResponse | null {
+  const event = [...demoEvents, ...fixtures].find((item) => item.visibility === "unlisted"
+    && shareTokens.get(item.id) === token);
+  return event && !event.cancelledAt && !hasEnded(event.endAt, now) ? publish(event, now) : null;
+}
+
+function readableDemoEvent(eventId: string, token?: string | null) {
+  const shared = token ? getSharedDemoEvent(token) : null;
+  return getEvent(eventId) ?? (shared?.id === eventId ? shared : null);
+}
+
+export function setDemoInterest(eventId: string, marked: boolean, token?: string | null) {
+  const event = readableDemoEvent(eventId, token);
+  if (!event) return 404;
+  if (event.isOwner || event.cancelledAt || hasEnded(event.endAt, new Date())
+      || attendance.get(attendanceKey(eventId)) === "attending") return 409;
+  updateDemoInterest(eventId, marked);
+  return 204;
+}
+
+function updateDemoInterest(eventId: string, marked: boolean) {
+  const events = demoEvents.some((item) => item.id === eventId) ? demoEvents : fixtures;
+  const index = events.findIndex((item) => item.id === eventId);
+  const event = events[index];
+  if (event && event.isInterested !== marked) {
+    events[index] = { ...event, isInterested: marked, interestedCount: event.interestedCount + (marked ? 1 : -1) };
+  }
+}
+
+export function requestDemoAttendance(eventId: string, shareToken: string | null): AttendanceResponse | null {
+  const event = readableDemoEvent(eventId, shareToken);
   if (!event || event.isOwner || event.cancelledAt || hasEnded(event.endAt, new Date())) return null;
   if (event.visibility === "unlisted" && shareTokens.get(eventId) !== shareToken) return null;
   if (event.visibility === "friends_only") return null;
@@ -260,6 +299,7 @@ export function requestDemoAttendance(eventId: string, shareToken: string | null
 
   const status: AttendanceStatus = event.approvalMode === "open" ? "attending" : "requested";
   attendance.set(key, status);
+  if (status === "attending") updateDemoInterest(eventId, false);
   const attendingCount = event.attendingCount + (status === "attending" ? 1 : 0);
   updateDemoAttendingCount(eventId, attendingCount);
   return { eventId, status, attendingCount };
@@ -484,7 +524,8 @@ type DemoComment = import("@happengo/api-client").components["schemas"]["Comment
 const demoComments = new Map<string, DemoComment[]>();
 
 export function demoCommentResponse(method: string, url: URL, eventId: string, commentId?: string, value?: unknown) {
-  const event = getEvent(eventId);
+  const token = url.searchParams.get("shareToken");
+  const event = readableDemoEvent(eventId, token);
   if (!event) return { status: 404 };
   const existing = demoComments.get(eventId) ?? (eventId === "demo-event-1" ? [{
     id: "demo-comment-1", eventId, authorUserId: "demo-comment-author", authorDisplayName: "Ana",
@@ -506,7 +547,7 @@ export function demoCommentResponse(method: string, url: URL, eventId: string, c
     return { status: 204 };
   }
   if (event.cancelledAt) return { status: 409 };
-  if (!event.isOwner && getDemoAttendance(eventId)?.status !== "attending") return { status: 403 };
+  if (!event.isOwner && getDemoAttendance(eventId, token)?.status !== "attending") return { status: 403 };
   const body = typeof value === "string" ? value.trim() : "";
   if (!body || body.length > 1000) return { status: 400 };
   const createdAt = new Date().toISOString();

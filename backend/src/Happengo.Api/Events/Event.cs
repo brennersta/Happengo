@@ -29,9 +29,12 @@ internal sealed class Event
     public EventVisibility Visibility { get; set; }
 
     /// <summary>
-    /// SHA-256 of the canonical base64url share token. The plaintext is not stored.
+    /// SHA-256 of the canonical base64url share token.
     /// </summary>
     public byte[] ShareTokenHash { get; set; } = [];
+
+    // Used only by the owner share-link endpoints. Token-based reads compare the hash.
+    public string? OwnerShareToken { get; set; }
 
     public ApprovalMode ApprovalMode { get; set; }
 

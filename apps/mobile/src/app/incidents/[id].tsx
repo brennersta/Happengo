@@ -83,8 +83,8 @@ export default function IncidentDetailScreen() {
             </View>
             {(voteMutation.isError || closeMutation.isError) ? <Text accessibilityRole="alert" style={styles.error}>{t("incidents.actionError")}</Text> : null}
             {incident.isReporter ? <Pressable accessibilityRole="button" disabled={closeMutation.isPending} onPress={() => closeMutation.mutate()} style={styles.closeButton}><Text style={styles.closeText}>{t("incidents.closeIncident")}</Text></Pressable> : null}
-          </> : incident.isReporter && <InlineSignIn message={t("incidents.signInToVote")} queryKeys={[["incident", id]]} />) : null}
-          {!incident.isReporter ? <ReportAction targetType="incident" targetId={incident.id} signedIn={signedIn || demo} /> : null}
+          </> : <InlineSignIn message={t("incidents.signInToVoteAndReport")} queryKeys={[["incident", id]]} />) : null}
+          {!incident.isReporter ? <ReportAction hideWhenSignedOut={incident.isActive} targetType="incident" targetId={incident.id} signedIn={signedIn || demo} /> : null}
         </View>
       </ScrollView>}
   </MapPopup>;

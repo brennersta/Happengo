@@ -101,7 +101,7 @@ function TabItem({ label, icon, selected, onPress, compact, tight }: { label: st
       style={[styles.item, compact && styles.itemCompact, tight && styles.itemTight, focus.focusVisible && focusRing(theme.focus)]}
     >
       <Ionicons name={icon} size={18} color={color} />
-      <Text numberOfLines={1} style={[styles.label, selected && styles.labelActive]}>{label}</Text>
+      <Text style={[styles.label, selected && styles.labelActive]}>{label}</Text>
     </Pressable>
   );
 }
@@ -111,7 +111,7 @@ function createStyles(theme: Palette) {
     host: { position: "absolute", left: 0, right: 0, alignItems: "center" },
     pill: {
       flexDirection: "row",
-      alignItems: "center",
+      alignItems: "stretch",
       maxWidth: "100%",
       backgroundColor: theme.surface,
       borderRadius: 28,
@@ -125,7 +125,7 @@ function createStyles(theme: Palette) {
     item: { minWidth: 72, alignItems: "center", justifyContent: "center", paddingHorizontal: 8, paddingVertical: 6, gap: 2 },
     itemCompact: { flex: 1, minWidth: 0, paddingHorizontal: 4 },
     itemTight: { paddingHorizontal: 1 },
-    label: { color: theme.muted, fontSize: 12, fontWeight: "600" },
+    label: { color: theme.muted, fontSize: 12, fontWeight: "600", textAlign: "center" },
     labelActive: { color: theme.primaryText },
   });
 }

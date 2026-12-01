@@ -4,6 +4,7 @@ using AttendanceRow = Happengo.Api.Attendance.Attendance;
 using Happengo.Api.Events;
 using Happengo.Api.Friends;
 using Happengo.Api.Infrastructure;
+using Happengo.Api.Interest;
 using Happengo.Api.Tests.Support;
 using Microsoft.AspNetCore.Mvc;
 using NodaTime;
@@ -25,7 +26,8 @@ public sealed class VisibleToMatrixTests(ApiFactory factory) : IntegrationTest, 
             var stranger = EventReadTests.NewUser("stranger");
             var attending = EventReadTests.NewUser("attending");
             var requested = EventReadTests.NewUser("requested");
-            db.Users.AddRange(owner, invited, other, stranger, attending, requested);
+            var interested = EventReadTests.NewUser("interested");
+            db.Users.AddRange(owner, invited, other, stranger, attending, requested, interested);
             db.Friendships.Add(Friendship.Between(owner.Id, invited.Id, TestData.Now));
             db.Friendships.Add(Friendship.Between(owner.Id, other.Id, TestData.Now));
             db.FriendTags.Add(new FriendTag
@@ -45,6 +47,14 @@ public sealed class VisibleToMatrixTests(ApiFactory factory) : IntegrationTest, 
                     var e = EventReadTests.NewEvent(owner.Id, $"{visibility}-{phase}", visibility, start, end);
                     _events[(visibility, phase)] = e;
                     db.Events.Add(e);
+
+                    db.EventInterests.Add(new EventInterest
+                    {
+                        Id = Guid.CreateVersion7(),
+                        EventId = e.Id,
+                        UserId = interested.Id,
+                        CreatedAt = TestData.Now,
+                    });
 
                     if (visibility == EventVisibility.FriendsOnly)
                     {
@@ -128,6 +138,12 @@ public sealed class VisibleToMatrixTests(ApiFactory factory) : IntegrationTest, 
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             var page = (await response.Content.Read<EventMapResponse>())!;
             Assert.Equal(visible, page.Items.Any(item => item.Id == e.Id));
+            if (visible)
+            {
+                var item = Assert.Single(page.Items, item => item.Id == e.Id);
+                Assert.Equal(1, item.InterestedCount);
+                Assert.Equal(viewer == ViewerKind.Interested, item.IsInterested);
+            }
             return;
         }
 
@@ -138,6 +154,8 @@ public sealed class VisibleToMatrixTests(ApiFactory factory) : IntegrationTest, 
             Assert.Equal(e.Id, body.Id);
             Assert.Equal(visibility, body.Visibility);
             Assert.Equal(phase == Phase.Now, body.HappeningNow);
+            Assert.Equal(1, body.InterestedCount);
+            Assert.Equal(viewer == ViewerKind.Interested, body.IsInterested);
             if (viewer == ViewerKind.Owner)
             {
                 Assert.Null(body.ShareToken);
@@ -206,6 +224,7 @@ public sealed class VisibleToMatrixTests(ApiFactory factory) : IntegrationTest, 
         ViewerKind.OtherFriend => "other",
         ViewerKind.Attending => "attending",
         ViewerKind.Requested => "requested",
+        ViewerKind.Interested => "interested",
         _ => null,
     };
 
@@ -227,6 +246,7 @@ public sealed class VisibleToMatrixTests(ApiFactory factory) : IntegrationTest, 
         ShareTokenHolder,
         Attending,
         Requested,
+        Interested,
     }
 
     public enum Phase
