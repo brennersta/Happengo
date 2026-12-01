@@ -1,12 +1,13 @@
-import { StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import type { components } from "@happengo/api-client";
 import { EventTimingChoices } from "@/events/EventTimingChoices";
 import { uniqueFriendTags } from "@/friends/friendTags";
+import { mapPopupPlacement } from "@/navigation/mapPopupLayout";
 import { MapPopup } from "@/navigation/MapPopup";
 import { useThemedStyles } from "@/theme/ThemeProvider";
-import type { Palette } from "@/theme/theme";
+import { typography, type Palette } from "@/theme/theme";
 import { Chip } from "@/theme/ui";
 import { useAnchorRef, useTourAnchor } from "./tourAnchors";
 
@@ -14,6 +15,8 @@ export function TourCreatePreview({ friends }: { friends: boolean }) {
   const { t } = useTranslation();
   const styles = useThemedStyles(createStyles);
   const section = friends ? "friends" : "when";
+  const { width } = useWindowDimensions();
+  const dialog = mapPopupPlacement(width, Platform.OS === "web", "tour") === "dialog";
   const ref = useAnchorRef();
   useTourAnchor(section, ref);
   const queryClient = useQueryClient();
@@ -22,11 +25,11 @@ export function TourCreatePreview({ friends }: { friends: boolean }) {
 
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill} testID="tour-create-form">
-      <MapPopup onClose={() => {}}>
-        <View style={styles.content}>
-          <Text style={styles.title}>{t("createEvent.heading")}</Text>
+      <MapPopup dialog="tour" onClose={() => {}}>
+        <View ref={dialog ? ref : undefined} collapsable={false} style={styles.content}>
+          <Text testID="tour-card-title" style={styles.title}>{t("createEvent.heading")}</Text>
           <Text style={styles.text}>{t("tour.example")}</Text>
-          <View ref={ref} collapsable={false} testID={`tour-${section}`} style={styles.section}>
+          <View ref={dialog ? undefined : ref} collapsable={false} testID={`tour-${section}`} style={styles.section}>
             {friends ? (
               <>
                 <Text style={styles.label}>{t("createEvent.visibility")}</Text>
@@ -49,7 +52,7 @@ export function TourCreatePreview({ friends }: { friends: boolean }) {
 function createStyles(theme: Palette) {
   return StyleSheet.create({
     content: { padding: 18, gap: 8 },
-    title: { color: theme.ink, fontSize: 24, fontWeight: "800" },
+    title: { color: theme.ink, ...typography.heading },
     text: { color: theme.ink, fontSize: 15 },
     section: { gap: 8, padding: 5 },
     label: { color: theme.ink, fontSize: 16, fontWeight: "700" },

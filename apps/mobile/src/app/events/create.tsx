@@ -28,7 +28,8 @@ import { uniqueFriendTags } from "@/friends/friendTags";
 import type { components } from "@happengo/api-client";
 import { EVENT_TAGS, type EventTag } from "@/map/markerStyle";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
-import { wideLayoutWidth, type Palette } from "@/theme/theme";
+import { typography, type Palette } from "@/theme/theme";
+import { desktopFormWidth } from "@/navigation/mapPopupLayout";
 import { MapPopup, usePopupSheet } from "@/navigation/MapPopup";
 import { Chip, GradientButton, GradientHeader } from "@/theme/ui";
 
@@ -40,7 +41,7 @@ export default function CreateEventScreen() {
   const active = useScreenActive((path) => path === "/events/create");
   if (!active) return null;
   return (
-    <MapPopup>
+    <MapPopup dialog="form">
       <CreateSignInGate message={t("createEvent.signInRequired")}>
         <CreateEventContent />
       </CreateSignInGate>
@@ -98,7 +99,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
   const eventId = event?.id;
   const queryClient = useQueryClient();
   const { width } = useWindowDimensions();
-  const wide = width >= wideLayoutWidth;
+  const wide = Platform.OS === "web" && width >= desktopFormWidth;
   const created = defaultEventSchedule();
   const initialStart = event ? eventDateTimeFields(event.startAt, event.timeZoneId) ?? { date: created.startDate, time: created.startTime } : { date: created.startDate, time: created.startTime };
   const initialEnd = event ? eventDateTimeFields(event.endAt, event.timeZoneId) ?? { date: created.endDate, time: created.endTime } : { date: created.endDate, time: created.endTime };
@@ -318,7 +319,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
         <Text style={styles.heading}>{t(editing ? "createEvent.editHeading" : "createEvent.heading")}</Text>
         {isDemo ? <Text style={styles.demoNotice}>{t("createEvent.demoNotice")}</Text> : null}
         <View style={[styles.columns, wide && styles.columnsWide]}>
-          <View style={[styles.card, wide && styles.cardSide]}>
+          <View testID="event-create-fields" style={[styles.card, wide && styles.cardSide]}>
             <Field label={t("createEvent.titleLabel")} value={title} onChangeText={setTitle} maxLength={200} />
             <Field label={t("createEvent.descriptionLabel")} value={description} onChangeText={setDescription} multiline maxLength={4000} />
             <View style={styles.coverSection}>
@@ -409,7 +410,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
               </View>
             ) : null}
           </View>
-          <View style={[styles.card, wide && styles.cardSide]}>
+          <View testID="event-create-location" style={[styles.card, wide && styles.cardSide]}>
             <GradientHeader>
               <Text style={styles.locationTitle}>{t("createEvent.locationTitle")}</Text>
               <Text style={styles.locationHelp}>{t("createEvent.locationTap")}</Text>
@@ -539,7 +540,7 @@ function createStyles(theme: Palette) {
     statusContent: { padding: 20, gap: 16 },
     back: { alignSelf: "flex-start" },
     backText: { color: theme.primaryText, fontSize: 15, fontWeight: "700" },
-    heading: { color: theme.primaryText, fontSize: 32, fontWeight: "800" },
+    heading: { color: theme.primaryText, ...typography.heading, fontSize: 32, lineHeight: 40 },
     demoNotice: { color: theme.warning, backgroundColor: theme.warningSubtle, borderRadius: 10, padding: 12, fontSize: 13 },
     columns: { gap: 16 },
     columnsWide: { flexDirection: "row", alignItems: "flex-start" },

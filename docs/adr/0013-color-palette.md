@@ -26,6 +26,10 @@ Bright coral is a fill: buttons, selected segments, selected chips, badges, and 
 | `#14213D` on `#F06042` | 4.91:1 | Label on the pressed fill. |
 | `#FF8A70` on `#121417` | 8.01:1 | Dark-mode text and links. |
 | `#FF8A70` on `#1C1F26` | 7.16:1 | Dark-mode text on a surface. |
+| `#FF8A70` on `#352836` | 6.05:1 | Dark tonal controls. |
+| `#FF8A70` on `#262B36` | 6.16:1 | Dark raised surfaces. |
+| `#535C70` on `#E8EAF0` | 5.57:1 | Light disabled controls. |
+| `#B0B9CB` on `#303644` | 6.13:1 | Dark disabled controls. |
 | `#FF6B4A` on `#121417` | 6.55:1 | Primary fill still reads on the dark page. |
 | `#FFFFFF` on `#14213D` | 15.97:1 | Text on navy brand surfaces. |
 | `#FFFFFF` on `#C2410C` | 5.18:1 | Label on an incident fill. |

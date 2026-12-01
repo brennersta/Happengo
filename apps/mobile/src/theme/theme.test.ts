@@ -42,3 +42,12 @@ test("text, links, and button labels meet WCAG AA", () => {
   expect(contrastRatio(darkPalette.incidentText, darkPalette.incidentSubtle)).toBeGreaterThanOrEqual(4.5);
   expect(contrastRatio(darkPalette.onPrimary, darkPalette.primary)).toBeGreaterThanOrEqual(4.5);
 });
+
+test.each([lightPalette, darkPalette])("keeps raised surfaces and disabled controls readable ($scheme)", (palette) => {
+  for (const foreground of [palette.ink, palette.muted, palette.primaryText]) {
+    for (const background of [palette.page, palette.surface, palette.surfaceRaised]) {
+      expect(contrastRatio(foreground, background)).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+  expect(contrastRatio(palette.disabledText, palette.disabledFill)).toBeGreaterThanOrEqual(4.5);
+});

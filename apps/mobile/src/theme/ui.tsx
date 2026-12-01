@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View, type Accessibilit
 import { markerColor } from "@/map/markerStyle";
 import { useThemedStyles, useTheme } from "./ThemeProvider";
 import { useFocusVisible } from "./useFocusVisible";
-import { focusRing, type Palette } from "./theme";
+import { focusRing, typography, type Palette } from "./theme";
 
 export function GradientButton({
   label,
@@ -13,6 +13,8 @@ export function GradientButton({
   busy = false,
   accessibilityLabel,
   accessibilityState,
+  variant = "primary",
+  tall = false,
 }: {
   label: string;
   onPress: () => void;
@@ -20,13 +22,19 @@ export function GradientButton({
   busy?: boolean;
   accessibilityLabel?: string;
   accessibilityState?: AccessibilityState;
+  variant?: "primary" | "tonal" | "ghost" | "destructive";
+  tall?: boolean;
 }) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
   const focus = useFocusVisible();
-  const fill = pressed ? theme.primaryPressed : hovered ? theme.primaryHover : theme.primary;
+  const primaryFill = pressed ? theme.primaryPressed : hovered ? theme.primaryHover : theme.primary;
+  const fills = { primary: primaryFill, tonal: theme.primarySubtle, ghost: "transparent", destructive: theme.dangerSubtle };
+  const labels = { primary: theme.onPrimary, tonal: theme.primaryText, ghost: theme.primaryText, destructive: theme.danger };
+  const fill = disabled || busy ? theme.disabledFill : fills[variant];
+  const color = disabled || busy ? theme.disabledText : labels[variant];
   return (
     <Pressable
       accessibilityRole="button"
@@ -40,10 +48,10 @@ export function GradientButton({
       onPressOut={() => setPressed(false)}
       onFocus={focus.onFocus}
       onBlur={focus.onBlur}
-      style={[styles.gradientPress, focus.focusVisible && focusRing(theme.focus), (disabled || busy) && styles.disabled]}
+      style={[styles.gradientPress, focus.focusVisible && focusRing(theme.focus)]}
     >
-      <LinearGradient colors={[fill, fill]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.gradientFill}>
-        {busy ? <ActivityIndicator color={theme.onPrimary} /> : <Text style={styles.gradientText}>{label}</Text>}
+      <LinearGradient colors={[fill, fill]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.gradientFill, tall && styles.tall, variant === "tonal" && styles.tonal]}>
+        {busy ? <ActivityIndicator color={color} /> : <Text style={[typography.control, { color }]}>{label}</Text>}
       </LinearGradient>
     </Pressable>
   );
@@ -102,9 +110,9 @@ export function CoverPlaceholder({ tag, style }: { tag?: string | null; style?: 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
     gradientPress: { borderRadius: 12, overflow: "hidden" },
+    tall: { minHeight: 52, paddingHorizontal: 10 },
+    tonal: { borderWidth: 1, borderColor: theme.line, borderRadius: 12 },
     gradientFill: { minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 16, paddingVertical: 10 },
-    gradientText: { color: theme.onPrimary, fontSize: 15, fontWeight: "700" },
-    disabled: { opacity: 0.6 },
     header: { paddingHorizontal: 16, paddingVertical: 14 },
     chip: { borderRadius: 16, backgroundColor: theme.chip, paddingHorizontal: 12, paddingVertical: 7 },
     chipSelected: { backgroundColor: theme.primary },

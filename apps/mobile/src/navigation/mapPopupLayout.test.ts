@@ -11,3 +11,11 @@ test("phones use a tall sheet and desktop uses a side panel", () => {
   expect(mapPopupPanelWidth).toBe(480);
   expect(mapPopupTabClearance).toBeGreaterThanOrEqual(84);
 });
+
+test("uses centered dialogs only on wide web when explicitly requested", () => {
+  expect(mapPopupPlacement(768, true, "tour")).toBe("dialog");
+  expect(mapPopupPlacement(1023, true, "form")).toBe("panel");
+  expect(mapPopupPlacement(1024, true, "form")).toBe("dialog");
+  expect(mapPopupPlacement(1440, false, "form")).toBe("panel");
+  expect(mapPopupPlacement(390, true, "tour")).toBe("sheet");
+});

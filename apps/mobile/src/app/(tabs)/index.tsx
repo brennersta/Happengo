@@ -15,6 +15,7 @@ import { attendanceView } from "@/events/attendanceCopy";
 import { displayAddress } from "@/events/displayAddress";
 import { isHappeningNow } from "@/events/liveState";
 import { bboxForBounds, formatEventTime, type MapEvent } from "@/events/mapEvents";
+import { popupPresence } from "@/navigation/popupPresence";
 import { MapMarkerPreview } from "@/map/MapMarkerPreview";
 import { discoverMapHandlers, discoverMapStore } from "@/map/discoverMapStore";
 import { markerSignature } from "@/map/clusterMarkers";
@@ -220,6 +221,10 @@ export default function DiscoverScreen() {
   const activeCount = shownFilters.tags.length + (shownFilters.happeningNow ? 1 : 0) + (shownFilters.when !== "now" ? 1 : 0);
   const showList = tour ? tour.listOpen : mode === "list";
   const showMap = !showList;
+  const popupOpen = useSyncExternalStore(popupPresence.subscribe, popupPresence.getSnapshot, () => false);
+  const hideWideToolbar = Platform.OS === "web" && !phone && Boolean(
+    tour ? tour.detailsOpen || tour.createOpen : popupOpen && showMap,
+  );
   const shownDrawer = tour ? tour.filterOpen : filtersOpen;
   const frame = discoverFrame(width, insets, wide, false);
   const createLabel = `+ ${t("discover.create")}`;
@@ -351,7 +356,7 @@ export default function DiscoverScreen() {
   }
 
   const toolbar = (
-      <View style={[styles.toolbar, showMap && [styles.toolbarFloat, { top: frame.toolbarTop, left: frame.toolbarLeft, right: frame.toolbarRight }], !showMap && styles.toolbarInline]} pointerEvents="box-none" {...discoverChromeProps()}>
+      <View style={[styles.toolbar, hideWideToolbar && { display: "none" }, showMap && [styles.toolbarFloat, { top: frame.toolbarTop, left: frame.toolbarLeft, right: frame.toolbarRight }], !showMap && styles.toolbarInline]} pointerEvents="box-none" {...discoverChromeProps()}>
         <View style={[styles.bar, wide && styles.barWide]}>
           {wide ? <AddressSearch center={center} onSelect={choosePlace} tourAnchor="search" /> : null}
           {collapseSearch && !searchOpen ? (
@@ -394,7 +399,7 @@ export default function DiscoverScreen() {
             </Pressable>
           </View>
         ) : null}
-        <View style={[styles.kindSelector, !wide && styles.kindSelectorStretch]} accessibilityRole="tablist">
+        <View testID="discover-kind" style={[styles.kindSelector, !wide && styles.kindSelectorStretch]} accessibilityRole="tablist">
           {(["events", "incidents", "all"] as const).map((kind) => (
             <Pressable key={kind} accessibilityRole="tab" accessibilityState={{ selected: discoverKind === kind }} onPress={() => { setDiscoverKind(kind); clearSelectedMarker(); }} style={[styles.kindOption, !wide && styles.kindOptionGrow, discoverKind === kind && styles.kindOptionOn]}>
               <Text numberOfLines={1} style={[styles.kindText, width < 360 && styles.kindTextNarrow, discoverKind === kind && styles.kindTextOn]}>{t(`discover.kind.${kind}`)}</Text>
@@ -534,7 +539,7 @@ export default function DiscoverScreen() {
               </Text>
             ) : null}
             {tour?.previewOpen && tourEvent && pinPoint ? <MapMarkerPreview item={{ kind: "event", value: tourEvent }} now={now} position={pinPoint} mapSize={mapSize} onClose={() => {}} onOpen={() => {}} /> : null}
-            {!tour && selectedItem && selectedMarkerPosition ? <MapMarkerPreview item={selectedItem} now={now} position={selectedMarkerPosition} mapSize={mapSize} onClose={clearSelectedMarker} onOpen={() => {
+            {!tour && selectedItem && selectedMarkerPosition ? <MapMarkerPreview item={selectedItem} now={now} onExpired={() => void activeQuery.refetch()} position={selectedMarkerPosition} mapSize={mapSize} onClose={clearSelectedMarker} onOpen={() => {
               if (selectedItem.kind === "incident") router.push({ pathname: "/incidents/[id]" as never, params: { id: selectedItem.value.id } });
               else router.push({ pathname: "/events/[id]", params: { id: selectedItem.value.id } });
             }} /> : null}

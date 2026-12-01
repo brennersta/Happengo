@@ -89,3 +89,12 @@ test("the SVG hole uses the same clamped radius as the ring", () => {
     "M0 0H375V812H0Z M16 10H20Q28 10 28 18V18Q28 26 20 26H16Q8 26 8 18V18Q8 10 16 10Z",
   );
 });
+
+test("centers the tooltip under a desktop dialog when the safe area has room", () => {
+  const hole = { x: 420, y: 235, width: 600, height: 335 };
+  const placement = placeBubble({
+    hole, screen: { width: 1440, height: 900 }, bubble: { width: 360, height: 195 },
+    safe: { top: 12, right: 12, bottom: 12, left: 12 },
+  });
+  expect(placement).toEqual({ x: 540, y: 582 });
+});

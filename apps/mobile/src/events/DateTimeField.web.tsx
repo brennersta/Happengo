@@ -2,29 +2,15 @@ import { createElement, useEffect } from "react";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
-import type { Palette } from "@/theme/theme";
+import { typography, type Palette } from "@/theme/theme";
 
 const styleId = "happengo-when-input-style";
-
-function nunitoHref(): string {
-  const base = document.querySelector("base")?.getAttribute("href") ?? "/";
-  const path = base.startsWith("http") ? new URL(base).pathname : base;
-  const prefix = path.endsWith("/") ? path : `${path}/`;
-  return `${prefix}fonts/nunito-600-latin.woff2`;
-}
 
 function ensureWhenInputStyle(): void {
   if (typeof document === "undefined" || document.getElementById(styleId)) return;
   const style = document.createElement("style");
   style.id = styleId;
   style.textContent = `
-@font-face {
-  font-family: "Nunito";
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url("${nunitoHref()}") format("woff2");
-}
 .happengo-when-input {
   display: block;
   width: 100%;
@@ -95,7 +81,7 @@ export function DateTimeField({ label, mode, value, onChange }: {
           color: theme.ink,
           colorScheme: theme.scheme,
           accentColor: theme.primary,
-          fontFamily: "Nunito, sans-serif",
+          fontFamily: typography.bodyWeb,
           fontWeight: 600,
           fontSize: 16,
           padding: "8px 12px",

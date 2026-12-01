@@ -5,7 +5,7 @@ import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
-import { mapPopupPanelWidth, mapPopupPlacement, mapPopupTabClearance } from "./mapPopupLayout";
+import { mapPopupDialogWidths, mapPopupPanelWidth, mapPopupPlacement, mapPopupTabClearance, type MapPopupDialog } from "./mapPopupLayout";
 import { popupPresence } from "./popupPresence";
 
 export function usePopupSheet() {
@@ -13,13 +13,14 @@ export function usePopupSheet() {
   return mapPopupPlacement(width) === "sheet";
 }
 
-export function MapPopup({ children, onClose }: { children: ReactNode; onClose?: () => void }) {
+export function MapPopup({ children, onClose, dialog }: { children: ReactNode; onClose?: () => void; dialog?: MapPopupDialog }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const { width } = useWindowDimensions();
-  const sheet = mapPopupPlacement(width) === "sheet";
+  const placement = mapPopupPlacement(width, Platform.OS === "web", dialog);
+  const sheet = placement === "sheet";
   const cardRef = useRef<ComponentRef<typeof View>>(null);
   const [drag, setDrag] = useState(0);
 
@@ -63,16 +64,16 @@ export function MapPopup({ children, onClose }: { children: ReactNode; onClose?:
   });
 
   return (
-    <View pointerEvents="box-none" style={styles.host} {...webData("mapPopup", "true")}>
+    <View pointerEvents="box-none" style={[styles.host, Platform.OS === "web" && !sheet && styles.wideHost]} {...webData("mapPopup", "true")}>
       <Pressable accessibilityLabel={t("popup.close")} onPress={close} style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrim }]} />
       <View
         ref={cardRef}
         style={[
           styles.card,
-          sheet ? styles.sheet : styles.panel,
+          sheet ? styles.sheet : placement === "dialog" && dialog ? [styles.dialog, { width: mapPopupDialogWidths[dialog] }, dialog === "tour" && styles.tourDialog] : styles.panel,
           { transform: [{ translateY: drag }] },
         ]}
-        {...(Platform.OS === "web" ? { tabIndex: -1 as const } : {})}
+        {...webData("popupPlacement", placement)} {...(Platform.OS === "web" ? { tabIndex: -1 as const } : {})}
       >
         <View
           accessibilityLabel={sheet ? t("popup.drag") : undefined}
@@ -85,7 +86,7 @@ export function MapPopup({ children, onClose }: { children: ReactNode; onClose?:
             <Ionicons name="close" size={22} color={theme.ink} />
           </Pressable>
         </View>
-        <View style={styles.body}>{children}</View>
+        <View style={placement === "dialog" && dialog === "tour" ? undefined : styles.body}>{children}</View>
       </View>
     </View>
   );
@@ -98,7 +99,10 @@ function webData(key: string, value: string) {
 function createStyles(theme: Palette) {
   return StyleSheet.create({
     host: { flex: 1 },
-    card: { backgroundColor: theme.surface, borderRadius: 18, overflow: "hidden", ...({ outlineStyle: "none", outlineWidth: 0 } as object), ...theme.shadow },
+    wideHost: { zIndex: 24 },
+    dialog: { position: "absolute", alignSelf: "center", top: 20, bottom: mapPopupTabClearance, maxWidth: "94%" },
+    tourDialog: { top: "26%", bottom: undefined },
+    card: { backgroundColor: theme.surfaceRaised, borderWidth: 1, borderColor: theme.line, borderRadius: 18, overflow: "hidden", ...({ outlineStyle: "none", outlineWidth: 0 } as object), ...theme.shadow },
     sheet: {
       position: "absolute",
       left: 8,
