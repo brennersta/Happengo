@@ -1,11 +1,11 @@
-import { choosePinBox, frameMapHole, holeFor, placeBubble, spotlightPad } from "./tourLayout";
+import { choosePinBox, frameMapHole, holeFor, placeBubble, roundedCutout, spotlightPad, spotlightRadius } from "./tourLayout";
 import { clampTourStep, isDiscoverPath, tourStep, tourStepCount } from "./tourSteps";
 
 const screen = { width: 375, height: 812 };
 const safe = { top: 20, right: 12, bottom: 24, left: 12 };
 
 test("the spotlight stays inside the screen and pads the control", () => {
-  expect(holeFor({ x: 10, y: 40, width: 44, height: 44 }, 6, screen)).toEqual({ x: 4, y: 34, width: 56, height: 56 });
+  expect(holeFor({ x: 10, y: 40, width: 44, height: 44 }, 6, screen)).toEqual({ x: 8, y: 34, width: 52, height: 56 });
   expect(holeFor({ x: -20, y: 790, width: 80, height: 80 }, 8, screen).width).toBeLessThanOrEqual(screen.width);
   const clipped = holeFor({ x: 350, y: 790, width: 80, height: 80 }, 8, screen);
   expect(clipped.x + clipped.width).toBeLessThanOrEqual(screen.width);
@@ -13,11 +13,11 @@ test("the spotlight stays inside the screen and pads the control", () => {
   expect(spotlightPad("map")).toBe(0);
   const framed = frameMapHole({ x: 0, y: 0, width: 375, height: 812 }, screen);
   expect(framed.y).toBeGreaterThanOrEqual(104);
-  expect(framed.x + framed.width).toBeLessThanOrEqual(375 - 72);
+  expect(framed.x + framed.width).toBe(375 - 8);
   expect(framed.y + framed.height).toBeLessThanOrEqual(812 - 96);
   const desktop = frameMapHole({ x: 0, y: 0, width: 1280, height: 800 }, { width: 1280, height: 800 });
   expect(desktop.y).toBeGreaterThanOrEqual(200);
-  expect(desktop.y + desktop.height).toBeLessThanOrEqual(800 - 130);
+  expect(desktop.y + desktop.height).toBe(800 - 90);
   expect(spotlightPad("search")).toBeGreaterThan(0);
 });
 
@@ -65,19 +65,27 @@ test("the nearest real pin is preferred over a cluster", () => {
   ], map);
   expect(chosen).toEqual({ x: 160, y: 390, width: 36, height: 46 });
   const fallback = choosePinBox([], map);
-  expect(fallback?.width).toBeGreaterThan(0);
+  expect(fallback).toBeNull();
   expect(choosePinBox([], null)).toBeNull();
 });
 
 test("tour steps stay in range on Discover only", () => {
-  expect(tourStepCount()).toBe(9);
+  expect(tourStepCount()).toBe(14);
   expect(tourStep(0)).toMatchObject({ id: "welcome", target: "map", index: 0 });
   expect(tourStep(2)).toMatchObject({ id: "pins", target: "pin" });
-  expect(tourStep(7)).toMatchObject({ id: "tabs", target: "tabs" });
-  expect(tourStep(8)).toMatchObject({ id: "done", target: "map" });
+  expect(tourStep(8)).toMatchObject({ id: "results", target: "results" });
+  expect(tourStep(13)).toMatchObject({ id: "tabs", target: "tabs" });
   expect(clampTourStep(-3)).toBe(0);
-  expect(clampTourStep(40)).toBe(8);
+  expect(clampTourStep(40)).toBe(13);
   expect(isDiscoverPath("/")).toBe(true);
   expect(isDiscoverPath("/index")).toBe(true);
   expect(isDiscoverPath("/profile")).toBe(false);
+});
+
+test("the SVG hole uses the same clamped radius as the ring", () => {
+  const hole = { x: 8, y: 10, width: 20, height: 16 };
+  expect(spotlightRadius(hole)).toBe(8);
+  expect(roundedCutout(hole, 375, 812)).toBe(
+    "M0 0H375V812H0Z M16 10H20Q28 10 28 18V18Q28 26 20 26H16Q8 26 8 18V18Q8 10 16 10Z",
+  );
 });

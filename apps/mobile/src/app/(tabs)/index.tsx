@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
 import { AccessibilityInfo, ActivityIndicator, Animated, Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -21,7 +21,7 @@ import { markerSignature } from "@/map/clusterMarkers";
 import { MapPopup } from "@/navigation/MapPopup";
 import { TALLINN } from "@/map/config";
 import { EVENT_TAGS } from "@/map/markerStyle";
-import type { MapBounds, MapFocus, MapMarker, MapPoint } from "@/map/types";
+import type { MapBounds, MapCamera, MapFocus, MapMarker, MapPoint } from "@/map/types";
 import type { SavedMapView } from "@/map/mapView";
 import { mergeDiscoverItems, type DiscoverKind, type Incident } from "@/incidents/discoverItems";
 import { initialMapView } from "@/map/mapView";
@@ -35,11 +35,17 @@ import { wideLayoutWidth, type Palette } from "@/theme/theme";
 import { Chip, CoverPlaceholder, GradientButton, GradientHeader } from "@/theme/ui";
 import { useAnchorRef, useTourAnchor } from "@/tour/tourAnchors";
 import { tourSession } from "@/tour/tourSession";
+import { exampleEvent, tourEventSet, tourFilters, tourPresentation } from "@/tour/tourDemo";
+import { TourCreatePreview } from "@/tour/TourCreatePreview";
+import { TourEventDetails } from "@/tour/TourEventDetails";
 
 const initialBounds: MapBounds = {
   southWest: { longitude: TALLINN.longitude - 0.05, latitude: TALLINN.latitude - 0.03 },
   northEast: { longitude: TALLINN.longitude + 0.05, latitude: TALLINN.latitude + 0.03 },
 };
+
+// Keep the real filters across navigation to Profile and back for tour replay.
+let discoverFilters = { draft: emptyDiscoverFilters, applied: emptyDiscoverFilters, kind: "all" as DiscoverKind };
 
 export default function DiscoverScreen() {
   const { t } = useTranslation();
@@ -63,23 +69,34 @@ export default function DiscoverScreen() {
   const [now, setNow] = useState(() => Date.now());
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [createOptionsOpen, setCreateOptionsOpen] = useState(false);
-  const [draft, setDraft] = useState<DiscoverFilters>(emptyDiscoverFilters);
-  const [applied, setApplied] = useState<DiscoverFilters>(emptyDiscoverFilters);
-  const [discoverKind, setDiscoverKind] = useState<DiscoverKind>("all");
+  const [draft, setDraft] = useState<DiscoverFilters>(discoverFilters.draft);
+  const [applied, setApplied] = useState<DiscoverFilters>(discoverFilters.applied);
+  const [discoverKind, setDiscoverKind] = useState<DiscoverKind>(discoverFilters.kind);
+  useEffect(() => {
+    discoverFilters = { draft, applied, kind: discoverKind };
+  }, [draft, applied, discoverKind]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
   const [gesture, setGesture] = useState<"idle" | "moving" | "settling">("idle");
   const [settleAt, setSettleAt] = useState<number | null>(null);
   const reduceMotion = useReduceMotion();
   const tourActive = useSyncExternalStore(tourSession.subscribe, tourSession.isActive, () => false);
+  const tourStep = useSyncExternalStore(tourSession.subscribe, tourSession.getStep, () => null);
+  const tour = tourPresentation(tourStep);
+  const pinPoint = useSyncExternalStore(discoverMapStore.subscribe, () => discoverMapStore.getSnapshot().pinPoint, () => null);
+  const lastView = useRef<(SavedMapView & { orientation?: Pick<MapCamera, "bearing" | "pitch"> }) | null>(null);
   const mapAnchor = useAnchorRef();
   const filtersAnchor = useAnchorRef();
   const listAnchor = useAnchorRef();
   const createAnchor = useAnchorRef();
+  const listItemAnchor = useAnchorRef();
+  const resultsAnchor = useAnchorRef();
   useTourAnchor("map", mapAnchor);
   useTourAnchor("filters", filtersAnchor);
   useTourAnchor("list", listAnchor);
   useTourAnchor("create", createAnchor);
+  useTourAnchor("listItem", listItemAnchor);
+  useTourAnchor(phone ? null : "results", resultsAnchor);
   const [chromeOpacity] = useState(() => new Animated.Value(1));
   const timeZoneId = useMemo(() => localTimeZone(), []);
   useEffect(() => {
@@ -104,6 +121,7 @@ export default function DiscoverScreen() {
   }, [locationDenied]);
   const gestureRef = useRef(gesture);
   const onUserMove = useCallback((active: boolean) => {
+    if (tourSession.isActive()) return;
     if (active) {
       gestureRef.current = "moving";
       setGesture("moving");
@@ -114,15 +132,18 @@ export default function DiscoverScreen() {
     setGesture("settling");
     setSettleAt(Date.now());
   }, []);
-  const onMapIdle = useCallback((next: MapBounds, zoom: number) => {
+  const onMapIdle = useCallback((next: MapBounds, zoom: number, camera: MapCamera) => {
+    if (tourSession.isActive()) return;
     setBounds(next);
-    void saveMapView({
+    const view = {
       center: {
-        longitude: (next.southWest.longitude + next.northEast.longitude) / 2,
-        latitude: (next.southWest.latitude + next.northEast.latitude) / 2,
+        longitude: camera.longitude,
+        latitude: camera.latitude,
       },
       zoom,
-    });
+    };
+    lastView.current = { ...view, orientation: { bearing: camera.bearing, pitch: camera.pitch } };
+    void saveMapView(view);
   }, []);
   const bbox = useMemo(() => bboxForBounds(bounds), [bounds]);
   const center = useMemo(() => ({
@@ -140,18 +161,32 @@ export default function DiscoverScreen() {
   const viewportQuery = useQuery({
     queryKey: ["discover-events", bbox, timeZoneId, "", false, "now"],
     queryFn: () => loadEvents(emptyDiscoverFilters),
+    enabled: !tourActive,
     staleTime: 15_000,
   });
   const filteredQuery = useQuery({
     queryKey: ["discover-events", bbox, timeZoneId, applied.tags.join(","), applied.happeningNow, applied.when],
-    enabled: filtered,
+    enabled: filtered && !tourActive,
     queryFn: () => loadEvents(applied),
     staleTime: 15_000,
   });
   const activeQuery = filtered ? filteredQuery : viewportQuery;
-  const events: MapEvent[] = useMemo(() => activeQuery.data?.items ?? [], [activeQuery.data]);
+  const realEvents: MapEvent[] = useMemo(() => activeQuery.data?.items ?? [], [activeQuery.data]);
+  const [tourData, setTourData] = useState<ReturnType<typeof tourEventSet> | null>(null);
+  if (tourActive && !tourData) {
+    const example = exampleEvent(center, now, t("tour.exampleTitle"), t("tour.example"));
+    setTourData(tourEventSet(discoverKind === "incidents" ? [] : realEvents, example));
+  } else if (!tourActive && tourData) {
+    setTourData(null);
+  }
+  const tourEvent = tourData?.nearest;
+  const tourEvents = tourData?.events ?? realEvents;
+  const events = tour?.focusPin && tourEvent ? [tourEvent] : tour?.filterApplied
+    ? tourEvents.filter((event) => event.tags.includes("Music") && Date.parse(event.endAt) > now && Date.parse(event.startAt) <= now + 7 * 86_400_000)
+    : tour ? tourEvents : realEvents;
   const incidentsQuery = useQuery({
     queryKey: ["discover-incidents", bbox],
+    enabled: !tourActive,
     queryFn: async () => {
       const { data, error, response } = await fetchClient.GET("/v1/incidents", { params: { query: { bbox } } });
       if (error || !data) throw new Error(response.statusText || t("incidents.loadError"));
@@ -159,7 +194,7 @@ export default function DiscoverScreen() {
     },
     staleTime: 15_000,
   });
-  const items = useMemo(() => mergeDiscoverItems(events, incidentsQuery.data ?? [], discoverKind), [events, incidentsQuery.data, discoverKind]);
+  const items = mergeDiscoverItems(events, tour ? [] : incidentsQuery.data ?? [], tour ? "events" : discoverKind);
   const selectedItem = selectedMarkerId ? items.find((item) => item.kind === "event"
     ? item.value.id === selectedMarkerId
     : `incident:${item.value.id}` === selectedMarkerId) ?? null : null;
@@ -179,18 +214,48 @@ export default function DiscoverScreen() {
     kind: "incident",
     incidentCategory: incident.category,
   }));
-  const visibleMarkers = discoverKind === "events" ? markers : discoverKind === "incidents" ? incidentMarkers : [...markers, ...incidentMarkers];
-  const activeCount = applied.tags.length + (applied.happeningNow ? 1 : 0) + (applied.when !== "now" ? 1 : 0);
-  const showMap = mode === "map";
-  const showList = mode === "list";
+  const visibleMarkers = tour || discoverKind === "events" ? markers : discoverKind === "incidents" ? incidentMarkers : [...markers, ...incidentMarkers];
+  const shownFilters = tour?.filterApplied ? tourFilters : applied;
+  const activeCount = shownFilters.tags.length + (shownFilters.happeningNow ? 1 : 0) + (shownFilters.when !== "now" ? 1 : 0);
+  const showList = tour ? tour.listOpen : mode === "list";
+  const showMap = !showList;
+  const shownDrawer = tour ? tour.filterOpen : filtersOpen;
   const frame = discoverFrame(width, insets, wide, false);
   const createLabel = `+ ${t("discover.create")}`;
   const showCreateText = wide || discoverCreateLabelFits(frame.contentWidth, createLabel);
   const collapseSearch = !wide && discoverSearchCollapsed(frame.contentWidth);
-  const showSearchField = wide || !collapseSearch || searchOpen;
+  const showSearchField = wide || !collapseSearch || searchOpen || tourStep === "search";
   const holdChrome = searchFocused || filtersOpen || createOptionsOpen || tourActive;
   const phoneStack = phoneMapChrome(phone && showMap && Platform.OS === "web");
   const markerKey = markerSignature(visibleMarkers);
+  useEffect(() => {
+    if (tourStep !== "pins" || !lastView.current) return;
+    const saved = lastView.current;
+    discoverMapStore.set({ focus: { ...saved.center, ...saved.orientation, zoom: saved.zoom, duration: 0, key: Date.now() } });
+  }, [tourStep]);
+
+  useEffect(() => {
+    if (!tourActive) return;
+    const saved = lastView.current;
+    const view = saved ?? initialView;
+    if (!view) return;
+    return () => discoverMapStore.set({ focus: { ...view.center, ...saved?.orientation, zoom: view.zoom, duration: 0, key: Date.now() } });
+  }, [tourActive, initialView]);
+
+  useEffect(() => {
+    if (tourStep !== "gesture" || reduceMotion) return;
+    const saved = lastView.current ?? initialView;
+    if (!saved) return;
+    const timer = setTimeout(() => {
+      discoverMapStore.set({ focus: {
+        ...saved.center,
+        longitude: saved.center.longitude + 6 / 2 ** saved.zoom,
+        zoom: saved.zoom,
+        key: Date.now(),
+      } });
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [initialView, reduceMotion, tourStep]);
   const viewPublished = useRef(false);
   useEffect(() => {
     if (!initialView || viewPublished.current) return;
@@ -204,6 +269,7 @@ export default function DiscoverScreen() {
     msSinceMoveEnd,
   });
   const selectMarker = useCallback((id: string, point: MapPoint) => {
+    if (tourSession.isActive()) return;
     setSelectedMarkerId(id);
     setSelectedMarkerPosition(point);
   }, []);
@@ -224,17 +290,19 @@ export default function DiscoverScreen() {
     return () => discoverMapStore.set({ listOpen: false });
   }, [mode]);
   useEffect(() => {
+    discoverMapStore.set({ focus });
+  }, [focus]);
+  useEffect(() => {
     discoverMapStore.set({
       markers: visibleMarkers,
-      focus,
-      selectedMarkerId,
+      selectedMarkerId: tourActive ? null : selectedMarkerId,
       navigationInset: showMap ? frame.zoom : null,
       largeZoomControls: phone && showMap,
       controlsHidden: chromeHidden,
     });
     // `markerKey` stands in for the marker list; `frame.zoom` is a fresh object each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chromeHidden, focus, markerKey, phone, selectedMarkerId, showMap]);
+  }, [chromeHidden, markerKey, phone, selectedMarkerId, showMap, tourActive]);
   const countReady = activeQuery.isFetched && (discoverKind === "events" || incidentsQuery.isFetched);
   const filterBadge = phoneFilterBadgeVisible(discoverKind, applied);
   useEffect(() => {
@@ -332,7 +400,7 @@ export default function DiscoverScreen() {
             </Pressable>
           ))}
         </View>
-        <View style={styles.countPill}>
+        <View ref={resultsAnchor} collapsable={false} testID="tour-results" style={styles.countPill}>
           {activeQuery.isFetching || incidentsQuery.isFetching ? <ActivityIndicator size="small" color={theme.primaryText} /> : null}
           <Text numberOfLines={1} style={styles.countText}>{t("discover.countPill", { count: items.length })}</Text>
         </View>
@@ -368,10 +436,10 @@ export default function DiscoverScreen() {
       <AddressSearch
         pill
         fill
-        tourAnchor="search"
+        tourAnchor={tourStep === "results" ? "results" : "search"}
         center={center}
         hint={t("discover.searchCompact")}
-        countLabel={countReady ? t("discover.searchCount", { count: items.length }) : undefined}
+        countLabel={countReady || tour ? t("discover.searchCount", { count: items.length }) : undefined}
         busy={activeQuery.isFetching || incidentsQuery.isFetching}
         onFocusChange={setSearchFocused}
         onSelect={choosePlace}
@@ -459,7 +527,13 @@ export default function DiscoverScreen() {
             setMapSize((current) => current.width === nextWidth && current.height === nextHeight ? current : { width: nextWidth, height: nextHeight });
           }}>
             {initialView ? null : <View style={styles.mapLoading}><ActivityIndicator /></View>}
-            {selectedItem && selectedMarkerPosition ? <MapMarkerPreview item={selectedItem} now={now} position={selectedMarkerPosition} mapSize={mapSize} onClose={clearSelectedMarker} onOpen={() => {
+            {tourStep === "pins" && tourData?.isExample && pinPoint ? (
+              <Text pointerEvents="none" style={[styles.tourExampleLabel, { left: pinPoint.x - 29, top: pinPoint.y - 49 }]}>
+                {t("tour.example")}
+              </Text>
+            ) : null}
+            {tour?.previewOpen && tourEvent && pinPoint ? <MapMarkerPreview item={{ kind: "event", value: tourEvent }} now={now} position={pinPoint} mapSize={mapSize} onClose={() => {}} onOpen={() => {}} /> : null}
+            {!tour && selectedItem && selectedMarkerPosition ? <MapMarkerPreview item={selectedItem} now={now} position={selectedMarkerPosition} mapSize={mapSize} onClose={clearSelectedMarker} onOpen={() => {
               if (selectedItem.kind === "incident") router.push({ pathname: "/incidents/[id]" as never, params: { id: selectedItem.value.id } });
               else router.push({ pathname: "/events/[id]", params: { id: selectedItem.value.id } });
             }} /> : null}
@@ -482,9 +556,9 @@ export default function DiscoverScreen() {
       {showList ? (
         <View pointerEvents="auto" style={[StyleSheet.absoluteFill, styles.listOverlay]}>
           <MapPopup onClose={() => setMode("map")}>
-            <View style={[styles.listPane, styles.listFull]}>
+            <View style={[styles.listPane, styles.listFull]} testID="tour-list-panel">
               <Text style={styles.listHeading}>{t("discover.itemsNearYou", { count: items.length })}</Text>
-              {activeQuery.isError || (discoverKind !== "events" && incidentsQuery.isError) ? (
+              {!tour && (activeQuery.isError || (discoverKind !== "events" && incidentsQuery.isError)) ? (
                 <View style={styles.message}>
                   <Text style={styles.errorText}>{activeQuery.isError ? t("discover.loadError") : t("incidents.loadError")}</Text>
                   <GradientButton label={t("discover.retry")} onPress={() => {
@@ -492,16 +566,18 @@ export default function DiscoverScreen() {
                     if (discoverKind !== "events" && incidentsQuery.isError) void incidentsQuery.refetch();
                   }} />
                 </View>
-              ) : activeQuery.isLoading || incidentsQuery.isLoading ? (
+              ) : !tour && (activeQuery.isLoading || incidentsQuery.isLoading) ? (
                 <View style={styles.message}><ActivityIndicator /><Text style={styles.muted}>{t("discover.loading")}</Text></View>
               ) : items.length === 0 ? (
                 <Text style={styles.muted}>{t(discoverKind === "incidents" ? "incidents.empty" : filtered ? "discover.noMatches" : "discover.empty")}</Text>
               ) : (
                 <ScrollView contentContainerStyle={[styles.listContent, phone && styles.listContentPhone]}>
-                  {items.map((item) => item.kind === "event" ? (
-                    <EventCard key={`event:${item.value.id}`} event={item.value} now={now} onPress={() => router.push({ pathname: "/events/[id]", params: { id: item.value.id } })} />
-                  ) : (
-                    <IncidentCard key={`incident:${item.value.id}`} incident={item.value} onPress={() => router.push({ pathname: "/incidents/[id]" as never, params: { id: item.value.id } })} />
+                  {items.map((item, index) => (
+                    <View key={`${item.kind}:${item.value.id}`} ref={index === 0 ? listItemAnchor : undefined} collapsable={false} testID={index === 0 ? "tour-listItem" : undefined}>
+                      {item.kind === "event"
+                        ? <EventCard event={item.value} now={now} onPress={() => router.push({ pathname: "/events/[id]", params: { id: item.value.id } })} />
+                        : <IncidentCard incident={item.value} onPress={() => router.push({ pathname: "/incidents/[id]" as never, params: { id: item.value.id } })} />}
+                    </View>
                   ))}
                 </ScrollView>
               )}
@@ -510,11 +586,12 @@ export default function DiscoverScreen() {
         </View>
       ) : null}
 
-      {filtersOpen ? (
+      {shownDrawer ? (
         <FilterDrawer
+          guided={Boolean(tour)}
           presentation={phone ? "sheet" : "drawer"}
-          draft={draft}
-          counts={countSource}
+          draft={tour ? tourFilters : draft}
+          counts={tour ? tourEvents : countSource}
           kind={phone ? discoverKind : undefined}
           onKind={phone ? (kind) => { setDiscoverKind(kind); clearSelectedMarker(); } : undefined}
           onChange={setDraft}
@@ -528,6 +605,8 @@ export default function DiscoverScreen() {
           }}
         />
       ) : null}
+      {tour?.createOpen ? <TourCreatePreview friends={tourStep === "friends"} /> : null}
+      {tour?.detailsOpen && tourEvent ? <TourEventDetails event={tourEvent} /> : null}
     </View>
   );
 }
@@ -596,6 +675,7 @@ function discoverChromeProps() {
 }
 
 function FilterDrawer({
+  guided,
   presentation,
   draft,
   counts,
@@ -606,6 +686,7 @@ function FilterDrawer({
   onApply,
   onClear,
 }: {
+  guided: boolean;
   presentation: "drawer" | "sheet";
   draft: DiscoverFilters;
   counts: MapEvent[];
@@ -620,6 +701,9 @@ function FilterDrawer({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const sheet = presentation === "sheet";
+  const applyRef = useAnchorRef();
+  useTourAnchor("apply", applyRef);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   return (
     <View pointerEvents="auto" style={[styles.drawerScrim, sheet && styles.sheetScrim]} {...discoverChromeProps()}>
       <Pressable accessibilityLabel={t("discover.closeFilters")} style={styles.scrim} onPress={onClose} />
@@ -632,7 +716,7 @@ function FilterDrawer({
             </Pressable>
           </View>
         </GradientHeader>
-        <ScrollView style={styles.drawerScroll} contentContainerStyle={[styles.drawerBody, sheet && styles.sheetBody]}>
+        <ScrollView ref={scrollRef} style={styles.drawerScroll} contentContainerStyle={[styles.drawerBody, sheet && styles.sheetBody]}>
           {sheet && kind && onKind ? (
             <>
               <Text style={styles.section}>{t("discover.kindLabel")}</Text>
@@ -646,7 +730,9 @@ function FilterDrawer({
             </>
           ) : null}
           {sheet ? <LanguageSwitch /> : null}
-          <Text style={styles.section}>{t("discover.when")}</Text>
+          <Text style={styles.section} onLayout={guided ? (event) => {
+            scrollRef.current?.scrollTo({ y: Math.max(0, event.nativeEvent.layout.y - 8), animated: false });
+          } : undefined}>{t("discover.when")}</Text>
           <View style={styles.chips}>
             {(["now", "today", "weekend", "next7days"] as const).map((when) => (
               <Chip
@@ -689,7 +775,9 @@ function FilterDrawer({
           </Pressable>
         </ScrollView>
         <View style={styles.drawerFooter}>
-          <GradientButton label={t("discover.applyFilters")} onPress={onApply} />
+          <View ref={applyRef} collapsable={false} testID="tour-apply">
+            <GradientButton label={t("discover.applyFilters")} onPress={onApply} />
+          </View>
           <Pressable accessibilityRole="button" onPress={onClear} style={styles.clearButton}>
             <Text style={styles.clearText}>{t("discover.clear")}</Text>
           </Pressable>
@@ -723,6 +811,7 @@ function useReduceMotion() {
 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
+    tourExampleLabel: { position: "absolute", width: 58, textAlign: "center", paddingVertical: 2, borderRadius: 5, backgroundColor: theme.surface, color: theme.ink, fontSize: 11, fontWeight: "700" },
   screen: { flex: 1, backgroundColor: "transparent" },
   body: { flex: 1, flexDirection: "row" },
   mapPane: { flex: 1 },

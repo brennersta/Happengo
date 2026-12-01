@@ -67,26 +67,25 @@ test("the phone search count sits beside the compact placeholder", async () => {
 
 test("the first-run tour uses short sentences in both languages", async () => {
   await i18n.changeLanguage("pt-BR");
-  expect(i18n.t("tour.welcome")).toBe("Este mapa mostra o que está acontecendo perto de você.");
-  expect(i18n.t("tour.done")).toBe("Pronto! Agora é com você.");
+  expect(i18n.t("tour.welcome")).toBe("Este mapa mostra o que acontece perto de você.");
+  expect(i18n.t("tour.tabs")).toMatch(/Perfil/);
   expect(i18n.t("tour.next")).toBe("Próximo");
   expect(i18n.t("tour.back")).toBe("Voltar");
   expect(i18n.t("tour.skip")).toBe("Pular tour");
   expect(i18n.t("tour.replay")).toBe("Ver tour de novo");
-  expect(i18n.t("tour.progress", { current: 1, total: 9 })).toBe("Passo 1 de 9");
+  expect(i18n.t("tour.progress", { current: 1, total: 14 })).toBe("Passo 1 de 14");
   expect(i18n.t("tour.gesture").length).toBeGreaterThan(10);
-  expect(i18n.t("tour.pins")).toMatch(/alfinete/i);
-  expect(i18n.t("tour.create")).toMatch(/\+/);
+  expect(i18n.t("tour.pins")).toMatch(/marcador/i);
+  expect(i18n.t("tour.create")).toMatch(/criar/i);
 
   await i18n.changeLanguage("en");
   expect(i18n.t("tour.welcome")).toBe("This map shows what is happening near you.");
-  expect(i18n.t("tour.done")).toBe("All set! Now it's up to you.");
   expect(i18n.t("tour.next")).toBe("Next");
   expect(i18n.t("tour.back")).toBe("Back");
   expect(i18n.t("tour.skip")).toBe("Skip tour");
   expect(i18n.t("tour.replay")).toBe("Replay tour");
-  expect(i18n.t("tour.progress", { current: 4, total: 9 })).toBe("Step 4 of 9");
-  expect(i18n.t("tour.tabs")).toMatch(/My Events/);
+  expect(i18n.t("tour.progress", { current: 4, total: 14 })).toBe("Step 4 of 14");
+  expect(i18n.t("tour.tabs")).toMatch(/Profile/);
   expect(i18n.t("tour.filters")).toMatch(/filter/i);
 });
 

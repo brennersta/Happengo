@@ -42,7 +42,7 @@ export function DiscoverMapHost() {
           largeZoomControls={snap.largeZoomControls}
           markers={snap.markers}
           navigationInset={snap.navigationInset}
-          onMapIdle={(bounds, zoom) => discoverMapHandlers.onMapIdle?.(bounds, zoom)}
+          onMapIdle={(bounds, zoom, camera) => discoverMapHandlers.onMapIdle?.(bounds, zoom, camera)}
           onMarkerPositionChange={(point) => discoverMapHandlers.onMarkerPositionChange?.(point)}
           onMarkerPress={(id, point) => discoverMapHandlers.onMarkerPress?.(id, point)}
           onPinPoint={(point) => discoverMapStore.set({ pinPoint: point })}
