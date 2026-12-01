@@ -1,3 +1,4 @@
+using Happengo.Api.Media;
 using Happengo.Api.Attendance;
 using Happengo.Api.Infrastructure;
 using Happengo.Api.Infrastructure.Auth;
@@ -31,6 +32,7 @@ internal static class GetSharedEvent
         HappengoDbContext db,
         ViewerContext viewerContext,
         IClock clock,
+        IEventPhotoStorage storage,
         CancellationToken cancellationToken)
     {
         if (!ShareToken.TryCanonicalize(token, out var canonical))
@@ -51,7 +53,7 @@ internal static class GetSharedEvent
 
         var viewer = viewerContext.Viewer;
         var counts = await AttendanceAccess.AttendingCountsAsync(db, [e.Id], cancellationToken);
-        var items = await new[] { e }.ToResponsesAsync(db, viewer.UserId, now, counts, cancellationToken);
+        var items = await new[] { e }.ToResponsesAsync(db, viewer.UserId, now, counts, storage, cancellationToken);
         return TypedResults.Ok(items[0]);
     }
 }

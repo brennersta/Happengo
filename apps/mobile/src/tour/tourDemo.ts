@@ -24,6 +24,7 @@ export function exampleEvent(center: LngLat, now: number, title: string, address
     invitedFriendTags: null,
     cancelledAt: null,
     friendsGoing: null,
+    coverPhotoUrl: null,
   };
 }
 

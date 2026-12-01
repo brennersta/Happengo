@@ -19,7 +19,8 @@ import { formatRelativeRequestTime } from "@/events/relativeRequestTime";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
 import { MapPopup, usePopupSheet } from "@/navigation/MapPopup";
-import { Chip, CoverPlaceholder, GradientButton } from "@/theme/ui";
+import { Chip, GradientButton } from "@/theme/ui";
+import { EventCoverImage } from "@/events/EventCoverImage";
 import { ReportAction } from "@/reports/ReportAction";
 
 export default function EventDetailScreen() {
@@ -30,7 +31,7 @@ export default function EventDetailScreen() {
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, coverError } = useLocalSearchParams<{ id: string; coverError?: string }>();
   const [signedIn, setSignedIn] = useState(false);
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const isDemo = mocksEnabled();
@@ -165,7 +166,12 @@ export default function EventDetailScreen() {
               <Text style={styles.cancelledBannerText}>{t("eventDetail.cancelledBanner")}</Text>
             </View>
           ) : null}
-          <View style={styles.banner}><CoverPlaceholder tag={event.tags[0]} /></View>
+          {coverError === "1" && event.isOwner ? (
+            <View accessibilityRole="alert" style={styles.cancelledBanner}>
+              <Text style={styles.cancelledBannerText}>{t("coverPhoto.saveError")}</Text>
+            </View>
+          ) : null}
+          <View style={styles.banner}><EventCoverImage uri={event.coverPhotoUrl} tag={event.tags[0]} onExpired={() => void eventQuery.refetch()} /></View>
           <View style={styles.card}>
             <View style={styles.titleRow}>
               <Text style={styles.title}>{event.title}</Text>

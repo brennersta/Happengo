@@ -368,6 +368,15 @@
     "exampleFamily": "Family (example)",
     "exampleWork": "Work (example)"
   },
+  "coverPhoto": {
+    "label": "Cover photo (optional)",
+    "choose": "Choose a photo",
+    "replace": "Replace photo",
+    "remove": "Remove photo",
+    "saving": "Saving cover photo…",
+    "pickError": "Couldn't prepare the photo. Try a different image under 5 MB after compression.",
+    "saveError": "The event was saved, but the cover photo couldn't be updated. Open Edit to try again."
+  },
   "localeCode": "en",
   "demo": {
     "notice": "Demo: sample data, nothing is saved"

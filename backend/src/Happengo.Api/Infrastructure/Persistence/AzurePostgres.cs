@@ -9,7 +9,7 @@ internal static class AzurePostgres
 {
     public static NpgsqlDataSource CreateDataSource(string connectionString)
     {
-        var credential = new ManagedIdentityCredential();
+        var credential = new ManagedIdentityCredential(ManagedIdentityId.SystemAssigned);
         var tokenRequest = new TokenRequestContext(["https://ossrdbms-aad.database.windows.net/.default"]);
         var builder = new NpgsqlDataSourceBuilder(connectionString);
         builder.UseNetTopologySuite();

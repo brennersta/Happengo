@@ -1,3 +1,4 @@
+using Happengo.Api.Media;
 using Happengo.Api.Attendance;
 using Happengo.Api.Events.CreateEvent;
 using Happengo.Api.Infrastructure;
@@ -35,6 +36,7 @@ internal static class EditEvent
         HappengoDbContext db,
         ViewerContext viewerContext,
         IClock clock,
+        IEventPhotoStorage storage,
         CancellationToken cancellationToken)
     {
         if (viewerContext.Viewer.UserId is not Guid ownerId)
@@ -104,7 +106,7 @@ internal static class EditEvent
 
         await db.SaveChangesAsync(cancellationToken);
         var counts = await AttendanceAccess.AttendingCountsAsync(db, [eventId], cancellationToken);
-        var responses = await new[] { e }.ToResponsesAsync(db, ownerId, now, counts, cancellationToken);
+        var responses = await new[] { e }.ToResponsesAsync(db, ownerId, now, counts, storage, cancellationToken);
         return TypedResults.Ok(responses[0]);
     }
 }

@@ -25,6 +25,9 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.IdentityModel.Tokens;
 using NodaTime;
 using Npgsql;
+using Azure.Identity;
+using Azure.Storage.Blobs;
+using Happengo.Api.Media;
 
 namespace Happengo.Api.Infrastructure;
 
@@ -37,6 +40,13 @@ public static class HappengoServices
     {
         var forwardedHeaders = ForwardedHeaderSettings.Read(configuration);
         ProductionConfiguration.Ensure(environment, configuration, forwardedHeaders);
+        var storageAccount = configuration["Storage:AccountName"]?.Trim();
+        var photosContainer = configuration["Storage:PhotosContainer"]?.Trim();
+        services.AddSingleton<IEventPhotoStorage>(_ => string.IsNullOrEmpty(storageAccount)
+            ? new InMemoryEventPhotoStorage()
+            : new AzureEventPhotoStorage(
+                new BlobServiceClient(new Uri($"https://{storageAccount}.blob.core.windows.net"), new DefaultAzureCredential()),
+                string.IsNullOrEmpty(photosContainer) ? "event-photos" : photosContainer));
 
         var connectionString = configuration.GetConnectionString("Happengo");
         if (string.IsNullOrWhiteSpace(connectionString))
@@ -275,7 +285,7 @@ public static class HappengoServices
         // Map reads and the share-link read carry their own per-IP policies.
         // Create and attendance attach the writes policy on the route. Auth and upload groups wait for those slices.
         v1.MapGroup("/auth").RequireRateLimiting(RateLimitPolicies.Auth);
-        v1.MapGroup("/media").RequireRateLimiting(RateLimitPolicies.Uploads);
+        MediaModule.Map(v1.MapGroup("/media").RequireRateLimiting(RateLimitPolicies.Uploads));
         v1.MapGroup(string.Empty).RequireRateLimiting(RateLimitPolicies.Writes);
 
         return app;

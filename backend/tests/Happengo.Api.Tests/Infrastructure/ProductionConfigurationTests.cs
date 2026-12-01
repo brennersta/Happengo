@@ -81,6 +81,18 @@ public sealed class ProductionConfigurationTests
     [Theory]
     [InlineData("Production")]
     [InlineData("Staging")]
+    public void Non_development_fails_fast_if_media_storage_is_unconfigured(string environment)
+    {
+        var exception = Start(environment, ValidSettings(new Dictionary<string, string?>
+        {
+            ["Storage:AccountName"] = "",
+        }));
+        Assert.Contains("Storage:AccountName", exception.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Production")]
+    [InlineData("Staging")]
     public void Non_development_starts_when_the_connection_string_and_authority_are_configured(string environment)
     {
         using var factory = Factory(environment, ValidSettings());
@@ -116,6 +128,7 @@ public sealed class ProductionConfigurationTests
             ["ConnectionStrings:Happengo"] = "Host=db.internal;Port=5432;Database=happengo;Username=happengo;Password=secret",
             ["Authentication:Authority"] = "https://login.example.com/real",
             ["Authentication:Audience"] = "happengo-api",
+            ["Storage:AccountName"] = "testphotos",
         };
         if (extra is not null)
         {

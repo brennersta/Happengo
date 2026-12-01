@@ -368,6 +368,15 @@
     "exampleFamily": "Família (exemplo)",
     "exampleWork": "Trabalho (exemplo)"
   },
+  "coverPhoto": {
+    "label": "Foto de capa (opcional)",
+    "choose": "Escolher foto",
+    "replace": "Trocar foto",
+    "remove": "Remover foto",
+    "saving": "Salvando a foto de capa…",
+    "pickError": "Não foi possível preparar a foto. Tente outra imagem de até 5 MB após a compressão.",
+    "saveError": "O evento foi salvo, mas não foi possível atualizar a foto de capa. Abra a edição e tente novamente."
+  },
   "localeCode": "pt-BR",
   "demo": {
     "notice": "Demonstração: dados de exemplo, nada é salvo"
