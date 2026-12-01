@@ -10,7 +10,7 @@ type Choice = "now" | "later";
 
 export function EventTimingChoices({ choice, duration, onChoice, onDuration, children }: {
   choice: Choice;
-  duration: number;
+  duration: number | null;
   onChoice?: (choice: Choice) => void;
   onDuration?: (duration: number) => void;
   children?: ReactNode;

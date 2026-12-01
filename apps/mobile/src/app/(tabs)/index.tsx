@@ -44,6 +44,9 @@ const initialBounds: MapBounds = {
   northEast: { longitude: TALLINN.longitude + 0.05, latitude: TALLINN.latitude + 0.03 },
 };
 
+// Keep the real filters across navigation to Profile and back for tour replay.
+let discoverFilters = { draft: emptyDiscoverFilters, applied: emptyDiscoverFilters, kind: "all" as DiscoverKind };
+
 export default function DiscoverScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -66,9 +69,12 @@ export default function DiscoverScreen() {
   const [now, setNow] = useState(() => Date.now());
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [createOptionsOpen, setCreateOptionsOpen] = useState(false);
-  const [draft, setDraft] = useState<DiscoverFilters>(emptyDiscoverFilters);
-  const [applied, setApplied] = useState<DiscoverFilters>(emptyDiscoverFilters);
-  const [discoverKind, setDiscoverKind] = useState<DiscoverKind>("all");
+  const [draft, setDraft] = useState<DiscoverFilters>(discoverFilters.draft);
+  const [applied, setApplied] = useState<DiscoverFilters>(discoverFilters.applied);
+  const [discoverKind, setDiscoverKind] = useState<DiscoverKind>(discoverFilters.kind);
+  useEffect(() => {
+    discoverFilters = { draft, applied, kind: discoverKind };
+  }, [draft, applied, discoverKind]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchFocused, setSearchFocused] = useState(false);
   const [gesture, setGesture] = useState<"idle" | "moving" | "settling">("idle");
