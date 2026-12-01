@@ -50,6 +50,7 @@ internal static class CreateEvent
                 type: ProblemTypes.Unauthorized);
         }
 
+        var token = ShareToken.New();
         var e = new Event
         {
             Id = Guid.CreateVersion7(),
@@ -62,7 +63,8 @@ internal static class CreateEvent
             Location = GeoPoint.FromLngLat(validated.Longitude, validated.Latitude),
             Address = validated.Address,
             Visibility = validated.Visibility,
-            ShareTokenHash = ShareToken.Hash(ShareToken.New()),
+            ShareTokenHash = ShareToken.Hash(token),
+            OwnerShareToken = validated.Visibility == EventVisibility.Unlisted ? token : null,
             ApprovalMode = validated.ApprovalMode,
             Tags = validated.Tags,
             CreatedAt = now,

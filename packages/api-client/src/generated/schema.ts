@@ -235,11 +235,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Reveal the current share link for an owned unlisted event.
+         * @description Owner only. Issues a token once if the event has no recoverable token.
+         */
+        get: operations["RevealEventShareLink"];
         put?: never;
         /**
          * Rotate an unlisted event's share link.
-         * @description Owner only. Returns the new plaintext token once; only its SHA-256 hash is stored. Rotation creates no attendance or invite grants.
+         * @description Owner only. Returns a new token and invalidates the previous link. Rotation creates no attendance or invite grants.
          */
         post: operations["RotateEventShareLink"];
         delete?: never;
@@ -280,6 +284,24 @@ export interface paths {
         /** Cancel an event owned by the caller. */
         post: operations["CancelEvent"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{eventId}/interest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mark interest in a visible event. */
+        put: operations["MarkEventInterest"];
+        post?: never;
+        /** Remove interest from a visible event. */
+        delete: operations["UnmarkEventInterest"];
         options?: never;
         head?: never;
         patch?: never;
@@ -766,6 +788,9 @@ export interface components {
             isOwner: boolean;
             /** Format: int32 */
             attendingCount: number;
+            /** Format: int32 */
+            interestedCount: number;
+            isInterested: boolean;
             /** Format: double */
             longitude: number;
             /** Format: double */
@@ -920,6 +945,9 @@ export interface components {
             /** Format: uuid */
             eventId: string;
             shareToken: string;
+        };
+        SetInterestRequest: {
+            shareToken: null | string;
         };
         UpdateAttendanceSharingRequest: {
             shareAttendanceWithFriends: boolean;
@@ -1499,6 +1527,46 @@ export interface operations {
             };
         };
     };
+    RevealEventShareLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RotateShareLinkResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     RotateEventShareLink: {
         parameters: {
             query?: never;
@@ -1632,6 +1700,108 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    MarkEventInterest: {
+        parameters: {
+            query?: {
+                shareToken?: string;
+            };
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["SetInterestRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UnmarkEventInterest: {
+        parameters: {
+            query?: {
+                shareToken?: string;
+            };
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

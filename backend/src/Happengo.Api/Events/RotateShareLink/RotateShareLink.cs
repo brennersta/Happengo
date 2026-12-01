@@ -19,7 +19,7 @@ internal static class RotateShareLink
             .WithName("RotateEventShareLink")
             .WithTags("Events")
             .WithSummary("Rotate an unlisted event's share link.")
-            .WithDescription("Owner only. Returns the new plaintext token once; only its SHA-256 hash is stored. Rotation creates no attendance or invite grants.")
+            .WithDescription("Owner only. Returns a new token and invalidates the previous link. Rotation creates no attendance or invite grants.")
             .Produces<RotateShareLinkResponse>()
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound);
@@ -32,13 +32,17 @@ internal static class RotateShareLink
         HappengoDbContext db,
         ViewerContext viewerContext,
         IClock clock,
+        HttpContext http,
         CancellationToken cancellationToken)
     {
+        http.Response.Headers.CacheControl = "no-store";
         if (viewerContext.Viewer.UserId is not Guid ownerId)
         {
             return Problems.Unauthorized("A valid user identity is required to rotate an event share link.");
         }
 
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        await EventAccess.LockForUpdateAsync(db, eventId, cancellationToken);
         var item = await db.Events.FirstOrDefaultAsync(
             row => row.Id == eventId
                 && row.OwnerId == ownerId
@@ -49,10 +53,9 @@ internal static class RotateShareLink
             return Problems.NotFoundEvent();
         }
 
-        var plaintextToken = ShareToken.New();
-        item.ShareTokenHash = ShareToken.Hash(plaintextToken);
-        item.UpdatedAt = clock.GetCurrentInstant();
+        var plaintextToken = ShareToken.Issue(item, clock.GetCurrentInstant());
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return TypedResults.Ok(new RotateShareLinkResponse(item.Id, plaintextToken));
     }

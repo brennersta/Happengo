@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Happengo.Api.Friends;
+using Happengo.Api.Interest;
 using Happengo.Api.Infrastructure.Persistence;
 using Happengo.Api.Media;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +21,8 @@ public sealed record EventResponse(
     bool HappeningNow,
     bool IsOwner,
     int AttendingCount,
+    int InterestedCount,
+    bool IsInterested,
     double Longitude,
     double Latitude,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -45,7 +48,9 @@ internal static class EventMapping
         int attendingCount,
         IReadOnlyList<string>? invitedFriendTags = null,
         FriendsGoingResponse? friendsGoing = null,
-        string? coverPhotoUrl = null) =>
+        string? coverPhotoUrl = null,
+        int interestedCount = 0,
+        bool isInterested = false) =>
         new(
             e.Id,
             e.Title,
@@ -60,9 +65,11 @@ internal static class EventMapping
             HappeningNow: e.CancelledAt is null && e.StartAt <= now && now < e.EndAt,
             IsOwner: viewerId is not null && e.OwnerId == viewerId,
             attendingCount,
+            interestedCount,
+            isInterested,
             Longitude: e.Location.X,
             Latitude: e.Location.Y,
-            // Only the SHA-256 is stored, so event reads never echo the plaintext token.
+            // Event reads never include the token.
             ShareToken: null,
             // Null for everyone except the owner, so the tags are not omitted from the contract
             // and are still absent as values for other readers.
@@ -80,6 +87,11 @@ internal static class EventMapping
         IEventPhotoStorage storage, ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
+        var eventIds = events.Select(e => e.Id).ToArray();
+        var interestedCounts = await InterestAccess.CountsAsync(db, eventIds, cancellationToken);
+        var marked = viewerId is Guid interestedViewer
+            ? await InterestAccess.MarkedEventIdsAsync(db, eventIds, interestedViewer, cancellationToken)
+            : [];
         var ownedIds = events
             .Where(e => viewerId is not null && e.OwnerId == viewerId)
             .Select(e => e.Id)
@@ -102,7 +114,7 @@ internal static class EventMapping
             var entries = await FriendAccess.GoingToEventsAsync(
                 db,
                 currentViewerId,
-                events.Select(e => e.Id).ToArray(),
+                eventIds,
                 cancellationToken);
             friendsGoing = entries
                 .GroupBy(entry => entry.EventId)
@@ -132,7 +144,9 @@ internal static class EventMapping
                     : friendsGoing.GetValueOrDefault(e.Id) ?? new FriendsGoingResponse(0, []),
                 e.CoverBlobName is { } name
                     ? await ReadCoverAsync(name)
-                    : null)));
+                    : null,
+                interestedCounts.GetValueOrDefault(e.Id),
+                marked.Contains(e.Id))));
 
         async Task<string?> ReadCoverAsync(string name)
         {

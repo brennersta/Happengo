@@ -29,6 +29,8 @@ using Azure.Identity;
 using Azure.Storage.Blobs;
 using Happengo.Api.Media;
 using Happengo.Api.Comments;
+using Happengo.Api.Events.RevealShareLink;
+using Happengo.Api.Interest;
 
 namespace Happengo.Api.Infrastructure;
 
@@ -273,10 +275,12 @@ public static class HappengoServices
         GetEventsInBounds.Map(v1);
         GetMyEvents.Map(v1);
         RotateShareLink.Map(v1);
+        RevealShareLink.Map(v1);
         EditEvent.Map(v1);
         CancelEvent.Map(v1);
         CreateEvent.Map(v1);
         AttendanceRoutes.Map(v1);
+        InterestRoutes.Map(v1);
         CommentRoutes.Map(v1);
         GetSharedEvent.Map(v1);
         GetEvent.Map(v1);

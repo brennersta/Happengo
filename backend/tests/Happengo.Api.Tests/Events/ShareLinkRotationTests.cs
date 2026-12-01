@@ -66,6 +66,58 @@ public sealed class ShareLinkRotationTests(ApiFactory factory) : IntegrationTest
         Assert.Equal(ShareToken.Hash(oldToken), storedHash);
     }
 
+    [Fact]
+    public async Task Reveal_is_stable_owner_only_and_follows_explicit_rotation()
+    {
+        var (eventId, _) = await SeedUnlistedEvent();
+        var client = factory.CreateClient();
+        var link = $"/v1/events/{eventId}/share-link";
+
+        await AssertProblem(await client.GetAsync(link), HttpStatusCode.Unauthorized, ProblemTypes.Unauthorized);
+        await AssertProblem(await client.SendAsync(ApiJson.Get(link, "viewer")), HttpStatusCode.NotFound, ProblemTypes.NotFound);
+        var firstResponse = await client.SendAsync(ApiJson.Get(link, "owner"));
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+        Assert.True(firstResponse.Headers.CacheControl?.NoStore == true);
+        var first = (await firstResponse.Content.Read<RotateShareLinkResponse>())!;
+        var second = await (await client.SendAsync(ApiJson.Get(link, "owner"))).Content.Read<RotateShareLinkResponse>();
+        Assert.Equal(first, second);
+
+        var shared = await client.GetAsync($"/v1/events/shared/{first.ShareToken}");
+        Assert.Equal(HttpStatusCode.OK, shared.StatusCode);
+        Assert.Null((await shared.Content.Read<EventResponse>())!.ShareToken);
+        var ownerDetail = await client.SendAsync(ApiJson.Get($"/v1/events/{eventId}", "owner"));
+        Assert.Null((await ownerDetail.Content.Read<EventResponse>())!.ShareToken);
+
+        var rotated = (await (await PostAs(client, link, "owner")).Content.Read<RotateShareLinkResponse>())!;
+        Assert.NotEqual(first.ShareToken, rotated.ShareToken);
+        Assert.Equal(rotated, await (await client.SendAsync(ApiJson.Get(link, "owner"))).Content.Read<RotateShareLinkResponse>());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/v1/events/shared/{first.ShareToken}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/v1/events/shared/{rotated.ShareToken}")).StatusCode);
+        Assert.Equal(1, await factory.WithDb(db => db.Attendances.CountAsync(row => row.EventId == eventId)));
+        Assert.Equal(0, await factory.WithDb(db => db.EventInvites.CountAsync(row => row.EventId == eventId)));
+        Assert.Equal(0, await factory.WithDb(db => db.EventInterests.CountAsync(row => row.EventId == eventId)));
+    }
+
+    [Theory]
+    [InlineData(EventVisibility.Public)]
+    [InlineData(EventVisibility.FriendsOnly)]
+    public async Task Owner_cannot_reveal_links_for_other_visibilities(EventVisibility visibility)
+    {
+        await factory.ResetAsync();
+        var id = await factory.WithDb(async db =>
+        {
+            var owner = EventReadTests.NewUser("owner");
+            var item = EventReadTests.NewEvent(owner.Id, "event", visibility, TestData.Now, TestData.Now + Duration.FromHours(1));
+            db.Users.Add(owner);
+            db.Events.Add(item);
+            await db.SaveChangesAsync();
+            return item.Id;
+        });
+        var client = factory.CreateClient();
+        await AssertProblem(await client.SendAsync(ApiJson.Get($"/v1/events/{id}/share-link", "owner")),
+            HttpStatusCode.NotFound, ProblemTypes.NotFound);
+    }
+
     private async Task<(Guid EventId, string OldToken)> SeedUnlistedEvent()
     {
         await factory.ResetAsync();

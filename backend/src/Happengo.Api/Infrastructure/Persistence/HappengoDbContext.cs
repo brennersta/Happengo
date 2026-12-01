@@ -31,6 +31,8 @@ public sealed class HappengoDbContext(DbContextOptions<HappengoDbContext> option
 
     internal DbSet<Comments.Comment> Comments => Set<Comments.Comment>();
 
+    internal DbSet<Interest.EventInterest> EventInterests => Set<Interest.EventInterest>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasPostgresExtension("pgcrypto");

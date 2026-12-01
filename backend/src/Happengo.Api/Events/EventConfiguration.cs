@@ -24,6 +24,7 @@ internal sealed class EventConfiguration : IEntityTypeConfiguration<Event>
         builder.Property(e => e.TimeZoneId).HasMaxLength(64).IsRequired();
         builder.Property(e => e.Address).HasMaxLength(500).IsRequired();
         builder.Property(e => e.HideReason).HasColumnName("hide_reason").HasMaxLength(500);
+        builder.Property(e => e.OwnerShareToken).HasMaxLength(22);
         builder.Property(e => e.ShareTokenHash)
             .HasColumnType("bytea")
             .IsRequired();

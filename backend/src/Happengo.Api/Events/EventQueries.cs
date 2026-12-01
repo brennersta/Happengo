@@ -72,7 +72,7 @@ internal static class EventQueries
         string token,
         Instant now)
     {
-        // Lookup is the hash only. The plaintext column is not stored.
+        // Lookup compares the hash only.
         var hash = ShareToken.Hash(token);
         return events.Where(e =>
             e.Visibility == EventVisibility.Unlisted

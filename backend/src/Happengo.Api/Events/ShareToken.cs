@@ -1,6 +1,7 @@
 using System.Buffers.Text;
 using System.Security.Cryptography;
 using System.Text;
+using NodaTime;
 
 namespace Happengo.Api.Events;
 
@@ -20,9 +21,17 @@ internal static class ShareToken
     /// <c>share_token_hash</c> and the only value the share-link read compares.
     /// pgcrypto <c>digest(token, 'sha256')</c> produces the same bytes on a UTF-8 database.
     /// </summary>
-    // The plaintext is shown once at issue or rotation time and is not stored.
     public static byte[] Hash(string canonicalToken) =>
         SHA256.HashData(Encoding.UTF8.GetBytes(canonicalToken));
+
+    public static string Issue(Event item, Instant now)
+    {
+        var token = New();
+        item.ShareTokenHash = Hash(token);
+        item.OwnerShareToken = token;
+        item.UpdatedAt = now;
+        return token;
+    }
 
     public static bool TryCanonicalize(string token, out string canonical)
     {
