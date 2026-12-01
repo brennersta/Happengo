@@ -18,7 +18,7 @@ export function MapPopup({ children, onClose, dialog }: { children: ReactNode; o
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const placement = mapPopupPlacement(width, Platform.OS === "web", dialog);
   const sheet = placement === "sheet";
   const tourDialog = placement === "dialog" && dialog === "tour";
@@ -71,7 +71,7 @@ export function MapPopup({ children, onClose, dialog }: { children: ReactNode; o
         ref={cardRef}
         style={[
           styles.card,
-          sheet ? styles.sheet : placement === "dialog" && dialog ? [styles.dialog, { width: mapPopupDialogWidths[dialog] }, dialog === "tour" && styles.tourDialog] : styles.panel,
+          sheet ? styles.sheet : placement === "dialog" && dialog ? [styles.dialog, { width: mapPopupDialogWidths[dialog] }, tourDialog ? styles.tourDialog : { height: height - mapPopupTabClearance - 56 }] : styles.panel,
           { transform: [{ translateY: drag }] },
         ]}
         {...webData("popupPlacement", placement)} {...(Platform.OS === "web" ? { tabIndex: -1 as const } : {})}
@@ -101,8 +101,8 @@ function createStyles(theme: Palette) {
   return StyleSheet.create({
     host: { flex: 1 },
     wideHost: { zIndex: 24 },
-    dialog: { position: "absolute", alignSelf: "center", top: 20, bottom: mapPopupTabClearance, maxWidth: "94%" },
-    tourDialog: { top: "26%", bottom: undefined },
+    dialog: { position: "absolute", alignSelf: "center", top: 20, maxWidth: "94%" },
+    tourDialog: { top: "26%" },
     card: { backgroundColor: theme.surfaceRaised, borderWidth: 1, borderColor: theme.line, borderRadius: 18, overflow: "hidden", ...({ outlineStyle: "none", outlineWidth: 0 } as object), ...theme.shadow },
     sheet: {
       position: "absolute",

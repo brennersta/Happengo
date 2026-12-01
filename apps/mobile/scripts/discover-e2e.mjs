@@ -361,6 +361,9 @@ async function captureCreate(page, options) {
     assert(later && later.height < 25, "Schedule for later wraps in the desktop form.");
   }
   await page.locator('input[type="time"]').last().scrollIntoViewIfNeeded();
+  const footer = await page.getByTestId("event-create-footer").boundingBox();
+  assert(footer && footer.y >= 0 && footer.y + footer.height < options.height - 70,
+    `The create footer is outside the safe area: ${JSON.stringify(footer)}.`);
   await shot(page, `${options.prefix}-create.png`);
 }
 

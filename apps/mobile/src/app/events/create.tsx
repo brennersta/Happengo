@@ -455,7 +455,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
           </View>
         </View>
       </ScrollView>
-      <View style={styles.footer}>
+      <View testID="event-create-footer" style={styles.footer}>
         {blockerText ? <Text accessibilityRole="alert" style={styles.footerReason}>{blockerText}</Text> : null}
         {submitError ? <Text accessibilityRole="alert" style={styles.error}>{t(`createEvent.${submitError}`)}</Text> : null}
         {submitError === "signInRequired" ? <SignInButton onSignedIn={() => setSubmitError(null)} /> : null}
