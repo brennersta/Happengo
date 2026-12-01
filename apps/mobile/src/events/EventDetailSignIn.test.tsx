@@ -40,7 +40,7 @@ test("signs in once in event detail and reveals Join without navigation", async 
     expect(renderer.root.findAllByType(GradientButton).some((button) => button.props.label === "Join event")).toBe(false);
     await act(async () => {
       renderer.root.findByType(SignInButton).props.onSignedIn();
-      await jest.runOnlyPendingTimersAsync();
+      jest.advanceTimersByTime(0);
     });
     expect(renderer.root.findAllByType(SignInButton)).toHaveLength(0);
     expect(renderer.root.findAllByType(GradientButton).some((button) => button.props.label === "Join event")).toBe(true);
