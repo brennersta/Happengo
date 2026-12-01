@@ -36,7 +36,7 @@ internal static class EditEvent
         HappengoDbContext db,
         ViewerContext viewerContext,
         IClock clock,
-        IEventPhotoStorage storage,
+        IEventPhotoStorage storage, ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
         if (viewerContext.Viewer.UserId is not Guid ownerId)
@@ -106,7 +106,7 @@ internal static class EditEvent
 
         await db.SaveChangesAsync(cancellationToken);
         var counts = await AttendanceAccess.AttendingCountsAsync(db, [eventId], cancellationToken);
-        var responses = await new[] { e }.ToResponsesAsync(db, ownerId, now, counts, storage, cancellationToken);
+        var responses = await new[] { e }.ToResponsesAsync(db, ownerId, now, counts, storage, loggerFactory, cancellationToken);
         return TypedResults.Ok(responses[0]);
     }
 }

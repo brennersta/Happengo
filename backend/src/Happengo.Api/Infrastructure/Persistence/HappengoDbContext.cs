@@ -29,6 +29,8 @@ public sealed class HappengoDbContext(DbContextOptions<HappengoDbContext> option
 
     internal DbSet<Moderation.ModerationAction> ModerationActions => Set<Moderation.ModerationAction>();
 
+    internal DbSet<Comments.Comment> Comments => Set<Comments.Comment>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasPostgresExtension("pgcrypto");

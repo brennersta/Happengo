@@ -21,6 +21,7 @@ import type { Palette } from "@/theme/theme";
 import { MapPopup, usePopupSheet } from "@/navigation/MapPopup";
 import { Chip, GradientButton } from "@/theme/ui";
 import { EventCoverImage } from "@/events/EventCoverImage";
+import { EventComments } from "@/events/EventComments";
 import { ReportAction } from "@/reports/ReportAction";
 
 export default function EventDetailScreen() {
@@ -31,7 +32,7 @@ export default function EventDetailScreen() {
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { id, coverError } = useLocalSearchParams<{ id: string; coverError?: string }>();
+  const { id, coverError, shareToken } = useLocalSearchParams<{ id: string; coverError?: string; shareToken?: string }>();
   const [signedIn, setSignedIn] = useState(false);
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const isDemo = mocksEnabled();
@@ -45,21 +46,25 @@ export default function EventDetailScreen() {
     return () => { active = false; };
   }, []);
   const eventQuery = useQuery({
-    queryKey: ["event", id],
+    queryKey: shareToken ? ["event", id, shareToken] : ["event", id],
     enabled: Boolean(id),
     queryFn: async () => {
       const { data, error, response } = await fetchClient.GET("/v1/events/{id}", { params: { path: { id } } });
+      if (response.status === 404 && shareToken) {
+        const { data: shared } = await fetchClient.GET("/v1/events/shared/{token}", { params: { path: { token: shareToken } } });
+        if (shared?.id === id) return shared;
+      }
       if (error || !data) throw new Error(response.statusText || t("eventDetail.notFound"));
       return data;
     },
   });
   const event = eventQuery.data;
   const attendanceQuery = useQuery({
-    queryKey: ["event-attendance", id],
+    queryKey: ["event-attendance", id, shareToken],
     enabled: Boolean(event && !event.isOwner && (signedIn || isDemo)),
     queryFn: async () => {
       const { data, error, response } = await fetchClient.GET("/v1/events/{eventId}/attendance/me", {
-        params: { path: { eventId: id } },
+        params: { path: { eventId: id }, query: { shareToken } },
       });
       if (error || !data) throw new Error(response.statusText);
       return data;
@@ -82,7 +87,7 @@ export default function EventDetailScreen() {
         const { data, error, response } = await fetchClient.POST("/v1/events/{eventId}/attendance", {
           params: { path: { eventId: id } },
           body: {
-            ...(event?.shareToken ? { shareToken: event.shareToken } : {}),
+            ...(shareToken ? { shareToken } : {}),
           } as { shareToken: string | null },
         });
         if (error || !data) throw new Error(response.statusText);
@@ -278,6 +283,9 @@ export default function EventDetailScreen() {
               <GradientButton label={t("auth.goToSignIn")} onPress={() => router.push("/(tabs)/profile")} />
             )}
             {event.isOwner ? null : <ReportAction targetType="event" targetId={event.id} signedIn={signedIn || isDemo} />}
+            <EventComments key={event.id} eventId={event.id} shareToken={shareToken}
+              signedIn={signedIn || isDemo} participating={event.isOwner || attendanceQuery.data?.status === "attending"}
+              cancelled={Boolean(event.cancelledAt)} />
           </View>
         </ScrollView>
       )}

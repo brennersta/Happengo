@@ -9,6 +9,7 @@ import {
   rotateDemoInvite,
 } from "./friends";
 import {
+  demoCommentResponse,
   cancelDemoAttendance,
   cancelDemoEvent,
   createDemoEvent,
@@ -37,6 +38,13 @@ export async function enableFetchMocks(): Promise<void> {
     const request = new Request(input, init);
     const url = new URL(request.url);
     const path = url.pathname;
+    const comment = path.match(/^\/v1\/events\/([^/]+)\/comments(?:\/([^/]+))?$/);
+    if (comment?.[1] && ["GET", "POST", "DELETE"].includes(request.method)) {
+      const body = request.method === "POST" ? (await request.json() as { body?: unknown }).body : undefined;
+      const result = demoCommentResponse(request.method, url, comment[1], comment[2], body);
+      return result.status === 204 ? new Response(null, { status: 204 })
+        : result.data ? Response.json(result.data, { status: result.status }) : problem(result.status);
+    }
 
     if (request.method === "POST" && path === "/v1/reports") {
       const body = await request.json() as { targetType?: string; targetId?: string; reason?: string };

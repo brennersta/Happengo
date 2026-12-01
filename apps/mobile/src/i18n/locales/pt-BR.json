@@ -380,5 +380,27 @@
   "localeCode": "pt-BR",
   "demo": {
     "notice": "Demonstração: dados de exemplo, nada é salvo"
+  },
+
+  "comments": {
+    "signIn": "Entre para comentar.",
+    "listError": "Não foi possível carregar os comentários.",
+    "postError": "Não foi possível publicar seu comentário. Tente novamente.",
+    "closed": "Os comentários estão fechados para este evento.",
+    "before": "Antes",
+    "deleteError": "Não foi possível excluir o comentário. Tente novamente.",
+    "keep": "Manter comentário",
+    "guest": "Visitante",
+    "post": "Publicar comentário",
+    "confirm": "Excluir este comentário?",
+    "older": "Carregar comentários anteriores",
+    "title": "Comentários",
+    "placeholder": "Escreva um comentário",
+    "during": "Durante",
+    "after": "Depois",
+    "retry": "Tentar novamente",
+    "empty": "Ainda não há comentários.",
+    "participate": "Participe ou solicite participação para comentar.",
+    "delete": "Excluir comentário"
   }
 }

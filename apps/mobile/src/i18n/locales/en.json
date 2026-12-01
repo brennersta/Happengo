@@ -380,5 +380,27 @@
   "localeCode": "en",
   "demo": {
     "notice": "Demo: sample data, nothing is saved"
+  },
+
+  "comments": {
+    "signIn": "Sign in to comment.",
+    "listError": "Could not load comments.",
+    "postError": "Could not post your comment. Try again.",
+    "closed": "Comments are closed for this event.",
+    "before": "Before",
+    "deleteError": "Could not delete the comment. Try again.",
+    "keep": "Keep comment",
+    "guest": "Guest",
+    "post": "Post comment",
+    "confirm": "Delete this comment?",
+    "older": "Load older comments",
+    "title": "Comments",
+    "placeholder": "Write a comment",
+    "during": "During",
+    "after": "After",
+    "retry": "Try again",
+    "empty": "No comments yet.",
+    "participate": "Join or request to join this event to comment.",
+    "delete": "Delete comment"
   }
 }

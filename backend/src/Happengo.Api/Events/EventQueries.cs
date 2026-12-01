@@ -77,6 +77,7 @@ internal static class EventQueries
         return events.Where(e =>
             e.Visibility == EventVisibility.Unlisted
             && e.CancelledAt == null
+            && e.HiddenAt == null
             && e.ShareTokenHash == hash
             && e.EndAt > now);
     }

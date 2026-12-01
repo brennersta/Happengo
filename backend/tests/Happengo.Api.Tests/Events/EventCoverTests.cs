@@ -125,6 +125,35 @@ public sealed class EventCoverTests(ApiFactory factory) : IntegrationTest
         Assert.Equal(confirmed.CoverPhotoUrl, (await shared.Content.Read<EventResponse>())!.CoverPhotoUrl);
     }
 
+    [Fact]
+    public async Task List_still_returns_every_event_if_one_cover_url_fails()
+    {
+        await factory.ResetAsync();
+        var ids = await factory.WithDb(async db =>
+        {
+            var owner = EventReadTests.NewUser("owner");
+            db.Users.Add(owner);
+            var events = Enumerable.Range(0, 2).Select(index => EventReadTests.NewEvent(owner.Id,
+                $"Cover {index}", EventVisibility.Public, TestData.Now + Duration.FromHours(1),
+                TestData.Now + Duration.FromHours(2))).ToArray();
+            foreach (var row in events)
+            {
+                row.CoverBlobName = $"{row.Id:D}/test.jpg";
+            }
+            db.Events.AddRange(events);
+            await db.SaveChangesAsync();
+            return events.Select(row => row.Id).ToArray();
+        });
+        factory.Photos.FailingReadBlob = $"{ids[0]:D}/test.jpg";
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync($"/v1/events?bbox={TestData.Bbox}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var page = (await response.Content.Read<EventMapResponse>())!;
+        Assert.Equal(2, page.Items.Count);
+        Assert.Null(page.Items.Single(row => row.Id == ids[0]).CoverPhotoUrl);
+        Assert.Equal($"https://photos.invalid/read/{ids[1]:D}/test.jpg", page.Items.Single(row => row.Id == ids[1]).CoverPhotoUrl);
+    }
+
     private static string CoverPath(Guid id) => $"/v1/media/events/{id}/cover";
 
     private async Task<Guid> SeedAsync(EventVisibility visibility = EventVisibility.Public) =>

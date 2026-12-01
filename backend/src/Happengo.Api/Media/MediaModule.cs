@@ -86,7 +86,7 @@ internal static class MediaModule
         IClock clock, IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken cancellationToken)
     {
         var response = await EventCoverAccess.SetAsync(db, id, viewer.Viewer.UserId!.Value,
-            state.BlobName, name, clock.GetCurrentInstant(), storage, cancellationToken);
+            state.BlobName, name, clock.GetCurrentInstant(), storage, loggerFactory, cancellationToken);
         if (response is null) return Problems.EventConflict("The event changed while saving the cover.");
         if (state.BlobName is { } previous && previous != name)
             await DeleteBestEffortAsync(storage, previous, loggerFactory);

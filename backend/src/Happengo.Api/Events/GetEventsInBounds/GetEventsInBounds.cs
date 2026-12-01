@@ -59,7 +59,7 @@ internal static class GetEventsInBounds
         HappengoDbContext db,
         ViewerContext viewerContext,
         IClock clock,
-        IEventPhotoStorage storage,
+        IEventPhotoStorage storage, ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
         if (!BoundingBoxParser.TryParse(request.Bbox, out var box, out var bboxDetail))
@@ -111,7 +111,7 @@ internal static class GetEventsInBounds
         }
 
         var counts = await AttendanceAccess.AttendingCountsAsync(db, rows.Select(e => e.Id).ToArray(), cancellationToken);
-        var items = await rows.ToResponsesAsync(db, viewer.UserId, now, counts, storage, cancellationToken);
+        var items = await rows.ToResponsesAsync(db, viewer.UserId, now, counts, storage, loggerFactory, cancellationToken);
 
         return TypedResults.Ok(new EventMapResponse(items, EventQueries.MapResultLimit, truncated));
     }

@@ -6,6 +6,8 @@ namespace Happengo.Api.Identity;
 
 public sealed record UserName(Guid Id, string? DisplayName);
 
+public sealed record CommentAuthorProfile(Guid Id, string? DisplayName, string? PhotoUrl);
+
 public static class UserDirectory
 {
     public static Task<bool> IsModeratorAsync(HappengoDbContext db, Guid userId, CancellationToken cancellationToken) =>
@@ -83,6 +85,12 @@ public static class UserDirectory
             .Select(user => new UserName(user.Id, user.DisplayName))
             .ToListAsync(cancellationToken);
     }
+
+    public static Task<List<CommentAuthorProfile>> CommentAuthorsAsync(
+        HappengoDbContext db, IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
+        db.Users.AsNoTracking().Where(user => userIds.Contains(user.Id))
+            .Select(user => new CommentAuthorProfile(user.Id, user.DisplayName, user.ProfilePhotoUrl))
+            .ToListAsync(cancellationToken);
 
     public static Task<string?> DisplayNameAsync(
         HappengoDbContext db,

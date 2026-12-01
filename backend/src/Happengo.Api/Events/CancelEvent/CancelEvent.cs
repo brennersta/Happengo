@@ -31,7 +31,7 @@ internal static class CancelEvent
         HappengoDbContext db,
         ViewerContext viewerContext,
         IClock clock,
-        IEventPhotoStorage storage,
+        IEventPhotoStorage storage, ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
         if (viewerContext.Viewer.UserId is not Guid ownerId)
@@ -57,7 +57,7 @@ internal static class CancelEvent
 
         var current = clock.GetCurrentInstant();
         var counts = await AttendanceAccess.AttendingCountsAsync(db, [eventId], cancellationToken);
-        var responses = await new[] { e }.ToResponsesAsync(db, ownerId, current, counts, storage, cancellationToken);
+        var responses = await new[] { e }.ToResponsesAsync(db, ownerId, current, counts, storage, loggerFactory, cancellationToken);
         return TypedResults.Ok(responses[0]);
     }
 }

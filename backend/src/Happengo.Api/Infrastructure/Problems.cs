@@ -4,6 +4,12 @@ namespace Happengo.Api.Infrastructure;
 
 internal static class Problems
 {
+    public static ProblemHttpResult InvalidComment(string detail) =>
+        TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, title: "Invalid comment", detail: detail, type: ProblemTypes.InvalidComment);
+
+    public static ProblemHttpResult Forbidden(string detail) =>
+        TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Forbidden", detail: detail, type: ProblemTypes.Forbidden);
+
     public static ProblemHttpResult InvalidBbox(string detail) =>
         TypedResults.Problem(
             statusCode: StatusCodes.Status400BadRequest,
