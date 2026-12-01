@@ -2,12 +2,17 @@ export const tourStepIds = [
   "welcome",
   "gesture",
   "pins",
+  "preview",
+  "details",
   "search",
   "filters",
+  "apply",
+  "results",
   "list",
   "create",
+  "when",
+  "friends",
   "tabs",
-  "done",
 ] as const;
 
 export type TourStepId = (typeof tourStepIds)[number];
@@ -16,12 +21,17 @@ export const tourTargets = {
   welcome: "map",
   gesture: "map",
   pins: "pin",
+  preview: "preview",
+  details: "details",
   search: "search",
   filters: "filters",
-  list: "list",
+  apply: "apply",
+  results: "results",
+  list: "listItem",
   create: "create",
+  when: "when",
+  friends: "friends",
   tabs: "tabs",
-  done: "map",
 } as const;
 
 export type TourAnchorId = Exclude<(typeof tourTargets)[TourStepId], "pin"> | "map";

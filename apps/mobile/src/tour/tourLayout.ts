@@ -2,10 +2,10 @@ export type Box = { x: number; y: number; width: number; height: number };
 export type SafeInsets = { top: number; right: number; bottom: number; left: number };
 
 export function holeFor(target: Box, pad: number, screen: { width: number; height: number }): Box {
-  const x = clamp(target.x - pad, 0, screen.width);
-  const y = clamp(target.y - pad, 0, screen.height);
-  const right = clamp(target.x + target.width + pad, 0, screen.width);
-  const bottom = clamp(target.y + target.height + pad, 0, screen.height);
+  const x = clamp(target.x - pad, 8, screen.width - 8);
+  const y = clamp(target.y - pad, 8, screen.height - 8);
+  const right = clamp(target.x + target.width + pad, 8, screen.width - 8);
+  const bottom = clamp(target.y + target.height + pad, 8, screen.height - 8);
   return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) };
 }
 
@@ -46,19 +46,30 @@ export function placeBubble({
 export function frameMapHole(target: Box, screen: { width: number; height: number }): Box {
   const wide = screen.width >= 768;
   const topInset = wide ? 200 : 104;
-  const rightInset = wide ? 84 : 72;
-  const bottomInset = wide ? 130 : 96;
-  const x = clamp(target.x + 16, 0, screen.width);
-  const y = clamp(Math.max(target.y, topInset), 0, screen.height);
-  const right = clamp(target.x + target.width - rightInset, 0, screen.width);
-  const bottom = clamp(target.y + target.height - bottomInset, 0, screen.height);
+  const bottomInset = wide ? 90 : 96;
+  const x = clamp(target.x + 8, 8, screen.width - 8);
+  const y = clamp(Math.max(target.y + 8, topInset), 8, screen.height - 8);
+  const right = clamp(target.x + target.width - 8, 8, screen.width - 8);
+  const bottom = clamp(target.y + target.height - bottomInset, 8, screen.height - 8);
   return { x, y, width: Math.max(0, right - x), height: Math.max(0, bottom - y) };
 }
 
-export function spotlightPad(target: "map" | "pin" | "search" | "filters" | "list" | "create" | "tabs"): number {
+export function spotlightPad(target: string): number {
   if (target === "map") return 0;
-  if (target === "pin") return 8;
+  if (target === "pin") return 12;
   return 6;
+}
+
+export function spotlightRadius(hole: Box): number {
+  return Math.min(18, hole.width / 2, hole.height / 2);
+}
+
+export function roundedCutout(hole: Box, width: number, height: number): string {
+  const { x, y } = hole;
+  const right = x + hole.width;
+  const bottom = y + hole.height;
+  const r = spotlightRadius(hole);
+  return `M0 0H${width}V${height}H0Z M${x + r} ${y}H${right - r}Q${right} ${y} ${right} ${y + r}V${bottom - r}Q${right} ${bottom} ${right - r} ${bottom}H${x + r}Q${x} ${bottom} ${x} ${bottom - r}V${y + r}Q${x} ${y} ${x + r} ${y}Z`;
 }
 
 /** Pick the pin closest to the middle of the map. Clusters are a fallback. */
@@ -68,16 +79,7 @@ export function choosePinBox(
 ): Box | null {
   const pins = markers.filter((marker) => !marker.cluster);
   const pool = pins.length > 0 ? pins : markers;
-  if (pool.length === 0) {
-    if (!map) return null;
-    const size = Math.min(88, map.width, map.height);
-    return {
-      x: map.x + map.width / 2 - size / 2,
-      y: map.y + map.height / 2 - size / 2,
-      width: size,
-      height: size,
-    };
-  }
+  if (pool.length === 0) return null;
   const cx = map ? map.x + map.width / 2 : pool[0]!.box.x;
   const cy = map ? map.y + map.height / 2 : pool[0]!.box.y;
   let best = pool[0]!.box;

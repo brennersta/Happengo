@@ -17,7 +17,8 @@ export type MapMarker = {
   incidentCategory?: "fire" | "traffic_collision" | "other";
 };
 
-export type MapFocus = { longitude: number; latitude: number; key: number };
+export type MapCamera = LngLat & { bearing: number; pitch: number };
+export type MapFocus = LngLat & { key: number; zoom?: number; duration?: number; bearing?: number; pitch?: number };
 
 export type HappengoMapProps = {
   center: LngLat;
@@ -41,7 +42,7 @@ export type HappengoMapProps = {
   selectedMarkerId?: string | null;
   onMarkerPress?: (id: string, point: MapPoint) => void;
   onMarkerPositionChange?: (point: MapPoint) => void;
-  onMapIdle?: (bounds: MapBounds, zoom: number) => void;
+  onMapIdle?: (bounds: MapBounds, zoom: number, camera: MapCamera) => void;
   onMapPress?: (coordinate: LngLat) => void;
   /** Fires when the map style has loaded and can be seen. */
   onReady?: () => void;

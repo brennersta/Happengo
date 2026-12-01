@@ -10,7 +10,7 @@ import { clusterColors, clusterGroup, clusterMaxZoom, clusterTarget, createMarke
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./attribution.css";
 
-export function Map({ center, zoom = 11, styleUrl, navigationInset = null, largeZoomControls = false, controlsHidden = false, onUserMove, interactive = true, markers = [], focus = null, selectedMarkerId = null, onMapIdle, onMapPress, onMarkerPress, onMarkerPositionChange, onReady }: HappengoMapProps) {
+export function Map({ center, zoom = 11, styleUrl, navigationInset = null, largeZoomControls = false, controlsHidden = false, onUserMove, interactive = true, markers = [], focus = null, selectedMarkerId = null, onMapIdle, onMapPress, onMarkerPress, onMarkerPositionChange, onReady, onPinPoint }: HappengoMapProps) {
   const { t, i18n } = useTranslation();
   const hostRef = useRef<ComponentRef<typeof View>>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -28,6 +28,7 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset = null, large
   const navigationInsetRef = useRef(navigationInset);
   const onUserMoveRef = useRef(onUserMove);
   const onReadyRef = useRef(onReady);
+  const onPinPointRef = useRef(onPinPoint);
   const largeZoomRef = useRef(largeZoomControls);
   const controlsHiddenRef = useRef(controlsHidden);
   const signature = markerSignature(markers);
@@ -46,7 +47,8 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset = null, large
 
   useEffect(() => {
     onReadyRef.current = onReady;
-  }, [onReady]);
+    onPinPointRef.current = onPinPoint;
+  }, [onReady, onPinPoint]);
 
   useEffect(() => {
     onMarkerPositionChangeRef.current = onMarkerPositionChange;
@@ -85,12 +87,18 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset = null, large
       if (interactive) map.addControl(new maplibre.NavigationControl({ showCompass: false }), inset ? "bottom-right" : "top-left");
       const reportBounds = (idle = false) => {
         const bounds = map?.getBounds();
-        if (bounds) {
+        if (bounds && map && idle) {
           const value = {
             southWest: { longitude: bounds.getWest(), latitude: bounds.getSouth() },
             northEast: { longitude: bounds.getEast(), latitude: bounds.getNorth() },
           };
-          if (idle) onMapIdleRef.current?.(value, map!.getZoom());
+          const center = map.getCenter();
+          onMapIdleRef.current?.(value, map.getZoom(), {
+            longitude: center.lng,
+            latitude: center.lat,
+            bearing: map.getBearing(),
+            pitch: map.getPitch(),
+          });
         }
         const selected = markersDataRef.current.find((marker) => marker.id === selectedMarkerIdRef.current);
         if (map && selected) {
@@ -145,14 +153,35 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset = null, large
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     map.easeTo({
       center: [focus.longitude, focus.latitude],
-      zoom: Math.max(map.getZoom(), 14),
-      duration: reduce ? 0 : 600,
+      zoom: focus.zoom ?? Math.max(map.getZoom(), 14),
+      bearing: focus.bearing,
+      pitch: focus.pitch,
+      duration: reduce ? 0 : focus.duration ?? 600,
     });
   }, [focus, mapReady]);
 
   useEffect(() => {
     onMarkerPressRef.current = onMarkerPress;
   }, [onMarkerPress]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady) return;
+    const marker = markers.length === 1 ? markers[0] : undefined;
+    if (!marker) return;
+    const publish = () => {
+      const { longitude, latitude } = marker.coordinate;
+      const point = map.project([longitude, latitude]);
+      onPinPointRef.current?.({ x: point.x, y: point.y });
+    };
+    publish();
+    map.on("moveend", publish);
+    map.on("resize", publish);
+    return () => {
+      map.off("moveend", publish);
+      map.off("resize", publish);
+    };
+  }, [markers, mapReady]);
 
   useEffect(() => {
     const map = mapRef.current;

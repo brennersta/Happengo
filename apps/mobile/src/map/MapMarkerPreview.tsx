@@ -11,6 +11,7 @@ import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
 import { GradientButton } from "@/theme/ui";
 import type { MapPoint } from "./types";
+import { useAnchorRef, useTourAnchor } from "@/tour/tourAnchors";
 
 export function MapMarkerPreview({ item, now, position, mapSize, onClose, onOpen }: {
   item: DiscoverItem;
@@ -24,6 +25,8 @@ export function MapMarkerPreview({ item, now, position, mapSize, onClose, onOpen
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const [cardHeight, setCardHeight] = useState(0);
+  const cardRef = useAnchorRef();
+  useTourAnchor("preview", cardRef);
   const isEvent = item.kind === "event";
   const title = isEvent ? item.value.title : t(`incidents.categories.${item.value.category}`);
   const live = isEvent && isHappeningNow(item.value.startAt, item.value.endAt, new Date(now));
@@ -43,7 +46,7 @@ export function MapMarkerPreview({ item, now, position, mapSize, onClose, onOpen
   return (
     <View pointerEvents="box-none" style={styles.layer}>
       <View pointerEvents="none" style={[styles.arrow, !isEvent && styles.incidentArrow, { left: left + arrowLeft, top: arrowTop }]} />
-      <View pointerEvents="auto" onLayout={(event) => {
+      <View ref={cardRef} collapsable={false} testID="tour-preview" pointerEvents="auto" onLayout={(event) => {
         const nextHeight = event.nativeEvent.layout.height;
         setCardHeight((current) => current === nextHeight ? current : nextHeight);
       }} style={[styles.card, !isEvent && styles.incidentCard, { left, top, width: cardWidth }]}>

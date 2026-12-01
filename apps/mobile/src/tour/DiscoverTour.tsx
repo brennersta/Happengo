@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
+import { AccessibilityInfo, Animated, findNodeHandle, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import Svg, { Path } from "react-native-svg";
 import { usePathname } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -9,17 +11,12 @@ import { useFocusVisible } from "@/theme/useFocusVisible";
 import { focusRing, type Palette } from "@/theme/theme";
 import { useAnchorRef } from "./tourAnchors";
 import { measureTourTarget } from "./measureTarget";
-import { frameMapHole, holeFor, placeBubble, spotlightPad, type Box } from "./tourLayout";
+import { frameMapHole, holeFor, placeBubble, roundedCutout, spotlightPad, spotlightRadius, type Box } from "./tourLayout";
 import { readTourSeen, writeTourSeen } from "./tourPersistence";
 import { tourSession } from "./tourSession";
 import { isDiscoverPath, tourStep, tourStepCount } from "./tourSteps";
 import { tourStore } from "./tourStore";
 
-/**
- * First-run coach marks over Discover. The hole is recomputed while the tour
- * is open so resize and rotation keep the spotlight on the real control.
- * Nothing here animates, so reduced motion needs no extra path.
- */
 export function DiscoverTour() {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -39,13 +36,14 @@ export function DiscoverTour() {
       setDecision("show");
     }
   }
-  const [targetBox, setTargetBox] = useState<Box | null>(null);
+  const [target, setTarget] = useState<{ index: number; box: Box | null } | null>(null);
   const [bubbleHeight, setBubbleHeight] = useState(280);
   const bubbleRef = useAnchorRef();
+  const bodyRef = useRef<ComponentRef<typeof Text>>(null);
   const step = tourStep(index);
   const total = tourStepCount();
   const onDiscover = isDiscoverPath(path);
-  const visible = decision === "show" && onDiscover && map.ready && !map.listOpen;
+  const visible = decision === "show" && onDiscover && map.ready;
 
   useEffect(() => {
     let alive = true;
@@ -59,8 +57,15 @@ export function DiscoverTour() {
 
   useEffect(() => {
     tourSession.setActive(visible);
-    return () => tourSession.setActive(false);
+    return () => {
+      tourSession.setStep(null);
+      tourSession.setActive(false);
+    };
   }, [visible]);
+
+  useEffect(() => {
+    if (visible) tourSession.setStep(step.id);
+  }, [step.id, visible]);
 
   const dismiss = useCallback(() => {
     setDecision("hide");
@@ -80,11 +85,11 @@ export function DiscoverTour() {
     let alive = true;
     const measure = () => {
       void measureTourTarget(step.target).then((box) => {
-        if (alive) setTargetBox(box);
+        if (alive) setTarget({ index, box });
       });
     };
     measure();
-    const timer = setInterval(measure, 400);
+    const timer = setInterval(measure, 120);
     if (Platform.OS !== "web") {
       return () => {
         alive = false;
@@ -93,28 +98,41 @@ export function DiscoverTour() {
     }
     window.addEventListener("resize", measure);
     window.addEventListener("orientationchange", measure);
+    window.addEventListener("scroll", measure, true);
     return () => {
       alive = false;
       clearInterval(timer);
       window.removeEventListener("resize", measure);
       window.removeEventListener("orientationchange", measure);
+      window.removeEventListener("scroll", measure, true);
     };
-  }, [visible, step.target, width, height]);
+  }, [visible, index, step.target, width, height]);
 
   useEffect(() => {
     if (!visible) return;
     const node = bubbleRef.current as unknown as { focus?: () => void } | null;
-    const focus = () => node?.focus?.();
+    const focus = () => {
+      if (Platform.OS === "web") {
+        node?.focus?.();
+      } else {
+        const handle = findNodeHandle(bodyRef.current);
+        if (handle != null) AccessibilityInfo.setAccessibilityFocus(handle);
+      }
+    };
+    if (Platform.OS !== "web") {
+      AccessibilityInfo.announceForAccessibility(`${t("tour.progress", { current: index + 1, total })}. ${t(`tour.${step.id}`)}`);
+    }
     focus();
     const timer = setTimeout(focus, 50);
     return () => clearTimeout(timer);
-  }, [bubbleRef, visible, index]);
+  }, [bubbleRef, visible, index, t, total, step.id]);
 
   useEffect(() => {
     if (!visible || Platform.OS !== "web") return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
+        event.stopImmediatePropagation();
         dismiss();
         return;
       }
@@ -158,12 +176,16 @@ export function DiscoverTour() {
     left: Math.max(insets.left, 12),
   };
   const bubbleWidth = Math.min(360, Math.max(220, width - safe.left - safe.right));
+  const targetBox = target?.index === index ? target.box : null;
   const hole = !targetBox ? null : step.target === "map"
     ? frameMapHole(targetBox, { width, height })
     : holeFor(targetBox, spotlightPad(step.target), { width, height });
-  const position = hole
+  const placement = hole
     ? placeBubble({ hole, screen: { width, height }, bubble: { width: bubbleWidth, height: bubbleHeight }, safe })
     : { x: safe.left, y: Math.max(safe.top, height / 2 - bubbleHeight / 2) };
+  const position = step.id === "apply" && hole && safe.top + bubbleHeight + 12 < hole.y
+    ? { ...placement, y: safe.top }
+    : placement;
   const dim = theme.scheme === "dark" ? "rgba(0,0,0,0.78)" : "rgba(20,33,61,0.68)";
   const body = t(`tour.${step.id}`);
 
@@ -175,9 +197,17 @@ export function DiscoverTour() {
       testID="discover-tour"
       {...(Platform.OS === "web" ? webDialogProps() : {})}
     >
-      <Dim color={dim} hole={hole} />
-      {hole ? <View pointerEvents="auto" style={[styles.blocker, { left: hole.x, top: hole.y, width: hole.width, height: hole.height }]} /> : null}
-      {hole ? <View pointerEvents="none" testID="tour-spotlight" style={[styles.ring, { left: hole.x, top: hole.y, width: hole.width, height: hole.height, borderColor: theme.primary }]} /> : null}
+      <Dim color={dim} hole={hole} width={width} height={height} />
+      {hole && step.id !== "gesture" ? (
+        <Pressable
+          accessible={false}
+          testID="tour-target-action"
+          onPress={() => go(index + 1)}
+          style={[styles.blocker, { left: hole.x, top: hole.y, width: hole.width, height: hole.height }]}
+        />
+      ) : null}
+      {hole ? <View pointerEvents="none" testID="tour-spotlight" style={[styles.ring, { left: hole.x, top: hole.y, width: hole.width, height: hole.height, borderRadius: spotlightRadius(hole) }]} /> : null}
+      {hole && step.id === "gesture" ? <GestureHint hole={hole} /> : null}
       <View
         ref={bubbleRef}
         accessibilityLabel={t("tour.progress", { current: index + 1, total })}
@@ -189,12 +219,51 @@ export function DiscoverTour() {
         {...(Platform.OS === "web" ? { tabIndex: -1 as const } : {})}
       >
         <Text style={styles.progress}>{t("tour.progress", { current: index + 1, total })}</Text>
-        <Text accessibilityLiveRegion="polite" nativeID="discover-tour-body" style={styles.body}>{body}</Text>
-        <TourButton label={t("tour.next")} onPress={() => go(index + 1)} primary />
-        {index > 0 ? <TourButton label={t("tour.back")} onPress={() => go(index - 1)} /> : null}
-        <TourButton label={t("tour.skip")} onPress={dismiss} />
+        <Text ref={bodyRef} accessibilityLiveRegion="polite" nativeID="discover-tour-body" style={styles.body}>{body}</Text>
+        <View style={styles.actions}>
+          {index > 0 ? <TourButton label={t("tour.back")} onPress={() => go(index - 1)} /> : null}
+          <TourButton label={t("tour.skip")} onPress={dismiss} />
+          <TourButton label={t("tour.next")} onPress={() => go(index + 1)} primary />
+        </View>
       </View>
     </View>
+  );
+}
+
+function GestureHint({ hole }: { hole: Box }) {
+  const [offset] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    let active = true;
+    const motion = Animated.loop(Animated.sequence([
+      Animated.timing(offset, { toValue: 34, duration: 800, useNativeDriver: false }),
+      Animated.timing(offset, { toValue: 0, duration: 600, useNativeDriver: false }),
+    ]));
+    const update = (reduce: boolean) => {
+      if (!active) return;
+      if (reduce) {
+        motion.stop();
+        offset.setValue(0);
+      } else {
+        motion.start();
+      }
+    };
+    void AccessibilityInfo.isReduceMotionEnabled().then(update);
+    const listener = AccessibilityInfo.addEventListener("reduceMotionChanged", update);
+    return () => {
+      active = false;
+      listener.remove();
+      motion.stop();
+    };
+  }, [offset]);
+  return (
+    <Animated.View pointerEvents="none" style={{
+      position: "absolute",
+      left: hole.x + hole.width / 2 - 30,
+      top: hole.y + hole.height / 2 - 24,
+      transform: [{ translateX: offset }],
+    }}>
+      <Ionicons name="hand-left" size={40} color="#FF6B4A" />
+    </Animated.View>
   );
 }
 
@@ -215,14 +284,19 @@ function TourButton({ label, onPress, primary = false }: { label: string; onPres
   );
 }
 
-function Dim({ hole, color }: { hole: Box | null; color: string }) {
+function Dim({ hole, color, width, height }: { hole: Box | null; color: string; width: number; height: number }) {
   if (!hole) return <View pointerEvents="auto" style={[StyleSheet.absoluteFill, { backgroundColor: color }]} />;
   return (
     <>
-      <View pointerEvents="auto" style={{ position: "absolute", left: 0, top: 0, right: 0, height: Math.max(0, hole.y), backgroundColor: color }} />
-      <View pointerEvents="auto" style={{ position: "absolute", left: 0, top: hole.y, width: Math.max(0, hole.x), height: hole.height, backgroundColor: color }} />
-      <View pointerEvents="auto" style={{ position: "absolute", top: hole.y, left: hole.x + hole.width, right: 0, height: hole.height, backgroundColor: color }} />
-      <View pointerEvents="auto" style={{ position: "absolute", left: 0, top: hole.y + hole.height, right: 0, bottom: 0, backgroundColor: color }} />
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Svg width={width} height={height}>
+          <Path d={roundedCutout(hole, width, height)} fill={color} fillRule="evenodd" />
+        </Svg>
+      </View>
+      <View pointerEvents="auto" style={{ position: "absolute", left: 0, top: 0, right: 0, height: hole.y }} />
+      <View pointerEvents="auto" style={{ position: "absolute", left: 0, top: hole.y, width: hole.x, height: hole.height }} />
+      <View pointerEvents="auto" style={{ position: "absolute", top: hole.y, left: hole.x + hole.width, right: 0, height: hole.height }} />
+      <View pointerEvents="auto" style={{ position: "absolute", left: 0, top: hole.y + hole.height, right: 0, bottom: 0 }} />
     </>
   );
 }
@@ -238,7 +312,8 @@ function createStyles(theme: Palette) {
   return StyleSheet.create({
     host: { ...StyleSheet.absoluteFill, zIndex: 40 },
     blocker: { position: "absolute", backgroundColor: "transparent" },
-    ring: { position: "absolute", borderWidth: 3, borderRadius: 18 },
+    ring: { position: "absolute", borderWidth: 3, borderColor: "#FF6B4A" },
+    actions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, justifyContent: "space-between" },
     bubble: {
       position: "absolute",
       gap: 12,
@@ -251,10 +326,10 @@ function createStyles(theme: Palette) {
     },
     progress: { color: theme.primaryText, fontSize: 16, fontWeight: "800" },
     body: { color: theme.ink, fontSize: 20, lineHeight: 28, fontWeight: "600" },
-    button: { minHeight: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", paddingHorizontal: 16, paddingVertical: 12 },
+    button: { minHeight: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", paddingHorizontal: 10, paddingVertical: 12 },
     primary: { backgroundColor: theme.primary },
     secondary: { backgroundColor: theme.surface, borderWidth: 2, borderColor: theme.ink },
-    buttonText: { fontSize: 18, fontWeight: "800" },
+    buttonText: { fontSize: 16, fontWeight: "800" },
     primaryText: { color: theme.onPrimary },
     secondaryText: { color: theme.ink },
   });

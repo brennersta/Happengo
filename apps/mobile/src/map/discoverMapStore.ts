@@ -1,8 +1,8 @@
-import type { MapBounds, MapFocus, MapMarker, MapPoint } from "./types";
+import type { HappengoMapProps, MapFocus, MapMarker, MapPoint } from "./types";
 import { DEFAULT_MAP_VIEW, type SavedMapView } from "./mapView";
 
 export type DiscoverMapHandlers = {
-  onMapIdle?: (bounds: MapBounds, zoom: number) => void;
+  onMapIdle?: HappengoMapProps["onMapIdle"];
   onMarkerPress?: (id: string, point: MapPoint) => void;
   onMarkerPositionChange?: (point: MapPoint) => void;
   onUserMove?: (active: boolean) => void;

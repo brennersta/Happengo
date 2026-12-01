@@ -19,7 +19,8 @@ import type { LngLat, MapFocus } from "@/map/types";
 import { eventDateTimeFields, localDateTimeToIso, localTimeZone, validateCreateEventForm, type CreateEventFormValues } from "@/events/createEventForm";
 import { DateTimeField } from "@/events/DateTimeField";
 import { calendarDaysBetween, defaultEventSchedule, followStartDate } from "@/events/eventSchedule";
-import { DURATION_PRESETS, draftFromSchedule, freshStartNow, replaceEnd, replaceStart, selectDuration, selectScheduleLater, selectStartNow } from "@/events/whenPreset";
+import { draftFromSchedule, freshStartNow, replaceEnd, replaceStart, selectDuration, selectScheduleLater, selectStartNow } from "@/events/whenPreset";
+import { EventTimingChoices } from "@/events/EventTimingChoices";
 import { uniqueFriendTags } from "@/friends/friendTags";
 import type { components } from "@happengo/api-client";
 import { EVENT_TAGS, type EventTag } from "@/map/markerStyle";
@@ -284,29 +285,21 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
           <View style={[styles.card, wide && styles.cardSide]}>
             <Field label={t("createEvent.titleLabel")} value={title} onChangeText={setTitle} maxLength={200} />
             <Field label={t("createEvent.descriptionLabel")} value={description} onChangeText={setDescription} multiline maxLength={4000} />
-            <Text style={styles.label}>{t("createEvent.when")}</Text>
-            <View accessibilityRole="radiogroup" style={styles.modeRow} testID="create-when">
-              <Pressable accessibilityRole="button" accessibilityState={{ selected: whenDraft.choice === "now" }} onPress={() => setWhenDraft((current) => selectStartNow(current))} style={[styles.mode, whenDraft.choice === "now" && styles.modeOn]}>
-                <Text style={[styles.modeText, whenDraft.choice === "now" && styles.modeTextOn]}>{t("createEvent.startNow")}</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" accessibilityState={{ selected: whenDraft.choice === "later" }} onPress={() => setWhenDraft((current) => selectScheduleLater(freshStartNow(current)))} style={[styles.mode, whenDraft.choice === "later" && styles.modeOn]}>
-                <Text style={[styles.modeText, whenDraft.choice === "later" && styles.modeTextOn]}>{t("createEvent.scheduleLater")}</Text>
-              </Pressable>
-            </View>
-            {whenDraft.choice === "now" ? <Text style={styles.helper}>{t("createEvent.startNowHelp")}</Text> : (
-              <View style={[styles.whenGrid, width < 360 && styles.whenGridStacked]}>
-                <DateTimeField label={t("createEvent.startDate")} mode="date" value={whenDraft.start.date} onChange={changeStartDate} />
-                <DateTimeField label={t("createEvent.startTime")} mode="time" value={whenDraft.start.time} onChange={changeStartTime} />
-                <DateTimeField label={t("createEvent.endDate")} mode="date" value={whenDraft.end.date} onChange={changeEndDate} />
-                <DateTimeField label={t("createEvent.endTime")} mode="time" value={whenDraft.end.time} onChange={changeEndTime} />
-              </View>
-            )}
-            <Text style={styles.label}>{t("createEvent.duration")}</Text>
-            <View style={styles.chips}>
-              {DURATION_PRESETS.map((minutes) => (
-                <Chip key={minutes} label={durationLabel(t, minutes)} selected={whenDraft.duration === minutes} onPress={() => setWhenDraft((current) => selectDuration(current, minutes))} />
-              ))}
-            </View>
+            <EventTimingChoices
+              choice={whenDraft.choice}
+              duration={whenDraft.duration}
+              onChoice={(choice) => setWhenDraft((current) => choice === "now" ? selectStartNow(current) : selectScheduleLater(freshStartNow(current)))}
+              onDuration={(minutes) => setWhenDraft((current) => selectDuration(current, minutes))}
+            >
+              {whenDraft.choice === "now" ? <Text style={styles.helper}>{t("createEvent.startNowHelp")}</Text> : (
+                <View style={[styles.whenGrid, width < 360 && styles.whenGridStacked]}>
+                  <DateTimeField label={t("createEvent.startDate")} mode="date" value={whenDraft.start.date} onChange={changeStartDate} />
+                  <DateTimeField label={t("createEvent.startTime")} mode="time" value={whenDraft.start.time} onChange={changeStartTime} />
+                  <DateTimeField label={t("createEvent.endDate")} mode="date" value={whenDraft.end.date} onChange={changeEndDate} />
+                  <DateTimeField label={t("createEvent.endTime")} mode="time" value={whenDraft.end.time} onChange={changeEndTime} />
+                </View>
+              )}
+            </EventTimingChoices>
             {scheduleError ? <Text accessibilityRole="alert" style={styles.error}>{t("createEvent.errors.end")}</Text> : null}
             <Text style={styles.label}>{t("createEvent.tags")}</Text>
             <View style={styles.chips}>
@@ -451,13 +444,6 @@ function Field(props: { label: string; value: string; onChangeText: (value: stri
   );
 }
 
-function durationLabel(t: (key: string) => string, minutes: number): string {
-  if (minutes === 30) return t("createEvent.minutes30");
-  if (minutes === 60) return t("createEvent.hour1");
-  if (minutes === 120) return t("createEvent.hours2");
-  return t("createEvent.hours4");
-}
-
 function SelectField({ label, selected, helper, options, onChange }: {
   label: string;
   selected: string;
@@ -514,11 +500,6 @@ function createStyles(theme: Palette) {
     field: { gap: 6 },
     whenGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, minWidth: 0, width: "100%" },
     whenGridStacked: { flexDirection: "column" },
-    modeRow: { flexDirection: "row", gap: 8 },
-    mode: { flex: 1, minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface, alignItems: "center", justifyContent: "center", paddingHorizontal: 8, paddingVertical: 8 },
-    modeOn: { backgroundColor: theme.primary, borderColor: theme.primary },
-    modeText: { color: theme.ink, fontSize: 13, fontWeight: "700", textAlign: "center" },
-    modeTextOn: { color: theme.onPrimary },
     pickerHost: { position: "relative", minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface, paddingHorizontal: 12, justifyContent: "center" },
     selectField: { gap: 6, alignSelf: "stretch" },
     footer: { flexShrink: 0, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.line, backgroundColor: theme.surface, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, gap: 8 },

@@ -68,8 +68,10 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
       if (cancelled) return;
       cameraRef.current?.easeTo({
         center: [focus.longitude, focus.latitude],
-        zoom: 14,
-        duration: reduce ? 0 : 600,
+        zoom: focus.zoom ?? 14,
+        bearing: focus.bearing,
+        pitch: focus.pitch,
+        duration: reduce ? 0 : focus.duration ?? 600,
       });
     });
     return () => { cancelled = true; };
@@ -101,7 +103,12 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
         onMapIdle?.({
           southWest: { longitude: west, latitude: south },
           northEast: { longitude: east, latitude: north },
-        }, nativeEvent.zoom);
+        }, nativeEvent.zoom, {
+          longitude: nativeEvent.center[0],
+          latitude: nativeEvent.center[1],
+          bearing: nativeEvent.bearing,
+          pitch: nativeEvent.pitch,
+        });
         const selected = markers.find((marker) => marker.id === selectedMarkerId);
         if (selected) {
           const fanned = spread?.pins.find((pin) => pin.markerId === selected.id);
