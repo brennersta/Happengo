@@ -1,6 +1,7 @@
 import "@/api/client";
 import i18n, { applyDocumentLanguage, i18nReady, readSavedLocale } from "@/i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useMemo, useState } from "react";
@@ -23,6 +24,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 if (!isDemoBuild()) WebBrowser.maybeCompleteAuthSession();
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({ HappengoNunito: require("../../assets/brand/Nunito-Bold.ttf") });
   const [queryClient] = useState(() => new QueryClient());
   const [ready, setReady] = useState(!mocksEnabled());
   const [languageReady, setLanguageReady] = useState(false);
@@ -73,9 +75,9 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
-    if (!ready || !languageReady) return;
+    if (!ready || !languageReady || (!fontsLoaded && !fontError)) return;
     SplashScreen.hideAsync().catch(() => {});
-  }, [ready, languageReady]);
+  }, [ready, languageReady, fontsLoaded, fontError]);
 
   useEffect(() => {
     if (Platform.OS !== "web" || typeof document === "undefined") return;
@@ -99,7 +101,7 @@ export default function RootLayout() {
     };
   }, []);
 
-  if (!ready || !languageReady) return null;
+  if (!ready || !languageReady || (!fontsLoaded && !fontError)) return null;
 
   return (
     <ThemeProvider>

@@ -1,3 +1,4 @@
+import { GradientButton } from "@/theme/ui";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
@@ -11,7 +12,7 @@ import { LanguageSwitch } from "@/i18n/LanguageSwitch";
 import { MapPopup } from "@/navigation/MapPopup";
 import { useTheme, useThemedStyles, wordmarkVariant } from "@/theme/ThemeProvider";
 import { useFocusVisible } from "@/theme/useFocusVisible";
-import { focusRing, type Palette } from "@/theme/theme";
+import { focusRing, typography, type Palette } from "@/theme/theme";
 import { fetchClient } from "@/api/client";
 import { clearTourSeen } from "@/tour/tourPersistence";
 import { tourSession } from "@/tour/tourSession";
@@ -105,14 +106,9 @@ export default function ProfileScreen() {
                   value={displayName}
                 />
                 {saveName.isError ? <Text accessibilityRole="alert" style={styles.error}>{t("profile.saveError")}</Text> : null}
-                <Pressable
-                  accessibilityRole="button"
+                <GradientButton label={t(saveName.isPending ? "profile.saving" : "profile.save")}
                   disabled={!nameValid || !nameChanged || saveName.isPending}
-                  onPress={() => saveName.mutate(displayName)}
-                  style={[styles.actionButton, (!nameValid || !nameChanged || saveName.isPending) && styles.disabled]}
-                >
-                  <Text style={styles.actionText}>{saveName.isPending ? t("profile.saving") : t("profile.save")}</Text>
-                </Pressable>
+                  onPress={() => saveName.mutate(displayName)} />
                 <View style={styles.sharingRow}>
                   <View style={styles.sharingCopy}>
                     <Text style={styles.label}>{t("profile.shareAttendance")}</Text>
@@ -132,9 +128,7 @@ export default function ProfileScreen() {
               </>
             ) : null}
             <LanguageSwitch />
-            <Pressable accessibilityRole="button" onPress={() => void signOut()} style={styles.signOutButton}>
-              <Text style={styles.signOutText}>{t("auth.signOut")}</Text>
-            </Pressable>
+            <GradientButton variant="tonal" label={t("auth.signOut")} onPress={() => void signOut()} />
           </>
         ) : (
           <>
@@ -152,41 +146,30 @@ export default function ProfileScreen() {
 
 function ReplayTourRow() {
   const { t } = useTranslation();
-  const styles = useThemedStyles(createStyles);
   const router = useRouter();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t("tour.replay")}
+    <GradientButton variant="ghost" tall label={t("tour.replay")}
       onPress={() => {
         void clearTourSeen(tourStore()).catch(() => {}).finally(() => {
           tourSession.requestReplay();
           router.navigate("/" as never);
         });
       }}
-      style={styles.replayRow}
-    >
-      <Text style={styles.replayText}>{t("tour.replay")}</Text>
-    </Pressable>
+    />
   );
 }
 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
     content: { padding: 22, paddingTop: 4, gap: 10 },
-    title: { color: theme.ink, fontSize: 23, fontWeight: "700" },
+    title: { color: theme.ink, ...typography.heading },
     body: { color: theme.muted, fontSize: 15, lineHeight: 22 },
     label: { color: theme.ink, fontSize: 14, fontWeight: "600", marginTop: 8 },
     input: { minHeight: 46, borderWidth: 1, borderColor: theme.line, borderRadius: 10, paddingHorizontal: 12, color: theme.ink, backgroundColor: theme.surface, fontSize: 16 },
     actionButton: { minHeight: 44, justifyContent: "center", alignItems: "center", borderRadius: 10, backgroundColor: theme.primary },
     actionText: { color: theme.onPrimary, fontWeight: "700" },
-    disabled: { opacity: 0.45 },
     sharingRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 4 },
     sharingCopy: { flex: 1, gap: 2 },
     error: { color: theme.danger, fontSize: 13, lineHeight: 18 },
-    signOutButton: { minHeight: 44, justifyContent: "center", alignItems: "center", borderRadius: 10, backgroundColor: theme.primarySubtle, marginTop: 6 },
-    signOutText: { color: theme.primaryText, fontWeight: "700" },
-    replayRow: { minHeight: 52, justifyContent: "center", borderRadius: 12, borderWidth: 2, borderColor: theme.ink, paddingHorizontal: 14, marginTop: 8 },
-    replayText: { color: theme.ink, fontSize: 18, fontWeight: "800" },
   });
 }

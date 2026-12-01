@@ -7,8 +7,8 @@ import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { discoverMapStore } from "@/map/discoverMapStore";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
-import { useFocusVisible } from "@/theme/useFocusVisible";
-import { focusRing, type Palette } from "@/theme/theme";
+import { GradientButton } from "@/theme/ui";
+import { typography, type Palette } from "@/theme/theme";
 import { useAnchorRef } from "./tourAnchors";
 import { measureTourTarget } from "./measureTarget";
 import { frameMapHole, holeFor, placeBubble, roundedCutout, spotlightPad, spotlightRadius, type Box } from "./tourLayout";
@@ -192,7 +192,9 @@ export function DiscoverTour() {
   const dim = step.id === "apply"
     ? "rgba(0,0,0,0.36)"
     : theme.scheme === "dark" ? "rgba(0,0,0,0.78)" : "rgba(20,33,61,0.68)";
-  const body = t(`tour.${step.id}`);
+  const pointer = Platform.OS === "web" && typeof window !== "undefined" && window.matchMedia?.("(pointer: fine)")?.matches;
+  const pointerCopy = step.id === "gesture" || step.id === "pins" || step.id === "preview" || step.id === "apply" || step.id === "create";
+  const body = t(pointer && pointerCopy ? `tour.${step.id}Pointer` : `tour.${step.id}`);
 
   return (
     <View
@@ -212,9 +214,10 @@ export function DiscoverTour() {
         />
       ) : null}
       {hole ? <View pointerEvents="none" testID="tour-spotlight" style={[styles.ring, { left: hole.x, top: hole.y, width: hole.width, height: hole.height, borderRadius: spotlightRadius(hole) }]} /> : null}
-      {hole && step.id === "gesture" ? <GestureHint hole={hole} /> : null}
+      {hole && !pointer && step.id === "gesture" ? <GestureHint hole={hole} /> : null}
       <View
         ref={bubbleRef}
+        testID="tour-bubble"
         accessibilityLabel={t("tour.progress", { current: index + 1, total })}
         onLayout={(event) => {
           const next = Math.ceil(event.nativeEvent.layout.height);
@@ -278,20 +281,7 @@ function GestureHint({ hole }: { hole: Box }) {
 }
 
 function TourButton({ label, onPress, primary = false }: { label: string; onPress: () => void; primary?: boolean }) {
-  const styles = useThemedStyles(createStyles);
-  const theme = useTheme();
-  const focus = useFocusVisible();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onBlur={focus.onBlur}
-      onFocus={focus.onFocus}
-      onPress={onPress}
-      style={[styles.button, primary ? styles.primary : styles.secondary, focus.focusVisible && focusRing(theme.focus)]}
-    >
-      <Text style={[styles.buttonText, primary ? styles.primaryText : styles.secondaryText]}>{label}</Text>
-    </Pressable>
-  );
+  return <GradientButton label={label} onPress={onPress} tall variant={primary ? "primary" : "tonal"} />;
 }
 
 function Dim({ hole, color, width, height }: { hole: Box | null; color: string; width: number; height: number }) {
@@ -329,18 +319,12 @@ function createStyles(theme: Palette) {
       gap: 12,
       padding: 18,
       borderRadius: 18,
-      borderWidth: 2,
-      borderColor: theme.ink,
-      backgroundColor: theme.surface,
+      borderWidth: 1,
+      borderColor: theme.line,
+      backgroundColor: theme.surfaceRaised,
       ...theme.shadow,
     },
-    progress: { color: theme.primaryText, fontSize: 16, fontWeight: "800" },
+    progress: { color: theme.primaryText, ...typography.progress },
     body: { color: theme.ink, fontSize: 20, lineHeight: 28, fontWeight: "600" },
-    button: { minHeight: 52, borderRadius: 14, alignItems: "center", justifyContent: "center", paddingHorizontal: 10, paddingVertical: 12 },
-    primary: { backgroundColor: theme.primary },
-    secondary: { backgroundColor: theme.surface, borderWidth: 2, borderColor: theme.ink },
-    buttonText: { fontSize: 16, fontWeight: "800" },
-    primaryText: { color: theme.onPrimary },
-    secondaryText: { color: theme.ink },
   });
 }

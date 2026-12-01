@@ -1,7 +1,7 @@
 /**
  * Phone-width regression for the Discover map and filter sheet.
  * Starts the demo web app, then checks that map pins render and the filter
- * sheet can be tapped. Set SCREENSHOT_DIR to also save 375 and 1280 shots.
+ * sheet can be tapped. Set SCREENSHOT_DIR to also save 375, 390, and 1440 shots.
  */
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
@@ -185,16 +185,24 @@ async function captureTourShots(browser) {
         progress: (step) => `Passo ${step} de 14`,
       });
     }
+    for (const colorScheme of ["light", "dark"]) {
+      await captureTour(safari, {
+        width: 390, height: 844, locale: "pt-BR", colorScheme,
+        prefix: `tour-390-pt-${colorScheme}`, steps: [4, 5, 13],
+        next: "Próximo", skip: "Pular tour", replay: "Ver tour de novo", profile: "Perfil",
+        progress: (step) => `Passo ${step} de 14`,
+      });
+    }
   } finally {
     await safari.close();
   }
-  await captureTour(browser, {
-    width: 1280,
-    height: 800,
+  for (const colorScheme of ["light", "dark"]) await captureTour(browser, {
+    width: 1440,
+    height: 900,
     locale: "en",
-    colorScheme: "light",
-    prefix: "tour-1280",
-    steps: [1, 4, 8, 10, 12, 13, 14],
+    colorScheme,
+    prefix: `tour-1440-${colorScheme}`,
+    steps: [1, 4, 5, 8, 10, 12, 13, 14],
     next: "Next",
     skip: "Skip tour",
     replay: "Replay tour",
@@ -206,8 +214,8 @@ async function captureTour(browser, options) {
   const context = await browser.newContext({
     viewport: { width: options.width, height: options.height },
     colorScheme: options.colorScheme,
-    isMobile: options.width === 375,
-    hasTouch: options.width === 375,
+    isMobile: options.width < 768,
+    hasTouch: options.width < 768,
   });
   await context.addInitScript(({ locale, emptyViewport }) => {
     localStorage.setItem("happengo.locale", locale);
@@ -246,10 +254,20 @@ async function captureTour(browser, options) {
       if (step === 3 && options.emptyViewport) {
         await page.locator(".maplibregl-marker[aria-label^='Exemplo']").waitFor();
       }
+      if (step === 4) {
+        const card = await page.getByTestId("tour-preview").boundingBox();
+        const cover = await page.getByTestId("event-preview-cover").boundingBox();
+        const hole = await ring.boundingBox();
+        assert(card && cover && hole && cover.height >= 120 && Math.abs(cover.y - card.y) < 3 &&
+          cover.width >= card.width - 3 && card.y + card.height <= options.height - 70 &&
+          hole.y <= card.y && hole.y + hole.height >= card.y + card.height,
+        `The pin preview or its cover is clipped: ${JSON.stringify({ card, cover, hole })}.`);
+      }
+      if (step === 5 || step === 13) await assertTourCard(page, options, step);
       if (options.steps.includes(step)) await shot(page, `${options.prefix}-step-${step}.png`);
       if ([3, 4, 7, 8, 9, 11].includes(step)) {
         const target = page.getByTestId("tour-target-action");
-        if (options.width === 375) await target.tap();
+        if (options.width < 768) await target.tap();
         else await target.click();
       } else {
         await page.getByRole("button", { name: options.next }).click();
@@ -263,7 +281,8 @@ async function captureTour(browser, options) {
     await page.getByRole("button", { name: options.replay }).waitFor();
     await delay(400);
     await shot(page, `${options.prefix}-profile.png`);
-    if (options.width === 1280) {
+    if (options.width !== 375) await captureCreate(page, options);
+    if (options.width === 1440 && options.colorScheme === "light") {
       await page.getByRole("tab", { name: "Discover" }).click();
       const apply = await openFilters(page);
       const readToday = () => page.getByRole("checkbox", { name: /^Today/ }).evaluate((chip) => getComputedStyle(chip).backgroundColor);
@@ -289,6 +308,63 @@ async function captureTour(browser, options) {
   } finally {
     await context.close();
   }
+}
+
+function intersects(a, b) {
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+}
+
+async function assertTourCard(page, options, step) {
+  const section = page.getByTestId(step === 5 ? "tour-details" : "tour-create-form");
+  const shell = section.locator(step === 5 ? "xpath=ancestor::*[@data-popup-placement]" : "[data-popup-placement]");
+  const wide = options.width >= 768;
+  assert(await shell.getAttribute("data-popup-placement") === (wide ? "dialog" : "sheet"), "Unexpected tour popup placement.");
+  if (!wide) return;
+  const dialog = await shell.boundingBox();
+  const ring = await page.getByTestId("tour-spotlight").boundingBox();
+  const bubble = await page.getByTestId("tour-bubble").boundingBox();
+  assert(dialog && ring && bubble && Math.abs(dialog.x + dialog.width / 2 - options.width / 2) < 3 &&
+    !intersects(dialog, bubble), "Desktop tutorial dialog is off-center or overlaps its tooltip.");
+  for (const testId of ["discover-kind", "tour-results"]) {
+    const chrome = await page.getByTestId(testId).first().boundingBox();
+    assert(!chrome || (!intersects(chrome, ring) && !intersects(chrome, bubble)), `${testId} overlaps tour step ${step}.`);
+  }
+  const title = section.getByTestId("tour-card-title");
+  const titleBox = await title.boundingBox();
+  assert(titleBox && titleBox.x >= ring.x && titleBox.y >= ring.y &&
+    titleBox.x + titleBox.width <= ring.x + ring.width && titleBox.y + titleBox.height <= ring.y + ring.height &&
+    await title.evaluate((node) => node.scrollWidth <= node.clientWidth), "The highlighted title is clipped.");
+}
+
+async function captureCreate(page, options) {
+  await page.goto(`${base}/events/create`, { waitUntil: "domcontentloaded", timeout: 120_000 });
+  const schedule = page.getByText(options.locale === "pt-BR" ? "Agendar para depois" : "Schedule for later", { exact: true });
+  await schedule.click();
+  const wide = options.width >= 1024;
+  const shell = page.locator(`[data-popup-placement="${wide ? "dialog" : "sheet"}"]`);
+  const box = await shell.boundingBox();
+  assert(box && (!wide || (box.width >= 880 && Math.abs(box.x + box.width / 2 - options.width / 2) < 3)), "Create did not open in the expected shell.");
+  const fields = await page.getByTestId("event-create-fields").boundingBox();
+  const location = await page.getByTestId("event-create-location").boundingBox();
+  assert(fields && location && (wide ? location.x >= fields.x + fields.width && Math.abs(location.y - fields.y) < 3
+    : Math.abs(location.x - fields.x) < 3 && location.y >= fields.y + fields.height), "Create columns are not arranged as expected.");
+  for (const type of ["date", "time"]) {
+    const input = page.locator(`input[type="${type}"]`).first();
+    await input.waitFor();
+    assert(await input.inputValue(), `Create ${type} has no value.`);
+    const field = await input.boundingBox();
+    assert(field && field.width >= (type === "date" ? 144 : 110) && field.x >= box.x && field.x + field.width <= box.x + box.width,
+      `Create ${type} field is clipped: ${JSON.stringify(field)}.`);
+  }
+  if (wide) {
+    const later = await schedule.boundingBox();
+    assert(later && later.height < 25, "Schedule for later wraps in the desktop form.");
+  }
+  await page.locator('input[type="time"]').last().scrollIntoViewIfNeeded();
+  const footer = await page.getByTestId("event-create-footer").boundingBox();
+  assert(footer && footer.y >= 0 && footer.y + footer.height < options.height - 70,
+    `The create footer is outside the safe area: ${JSON.stringify(footer)}.`);
+  await shot(page, `${options.prefix}-create.png`);
 }
 
 async function shot(page, name) {
@@ -345,12 +421,12 @@ async function run() {
       await page.getByRole("button", { name: "Close filters" }).click();
     }
 
-    await openDiscover(page, 1280, 800);
-    await shot(page, "discover-map-1280.png");
+    await openDiscover(page, 1440, 900);
+    await shot(page, "discover-map-1440.png");
     await openFilters(page);
-    await shot(page, "discover-filters-1280.png");
+    await shot(page, "discover-filters-1440.png");
 
-    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${base}${liveEventPath}`, { waitUntil: "domcontentloaded", timeout: 120_000 });
     await page.getByText("Harbour choir", { exact: true }).waitFor({ timeout: 20_000 });
     await page.waitForSelector("[data-map-popup]");
@@ -367,7 +443,7 @@ async function run() {
     });
     assert(scrim, "The event popup scrim is missing.");
     assert(await page.locator("canvas.maplibregl-canvas").count() > 0, "The Discover map unmounted under the event popup.");
-    await shot(page, "discover-event-popup-1280.png");
+    await shot(page, "discover-event-popup-1440.png");
 
     if (screenshotDir) {
       await page.setViewportSize({ width: 375, height: 812 });

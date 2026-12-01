@@ -4,7 +4,7 @@ import { displayAddress } from "@/events/displayAddress";
 import { formatEventTime, type MapEvent } from "@/events/mapEvents";
 import { MapPopup } from "@/navigation/MapPopup";
 import { useThemedStyles } from "@/theme/ThemeProvider";
-import type { Palette } from "@/theme/theme";
+import { typography, type Palette } from "@/theme/theme";
 import { Chip } from "@/theme/ui";
 import { useAnchorRef, useTourAnchor } from "./tourAnchors";
 
@@ -16,9 +16,9 @@ export function TourEventDetails({ event }: { event: MapEvent }) {
 
   return (
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-      <MapPopup onClose={() => {}}>
+      <MapPopup dialog="tour" onClose={() => {}}>
         <View ref={ref} collapsable={false} testID="tour-details" style={styles.content}>
-          <Text style={styles.title}>{event.title}</Text>
+          <Text testID="tour-card-title" style={styles.title}>{event.title}</Text>
           <Text style={styles.text}>{formatEventTime(event, t("localeCode"))}</Text>
           <Text style={styles.text}>{displayAddress(event.address) ?? t("discover.addressUnavailable")}</Text>
           {event.description ? <Text numberOfLines={3} style={styles.text}>{event.description}</Text> : null}
@@ -34,7 +34,7 @@ export function TourEventDetails({ event }: { event: MapEvent }) {
 function createStyles(theme: Palette) {
   return StyleSheet.create({
     content: { padding: 18, gap: 8 },
-    title: { color: theme.ink, fontSize: 24, fontWeight: "800" },
+    title: { color: theme.ink, ...typography.heading },
     text: { color: theme.ink, fontSize: 16 },
     chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   });

@@ -17,6 +17,9 @@ export type Palette = {
   onNavy: string;
   page: string;
   surface: string;
+  surfaceRaised: string;
+  disabledFill: string;
+  disabledText: string;
   surfaceMuted: string;
   ink: string;
   muted: string;
@@ -76,6 +79,9 @@ export const lightPalette: Palette = palette("light", {
   onNavy: "#FFFFFF",
   page: "#F4F5F7",
   surface: "#FFFFFF",
+  surfaceRaised: "#FFFFFF",
+  disabledFill: "#E8EAF0",
+  disabledText: "#535C70",
   surfaceMuted: "#F1F3F6",
   ink: "#1C1F26",
   muted: "#5C6570",
@@ -108,13 +114,16 @@ export const darkPalette: Palette = palette("dark", {
   primary,
   primaryPressed: "#F06042",
   primaryHover: "#FF8164",
-  primarySubtle: "#3D2A26",
+  primarySubtle: "#352836",
   onPrimary: navy,
   primaryText: "#FF8A70",
   navy,
   onNavy: "#FFFFFF",
   page: "#121417",
   surface: "#1C1F26",
+  surfaceRaised: "#262B36",
+  disabledFill: "#303644",
+  disabledText: "#B0B9CB",
   surfaceMuted: "#262B34",
   ink: "#F4F6F8",
   muted: "#B4BCC7",
@@ -149,6 +158,13 @@ export function paletteFor(scheme: string | null | undefined): Palette {
 
 /** Light palette. React screens should read `useTheme()` so they follow the system scheme. */
 export const theme = lightPalette;
+
+export const typography = {
+  heading: { fontFamily: "HappengoNunito", fontSize: 24, lineHeight: 30 },
+  progress: { fontFamily: "HappengoNunito", fontSize: 16, lineHeight: 22 },
+  control: { fontSize: 16, fontWeight: "700" as const, lineHeight: 22 },
+  bodyWeb: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+};
 
 export const wideLayoutWidth = 960;
 

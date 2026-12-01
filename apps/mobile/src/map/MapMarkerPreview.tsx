@@ -9,17 +9,19 @@ import { formatEventTime } from "@/events/mapEvents";
 import { isHappeningNow } from "@/events/liveState";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
+import { EventCoverImage } from "@/events/EventCoverImage";
 import { GradientButton } from "@/theme/ui";
 import type { MapPoint } from "./types";
 import { useAnchorRef, useTourAnchor } from "@/tour/tourAnchors";
 
-export function MapMarkerPreview({ item, now, position, mapSize, onClose, onOpen }: {
+export function MapMarkerPreview({ item, now, position, mapSize, onClose, onOpen, onExpired }: {
   item: DiscoverItem;
   now: number;
   position: MapPoint;
   mapSize: { width: number; height: number };
   onClose: () => void;
   onOpen: () => void;
+  onExpired?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
@@ -50,6 +52,7 @@ export function MapMarkerPreview({ item, now, position, mapSize, onClose, onOpen
         const nextHeight = event.nativeEvent.layout.height;
         setCardHeight((current) => current === nextHeight ? current : nextHeight);
       }} style={[styles.card, !isEvent && styles.incidentCard, { left, top, width: cardWidth }]}>
+        {isEvent ? <View testID="event-preview-cover" style={styles.cover}><EventCoverImage uri={item.value.coverPhotoUrl} tag={item.value.tags[0]} onExpired={onExpired} /></View> : null}
         <View style={styles.header}>
           <Text numberOfLines={1} style={[styles.title, !isEvent && styles.incidentTitle]}>{title}</Text>
           {live ? <Text style={styles.live}>{t("discover.now")}</Text> : null}
@@ -96,10 +99,11 @@ function relativeTime(value: string, locale: string): string {
 function createStyles(theme: Palette) {
   return StyleSheet.create({
     layer: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, zIndex: 3 },
-    card: { position: "absolute", padding: 14, gap: 8, backgroundColor: theme.surface, borderRadius: 16, borderWidth: 1, borderColor: theme.line, ...theme.shadow },
-    arrow: { position: "absolute", width: 14, height: 14, backgroundColor: theme.surface, borderRightWidth: 1, borderBottomWidth: 1, borderColor: theme.line, transform: [{ rotate: "45deg" }] },
+    card: { position: "absolute", padding: 14, gap: 8, backgroundColor: theme.surfaceRaised, borderRadius: 16, borderWidth: 1, borderColor: theme.line, ...theme.shadow },
+    arrow: { position: "absolute", width: 14, height: 14, backgroundColor: theme.surfaceRaised, borderRightWidth: 1, borderBottomWidth: 1, borderColor: theme.line, transform: [{ rotate: "45deg" }] },
     incidentCard: { backgroundColor: theme.incidentSubtle, borderColor: theme.incidentLine },
     incidentArrow: { backgroundColor: theme.incidentSubtle, borderColor: theme.incidentLine },
+    cover: { height: 128, marginTop: -14, marginHorizontal: -14, borderTopLeftRadius: 15, borderTopRightRadius: 15, overflow: "hidden" },
     header: { flexDirection: "row", alignItems: "center", gap: 8 },
     title: { flex: 1, color: theme.ink, fontSize: 17, fontWeight: "800" },
     incidentTitle: { color: theme.incidentText },
