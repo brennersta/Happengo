@@ -1,3 +1,4 @@
+using Happengo.Api.Identity.Profile;
 using Happengo.Api.Events;
 using Happengo.Api.Identity;
 using Happengo.Api.Infrastructure.Auth;
@@ -8,7 +9,7 @@ using NodaTime;
 namespace Happengo.Api.Media;
 
 public sealed record EventPhotoResponse(Guid Id, string Url, string ThumbUrl, int? Width, int? Height,
-    ModerationState ModerationState, Guid UploadedByUserId, string? UploadedByDisplayName, bool CanDelete, DateTimeOffset UploadedAt);
+    ModerationState ModerationState, Guid UploadedByUserId, string? UploadedByDisplayName, bool CanDelete, DateTimeOffset UploadedAt, string? UploaderAvatarUrl = null);
 
 public sealed record PhotoEventContext(Guid EventId, Guid OwnerId, bool PhotosEnabled);
 public sealed record EventGallery(IReadOnlyList<EventPhotoResponse> Photos, int VisibleCount, int TotalCount);
@@ -87,14 +88,15 @@ public static class EventPhotoAccess
         }
 
         var rows = await candidates.OrderBy(row => row.Photo.Position).ToListAsync(ct);
-        var names = (await UserDirectory.DisplayNamesAsync(db, rows.Select(row => row.Photo.UploadedBy).Distinct().ToArray(), ct))
-            .ToDictionary(item => item.Id, item => item.DisplayName);
+        var uploaders = await AvatarAccess.ForUsersAsync(db, rows.Where(row => row.Visible).Select(row => row.Photo.UploadedBy)
+            .Distinct().ToArray(), viewerId, now, storage, logger, ct);
         var galleries = await Task.WhenAll(rows.GroupBy(row => row.Photo.EventId).Select(async group =>
         {
             var owner = visibleEvents[group.Key].OwnerId;
             var visible = group.Where(row => row.Visible).ToArray();
             var mapped = await Task.WhenAll(visible.Select(row => SignAsync(row.Photo,
-                row.Suspended, names.GetValueOrDefault(row.Photo.UploadedBy), viewerId, owner, now, storage, logger, ct)));
+                row.Suspended, uploaders.GetValueOrDefault(row.Photo.UploadedBy)?.DisplayName, viewerId, owner, now, storage, logger, ct,
+                uploaders.GetValueOrDefault(row.Photo.UploadedBy)?.AvatarUrl)));
             return (group.Key, Gallery: new EventGallery(mapped.OfType<EventPhotoResponse>().ToArray(), visible.Length, group.Count()));
         }));
         return galleries.ToDictionary(item => item.Key, item => item.Gallery);
@@ -145,7 +147,7 @@ public static class EventPhotoAccess
     }
 
     internal static async Task<EventPhotoResponse?> SignAsync(EventPhoto photo, bool suspended, string? name, Guid? viewer,
-        Guid owner, Instant now, IEventPhotoStorage storage, ILogger logger, CancellationToken ct)
+        Guid owner, Instant now, IEventPhotoStorage storage, ILogger logger, CancellationToken ct, string? uploaderAvatarUrl = null)
     {
         try
         {
@@ -159,7 +161,7 @@ public static class EventPhotoAccess
                 _ => suspended ? ModerationState.Hidden : ModerationState.None,
             };
             return new EventPhotoResponse(photo.Id, full.AbsoluteUri, thumb.AbsoluteUri, photo.Width, photo.Height, state,
-                photo.UploadedBy, name, viewer == owner || viewer == photo.UploadedBy, photo.CreatedAt.ToDateTimeOffset());
+                photo.UploadedBy, name, viewer == owner || viewer == photo.UploadedBy, photo.CreatedAt.ToDateTimeOffset(), uploaderAvatarUrl);
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
         {

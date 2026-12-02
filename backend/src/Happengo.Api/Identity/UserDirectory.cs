@@ -1,3 +1,4 @@
+using Happengo.Api.Identity.Profile;
 using Happengo.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
@@ -6,13 +7,13 @@ namespace Happengo.Api.Identity;
 
 public sealed record UserName(Guid Id, string? DisplayName);
 
-public sealed record CommentAuthorProfile(Guid Id, string? DisplayName, string? PhotoUrl);
 
 public sealed record AuthenticatedUser(Guid Id, bool IsModerator, bool IsSuspended, Instant? SuspendedUntil);
 
 public sealed record SuspendedUserResponse(Guid UserId, string? DisplayName, DateTimeOffset SuspendedAt, DateTimeOffset? SuspendedUntil, string? Reason);
 
-public sealed record ModerationSubject(Guid UserId, string? DisplayName, bool IsSuspended, DateTimeOffset? SuspendedUntil, bool IsModerator);
+public sealed record ModerationSubject(Guid UserId, string? DisplayName, bool IsSuspended, DateTimeOffset? SuspendedUntil, bool IsModerator,
+    VerificationBadge? Verification = null, string? Bio = null, string[]? Links = null, string? AvatarUrl = null, int? ReportedDeletionCount = null);
 
 public enum SuspensionResult { Missing, Conflict, Changed }
 
@@ -129,11 +130,10 @@ public static class UserDirectory
 
     public static async Task<IReadOnlyList<ModerationSubject>> ModerationSubjectsAsync(HappengoDbContext db, Guid[] ids, Instant now, CancellationToken ct)
     {
-        var users = await db.Users.AsNoTracking().Where(user => ids.Contains(user.Id))
-            .Select(user => new { user.Id, user.DisplayName, user.SuspendedAt, user.SuspendedUntil, user.IsModerator }).ToListAsync(ct);
-        return users.Select(user => new ModerationSubject(user.Id, user.DisplayName,
-            user.SuspendedAt is not null && (user.SuspendedUntil is null || user.SuspendedUntil > now),
-            user.SuspendedUntil?.ToDateTimeOffset(), user.IsModerator)).ToArray();
+        var users = await db.Users.AsNoTracking().Where(user => ids.Contains(user.Id)).ToListAsync(ct);
+        return users.Select(user => new ModerationSubject(user.Id, user.DisplayName, AvatarAccess.IsSuspended(user, now),
+            user.SuspendedUntil?.ToDateTimeOffset(), user.IsModerator, ProfileInfo.Badge(user),
+            user.VerificationType is null ? null : user.Bio, ProfileInfo.Links(user))).ToArray();
     }
 
     public static Task<bool> ExistsAsync(HappengoDbContext db, Guid id, CancellationToken ct) =>
@@ -178,12 +178,6 @@ public static class UserDirectory
             .Select(user => new UserName(user.Id, user.DisplayName))
             .ToListAsync(cancellationToken);
     }
-
-    public static Task<List<CommentAuthorProfile>> CommentAuthorsAsync(
-        HappengoDbContext db, IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) =>
-        db.Users.AsNoTracking().Where(user => userIds.Contains(user.Id))
-            .Select(user => new CommentAuthorProfile(user.Id, user.DisplayName, user.ProfilePhotoUrl))
-            .ToListAsync(cancellationToken);
 
     public static Task<string?> DisplayNameAsync(
         HappengoDbContext db,

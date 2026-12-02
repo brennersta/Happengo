@@ -8,7 +8,11 @@ internal static class PhotoEncoder
 {
     internal const int MaxBytes = 5 * 1024 * 1024;
 
-    internal static EncodedPhoto? Encode(byte[] bytes)
+    internal static EncodedPhoto? Encode(byte[] bytes) => Encode(bytes, avatar: false);
+
+    internal static EncodedPhoto? EncodeAvatar(byte[] bytes) => Encode(bytes, avatar: true);
+
+    private static EncodedPhoto? Encode(byte[] bytes, bool avatar)
     {
         if (bytes.Length is 0 or > MaxBytes || !HasSupportedMagic(bytes)) return null;
         using var data = SKData.CreateCopy(bytes);
@@ -26,19 +30,28 @@ internal static class PhotoEncoder
         var swapped = orientation is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
         var (orientedWidth, orientedHeight) = swapped ? (height, width) : (width, height);
 
-        var full = Render(1600);
-        var thumbnail = Render(480);
+        var full = Render(avatar ? 512 : 1600);
+        var thumbnail = Render(avatar ? 128 : 480);
         return new EncodedPhoto(full.Bytes, thumbnail.Bytes, full.Width, full.Height);
 
         (byte[] Bytes, int Width, int Height) Render(int edge)
         {
             var scale = Math.Min(1f, (float)edge / Math.Max(orientedWidth, orientedHeight));
-            var outputWidth = Math.Max(1, (int)Math.Round(orientedWidth * scale));
-            var outputHeight = Math.Max(1, (int)Math.Round(orientedHeight * scale));
+            var outputWidth = avatar ? edge : Math.Max(1, (int)Math.Round(orientedWidth * scale));
+            var outputHeight = avatar ? edge : Math.Max(1, (int)Math.Round(orientedHeight * scale));
             using var output = new SKBitmap(new SKImageInfo(outputWidth, outputHeight, SKColorType.Rgba8888, SKAlphaType.Opaque));
             using var canvas = new SKCanvas(output);
             canvas.Clear(SKColors.White);
-            canvas.Scale((float)outputWidth / orientedWidth, (float)outputHeight / orientedHeight);
+            if (avatar)
+            {
+                var crop = Math.Min(orientedWidth, orientedHeight);
+                canvas.Scale((float)edge / crop);
+                canvas.Translate((crop - orientedWidth) / 2f, (crop - orientedHeight) / 2f);
+            }
+            else
+            {
+                canvas.Scale((float)outputWidth / orientedWidth, (float)outputHeight / orientedHeight);
+            }
             var matrix = orientation switch
             {
                 SKEncodedOrigin.TopRight => Affine(-1, 0, width, 0, 1, 0),

@@ -1,3 +1,4 @@
+using Happengo.Api.Identity.Profile;
 using Happengo.Api.Media;
 using Happengo.Api.Comments;
 using Happengo.Api.Events;
@@ -115,7 +116,7 @@ internal static class ModerationRoutes
             return Problems.InvalidModerationAction("Choose a supported status, target type, and limit.");
 
         context.Response.Headers.CacheControl = "no-store";
-        var items = await QueueItems(db, clock.GetCurrentInstant(), storage, loggerFactory, status, type, limit, cancellationToken);
+        var items = await QueueItems(db, userId, clock.GetCurrentInstant(), storage, loggerFactory, status, type, limit, cancellationToken);
         return TypedResults.Ok(new ModerationQueueResponse(items));
     }
 
@@ -130,7 +131,7 @@ internal static class ModerationRoutes
         return TypedResults.Ok(new ModerationSummaryResponse(stats.OpenItems, stats.PriorityItems));
     }
 
-    private static async Task<ModerationQueueItem[]> QueueItems(HappengoDbContext db, Instant now, IEventPhotoStorage storage, ILoggerFactory loggerFactory, string status, string? type, int limit, CancellationToken cancellationToken)
+    private static async Task<ModerationQueueItem[]> QueueItems(HappengoDbContext db, Guid moderator, Instant now, IEventPhotoStorage storage, ILoggerFactory loggerFactory, string status, string? type, int limit, CancellationToken cancellationToken)
     {
         var groups = await ReportAccess.ModerationQueueAsync(db, cancellationToken);
         var matches = type is null ? groups : groups.Where(row => row.TargetType.ToString().Equals(type, StringComparison.OrdinalIgnoreCase));
@@ -181,6 +182,13 @@ internal static class ModerationRoutes
                     ? subjects.GetValueOrDefault(hostEvent.OwnerId)?.DisplayName : null));
         }
         var page = items.Take(limit).ToArray();
+        var reportedUserIds = page.Where(row => row.TargetType == ReportTargetType.User).Select(row => row.TargetId).ToArray();
+        var identities = await AvatarAccess.ForUsersAsync(db, reportedUserIds, moderator, now, storage, loggerFactory.CreateLogger("Happengo.Api.Identity"), cancellationToken);
+        var deleted = await db.ModerationActions.AsNoTracking()
+            .Where(row => row.ActorUserId.HasValue && reportedUserIds.Contains(row.ActorUserId.Value)
+                && (row.Action == "delete_reported_comment" || row.Action == "delete_reported_photo"))
+            .GroupBy(row => row.ActorUserId!.Value)
+            .Select(group => new { Id = group.Key, Count = group.Count() }).ToDictionaryAsync(row => row.Id, row => row.Count, cancellationToken);
         var galleryIds = page.Where(row => row.TargetType == ReportTargetType.Event).Select(row => row.TargetId)
             .Concat(page.Where(row => row.TargetType == ReportTargetType.Photo).Select(row => row.EventId!.Value)).ToHashSet();
         var galleries = await EventPhotoAccess.ForEventsAsync(db,
@@ -188,6 +196,14 @@ internal static class ModerationRoutes
             null, now, false, storage, loggerFactory.CreateLogger("Happengo.Api.Moderation"), cancellationToken, moderator: true);
         return page.Select(row => row.TargetType switch
         {
+            ReportTargetType.User => row with
+            {
+                Subject = row.Subject with
+                {
+                    AvatarUrl = identities.GetValueOrDefault(row.TargetId)?.AvatarUrl,
+                    ReportedDeletionCount = deleted.GetValueOrDefault(row.TargetId),
+                },
+            },
             ReportTargetType.Event => row with { Photos = galleries.GetValueOrDefault(row.TargetId)?.Photos ?? [] },
             ReportTargetType.Photo => row with { Photo = galleries.GetValueOrDefault(row.EventId!.Value)?.Photos.FirstOrDefault(photo => photo.Id == row.TargetId) },
             _ => row,

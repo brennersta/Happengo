@@ -1,3 +1,4 @@
+using Happengo.Api.Identity.Profile;
 using Happengo.Api.Identity;
 using Happengo.Api.Attendance;
 using NodaTime;
@@ -43,7 +44,9 @@ public sealed record EventResponse(
     int PhotoCount,
     bool CanUploadPhotos,
     DateTimeOffset? PhotoUploadsClosesAt,
-    AttendanceStatus? MyAttendanceStatus);
+    AttendanceStatus? MyAttendanceStatus,
+    VerificationBadge? HostVerification = null,
+    string? HostAvatarUrl = null);
 
 public enum ModerationState
 {
@@ -73,8 +76,9 @@ internal static class EventMapping
         bool isInterested = false,
         EventGallery? gallery = null,
         AttendanceStatus? attendanceStatus = null,
-        string? hostDisplayName = null,
-        bool viewerSuspended = false) =>
+        ProfileIdentity? host = null,
+        bool viewerSuspended = false,
+        bool firstPhotoOnly = false) =>
         new(
             e.Id,
             e.Title,
@@ -106,8 +110,8 @@ internal static class EventMapping
                 : ModerationState.None,
             PhotosEnabled: e.PhotosEnabled,
             CommentsEnabled: e.CommentsEnabled,
-            HostUserId: viewerId is not null ? e.OwnerId : null,
-            HostDisplayName: hostDisplayName,
+            HostUserId: viewerId is not null || host?.Verification is not null ? e.OwnerId : null,
+            HostDisplayName: host?.Verification is not null || (viewerId is not null && !firstPhotoOnly) ? host?.DisplayName : null,
             Photos: gallery?.Photos ?? [],
             PhotoCount: gallery?.VisibleCount ?? 0,
             CanUploadPhotos: !viewerSuspended && viewerId is not null && (viewerId == e.OwnerId || attendanceStatus == AttendanceStatus.Attending)
@@ -115,7 +119,9 @@ internal static class EventMapping
                 && (gallery?.TotalCount ?? 0) < EventPhotoAccess.Limit,
             PhotoUploadsClosesAt: e.CancelledAt is null
                 ? (e.EndAt + Duration.FromHours(EventPhotoAccess.PhotoUploadGraceHours)).ToDateTimeOffset() : null,
-            MyAttendanceStatus: attendanceStatus);
+            MyAttendanceStatus: attendanceStatus,
+            HostVerification: host?.Verification,
+            HostAvatarUrl: !firstPhotoOnly && (viewerId is not null || host?.Verification is not null) ? host?.AvatarUrl : null);
 
     public static async Task<EventResponse[]> ToResponsesAsync(
         this IReadOnlyList<Event> events,
@@ -175,10 +181,8 @@ internal static class EventMapping
         var statuses = viewerId is Guid attendee
             ? await AttendanceAccess.StatusesAsync(db, eventIds, attendee, cancellationToken)
             : new Dictionary<Guid, AttendanceStatus>();
-        var hosts = !firstPhotoOnly && viewerId is not null
-            ? (await UserDirectory.DisplayNamesAsync(db, events.Select(row => row.OwnerId).Distinct().ToArray(), cancellationToken))
-                .ToDictionary(row => row.Id, row => row.DisplayName)
-            : new Dictionary<Guid, string?>();
+        var hosts = await AvatarAccess.ForUsersAsync(db, events.Select(row => row.OwnerId).Distinct().ToArray(),
+            viewerId, now, storage, logger, cancellationToken, includeAvatars: !firstPhotoOnly, verifiedAvatarsOnly: viewerId is null);
         var viewerSuspended = viewerId is Guid viewer && await UserDirectory.IsSuspendedForWritesAsync(db, viewer, now, cancellationToken);
         return events.Select(e =>
         {
@@ -195,7 +199,7 @@ internal static class EventMapping
                 gallery,
                 statuses.TryGetValue(e.Id, out var status) ? status : null,
                 hosts.GetValueOrDefault(e.OwnerId),
-                viewerSuspended);
+                viewerSuspended, firstPhotoOnly);
         }).ToArray();
     }
 }

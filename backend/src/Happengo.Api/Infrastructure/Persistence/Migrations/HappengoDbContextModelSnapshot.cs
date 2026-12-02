@@ -467,6 +467,30 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<string>("AvatarBlobName")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("avatar_blob_name");
+
+                    b.Property<string>("AvatarThumbBlobName")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("avatar_thumb_blob_name");
+
+                    b.Property<Instant?>("AvatarUpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("avatar_updated_at");
+
+                    b.Property<string>("Bio")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("bio");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)")
+                        .HasColumnName("category");
+
                     b.Property<Instant>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -502,10 +526,19 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_seen_at");
 
+                    b.Property<string>("LinksJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("links");
+
                     b.Property<string>("ProfilePhotoUrl")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("profile_photo_url");
+
+                    b.Property<string>("PublicAddress")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("public_address");
 
                     b.Property<bool>("ShareAttendanceWithFriends")
                         .ValueGeneratedOnAdd()
@@ -532,11 +565,37 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("suspension_reason");
 
+                    b.Property<string>("VerificationLabel")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("verification_label");
+
+                    b.Property<string>("VerificationType")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("verification_type");
+
+                    b.Property<Instant?>("VerifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("verified_at");
+
+                    b.Property<Guid?>("VerifiedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("verified_by");
+
+                    b.Property<string>("WebsiteUrl")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("website_url");
+
                     b.HasKey("Id")
                         .HasName("pk_users");
 
                     b.HasIndex("LastSeenAt")
                         .HasDatabaseName("ix_users_last_seen_at");
+
+                    b.HasIndex("VerifiedBy")
+                        .HasDatabaseName("ix_users_verified_by");
 
                     b.HasIndex("Issuer", "Subject")
                         .IsUnique()
@@ -547,6 +606,10 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_users_language", "language IS NULL OR language IN ('en', 'pt-BR')");
 
                             t.HasCheckConstraint("ck_users_suspension", "suspended_at IS NOT NULL OR (suspended_until IS NULL AND suspension_reason IS NULL)");
+
+                            t.HasCheckConstraint("ck_users_verification_fields", "(verification_type IS NULL AND verification_label IS NULL AND verified_at IS NULL) OR (verification_type IS NOT NULL AND verification_label IS NOT NULL AND verified_at IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_users_verification_type", "verification_type IN ('business', 'organization', 'person')");
                         });
                 });
 
@@ -828,7 +891,7 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
 
                     b.ToTable("moderation_actions", null, t =>
                         {
-                            t.HasCheckConstraint("ck_moderation_actions_action", "action IN ('hide_event', 'close_incident', 'auto_hide_event', 'dismiss_reports', 'restore_event', 'suspend_user', 'unsuspend_user', 'auto_hide_comment', 'hide_comment', 'restore_comment', 'restore_photo', 'remove_photo', 'auto_hide_photo', 'delete_reported_comment', 'delete_reported_photo')");
+                            t.HasCheckConstraint("ck_moderation_actions_action", "action IN ('hide_event', 'close_incident', 'auto_hide_event', 'dismiss_reports', 'restore_event', 'suspend_user', 'unsuspend_user', 'auto_hide_comment', 'hide_comment', 'restore_comment', 'restore_photo', 'remove_photo', 'auto_hide_photo', 'delete_reported_comment', 'delete_reported_photo', 'remove_avatar', 'clear_profile', 'verify_user', 'update_verification', 'unverify_user')");
 
                             t.HasCheckConstraint("ck_moderation_actions_actor", "actor_user_id IS NOT NULL OR left(action, 5) = 'auto_'");
 
@@ -1027,6 +1090,15 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_friendships_users_user_low_id");
+                });
+
+            modelBuilder.Entity("Happengo.Api.Identity.User", b =>
+                {
+                    b.HasOne("Happengo.Api.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("VerifiedBy")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_users_users_verified_by");
                 });
 
             modelBuilder.Entity("Happengo.Api.Incidents.Incident", b =>

@@ -23,6 +23,21 @@ public sealed record ReadableEventContext(Guid OwnerId, Instant StartAt, Instant
 
 public static class EventAccess
 {
+    public static Task<bool> HasReadableHostedEventAsync(HappengoDbContext db, Guid host, Viewer viewer, Instant now, CancellationToken ct) =>
+        db.Events.AsNoTracking().Where(row => row.OwnerId == host && row.EndAt > now - Duration.FromDays(7))
+            .VisibleTo(db, viewer, now, EventReadScope.Direct).AnyAsync(ct);
+
+    public static async Task<IReadOnlyList<EventResponse>> UpcomingHostedEventsAsync(HappengoDbContext db, Guid host,
+        Viewer viewer, Instant now, IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken ct)
+    {
+        var rows = await db.Events.AsNoTracking()
+            .Where(row => row.OwnerId == host && row.EndAt > now && row.CancelledAt == null && row.HiddenAt == null)
+            .VisibleTo(db, viewer, now, EventReadScope.Direct)
+            .OrderBy(row => row.StartAt).ThenBy(row => row.Id).Take(20).ToListAsync(ct);
+        var counts = await AttendanceAccess.AttendingCountsAsync(db, rows.Select(row => row.Id).ToArray(), ct);
+        return await rows.ToResponsesAsync(db, viewer.UserId, now, counts, storage, loggerFactory, ct, firstPhotoOnly: true);
+    }
+
     // Hold the event row until the transaction completes so attendance and interest
     // transitions for the same event cannot race.
     public static Task LockForUpdateAsync(HappengoDbContext db, Guid eventId, CancellationToken ct) =>

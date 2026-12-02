@@ -133,5 +133,6 @@ internal static class Problems
         statusCode: StatusCodes.Status400BadRequest, title: "Invalid moderation action", detail: detail, type: ProblemTypes.InvalidModerationAction);
 
     public static ProblemHttpResult ModerationConflict(string detail) => TypedResults.Problem(
-        statusCode: StatusCodes.Status409Conflict, title: "Moderation conflict", detail: detail, type: ProblemTypes.ModerationConflict);
+        statusCode: StatusCodes.Status409Conflict, title: "Moderation conflict", detail: detail, type: ProblemTypes.ModerationConflict,
+        extensions: new Dictionary<string, object?> { ["code"] = "moderation_conflict" });
 }

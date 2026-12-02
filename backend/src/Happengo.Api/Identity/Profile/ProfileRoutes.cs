@@ -1,3 +1,5 @@
+using Happengo.Api.Media;
+using System.Text.Json;
 using NodaTime;
 using Happengo.Api.Infrastructure;
 using Happengo.Api.Infrastructure.Auth;
@@ -42,6 +44,18 @@ internal static class ProfileRoutes
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        group.MapPut("/me/profile-info", UpdateProfileInfo)
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.Writes)
+            .WithName("UpdateCurrentUserProfileInfo")
+            .WithTags("Profile")
+            .Produces<ProfileResponse>()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         return group;
     }
 
@@ -49,21 +63,15 @@ internal static class ProfileRoutes
         HappengoDbContext db,
         ViewerContext viewerContext,
         IClock clock,
-        CancellationToken cancellationToken)
+        IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken cancellationToken)
     {
         if (viewerContext.Viewer.UserId is not Guid userId)
         {
             return Problems.Unauthorized("A valid user identity is required to read the profile.");
         }
 
-        var now = clock.GetCurrentInstant();
-        var profile = await db.Users.AsNoTracking()
-            .Where(user => user.Id == userId)
-            .Select(user => new { user.Id, user.DisplayName, user.ShareAttendanceWithFriends, user.IsModerator, user.SuspendedAt, user.SuspendedUntil })
-            .FirstOrDefaultAsync(cancellationToken);
-        return profile is null ? Problems.NotFoundProfile() : TypedResults.Ok(new ProfileResponse(profile.Id, profile.DisplayName, profile.ShareAttendanceWithFriends, profile.IsModerator,
-            profile.SuspendedAt is not null && (profile.SuspendedUntil is null || profile.SuspendedUntil > now),
-            profile.SuspendedUntil?.ToDateTimeOffset()));
+        var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(row => row.Id == userId, cancellationToken);
+        return user is null ? Problems.NotFoundProfile() : TypedResults.Ok(await ToProfileAsync(user, clock.GetCurrentInstant(), storage, loggerFactory, cancellationToken));
     }
 
     private static async Task<Results<Ok<ProfileResponse>, ProblemHttpResult>> UpdateDisplayName(
@@ -71,7 +79,7 @@ internal static class ProfileRoutes
         HappengoDbContext db,
         ViewerContext viewerContext,
         IClock clock,
-        CancellationToken cancellationToken)
+        IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken cancellationToken)
     {
         if (viewerContext.Viewer.UserId is not Guid userId)
         {
@@ -92,9 +100,7 @@ internal static class ProfileRoutes
 
         user.DisplayName = displayName;
         await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok(new ProfileResponse(user.Id, user.DisplayName, user.ShareAttendanceWithFriends, user.IsModerator,
-            user.SuspendedAt is not null && (user.SuspendedUntil is null || user.SuspendedUntil > clock.GetCurrentInstant()),
-            user.SuspendedUntil?.ToDateTimeOffset()));
+        return TypedResults.Ok(await ToProfileAsync(user, clock.GetCurrentInstant(), storage, loggerFactory, cancellationToken));
     }
 
     private static async Task<Results<Ok<ProfileResponse>, ProblemHttpResult>> UpdateAttendanceSharing(
@@ -102,7 +108,7 @@ internal static class ProfileRoutes
         HappengoDbContext db,
         ViewerContext viewerContext,
         IClock clock,
-        CancellationToken cancellationToken)
+        IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken cancellationToken)
     {
         if (viewerContext.Viewer.UserId is not Guid userId)
         {
@@ -117,8 +123,46 @@ internal static class ProfileRoutes
 
         user.ShareAttendanceWithFriends = request.ShareAttendanceWithFriends;
         await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok(new ProfileResponse(user.Id, user.DisplayName, user.ShareAttendanceWithFriends, user.IsModerator,
-            user.SuspendedAt is not null && (user.SuspendedUntil is null || user.SuspendedUntil > clock.GetCurrentInstant()),
-            user.SuspendedUntil?.ToDateTimeOffset()));
+        return TypedResults.Ok(await ToProfileAsync(user, clock.GetCurrentInstant(), storage, loggerFactory, cancellationToken));
+    }
+
+    private static async Task<Results<Ok<ProfileResponse>, ProblemHttpResult>> UpdateProfileInfo(
+        ProfileInfoRequest request, HappengoDbContext db, ViewerContext viewerContext, IClock clock, IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken ct)
+    {
+        if (viewerContext.Viewer.UserId is not Guid userId) return Problems.Unauthorized("Sign in to update the profile.");
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM users WHERE id = {userId} FOR UPDATE", ct);
+        var user = await db.Users.FirstOrDefaultAsync(row => row.Id == userId, ct);
+        if (user is null) return Problems.NotFoundProfile();
+        if (user.VerificationType is null)
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Profile verification required",
+                type: "https://happengo.app/problems/not-verified",
+                extensions: new Dictionary<string, object?> { ["code"] = "not_verified" });
+        }
+        if (!ProfileInfo.TryNormalize(request, out var info)) return Problems.InvalidProfile("Profile information is invalid.");
+
+        user.Bio = info.Bio;
+        user.Category = info.Category;
+        user.WebsiteUrl = info.WebsiteUrl;
+        user.LinksJson = info.Links is null ? null : JsonSerializer.Serialize(info.Links);
+        user.PublicAddress = info.PublicAddress;
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return TypedResults.Ok(await ToProfileAsync(user, clock.GetCurrentInstant(), storage, loggerFactory, ct));
+    }
+
+    private static async Task<ProfileResponse> ToProfileAsync(User user, Instant now, IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken ct)
+    {
+        var badge = ProfileInfo.Badge(user);
+        return new(user.Id, user.DisplayName, user.ShareAttendanceWithFriends, user.IsModerator,
+            user.SuspendedAt is not null && (user.SuspendedUntil is null || user.SuspendedUntil > now),
+            user.SuspendedUntil?.ToDateTimeOffset(), badge,
+            AvatarUrl: await AvatarAccess.SignAsync(user.AvatarThumbBlobName, now, storage, loggerFactory.CreateLogger("Happengo.Api.Identity"), ct),
+            Bio: badge is null ? null : user.Bio,
+            Category: badge is null ? null : user.Category,
+            WebsiteUrl: badge is null ? null : user.WebsiteUrl,
+            Links: ProfileInfo.Links(user),
+            PublicAddress: badge is null ? null : user.PublicAddress);
     }
 }
