@@ -11,7 +11,7 @@ test("the requester view never renders a proof URL from the API", async () => {
   const proofUrl = "https://example.org/private-proof";
   const request = { id: "request", status: "pending", type: "business", label: "Local Cafe",
     message: "Our public request message", proofUrl };
-  jest.mocked(fetchClient.GET).mockResolvedValue({ data: request, response: { status: 200 } } as never);
+  jest.mocked(fetchClient.GET).mockResolvedValue({ data: request, response: { ok: true, status: 200 } } as never);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   let renderer: ReactTestRenderer | undefined;
   jest.useFakeTimers();
