@@ -144,7 +144,11 @@ export function EventComments({ eventId, shareToken, signedIn, participating, ca
         </View>
         <Text style={styles.body}>{item.body}</Text>
         {item.moderationState !== "none" && item.moderationState ? <Chip label={t(`moderation.itemState.${item.moderationState}`)} /> : null}
-        {canReport ? <ReportAction targetType="comment" targetId={item.id} shareToken={shareToken} signedIn variant="link" /> : null}
+        {canReport ? <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+          <ReportAction targetType="comment" targetId={item.id} shareToken={shareToken} signedIn variant="link" />
+          <ReportAction targetType="user" targetId={item.authorUserId} contextEventId={eventId}
+            shareToken={shareToken} signedIn variant="link" />
+        </View> : null}
         {item.canDelete && (confirmId === item.id ? <View style={styles.composer}>
           <Text style={styles.meta}>{t("comments.confirm")}</Text>
           {remove.isError && <Text accessibilityRole="alert" style={styles.error}>{t("comments.deleteError")}</Text>}
