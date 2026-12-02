@@ -2,7 +2,7 @@ import { requestState, validRequest } from "./VerificationRequests";
 
 test("shows the form only for eligible requesters", () => {
   const request = { id: "request", type: "business", label: "Cafe", message: "Our cafe",
-    createdAt: "2026-12-01T10:00:00Z", status: "pending" } as const;
+    createdAt: "2026-12-01T10:00:00Z", status: "pending", decidedAt: null, decisionReason: null } as const;
   const decidedAt = "2026-12-02T10:00:00Z";
   const rejected = { ...request, status: "rejected", decidedAt } as const;
   const deadline = Date.parse("2026-12-04T10:00:00Z");
