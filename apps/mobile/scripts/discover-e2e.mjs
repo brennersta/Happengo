@@ -256,11 +256,11 @@ async function assertPhonePreview(page, pt, prefix) {
       sessionStorage.setItem("demoRole", "stranger");
       window.eventViewReceipts = [];
       const original = window.fetch;
-      window.fetch = async (...args) => {
-        const request = new Request(...args);
+      window.fetch = async (input, init) => {
+        const request = new Request(input instanceof Request ? input.clone() : input, init);
         const path = new URL(request.url).pathname;
         const body = request.method === "POST" && path.endsWith("/views") ? await request.clone().json() : null;
-        const response = await original(...args);
+        const response = await original(input, init);
         if (body && response.status === 204) window.eventViewReceipts.push({ path, kind: body.kind });
         return response;
       };
@@ -313,7 +313,7 @@ async function assertPhonePreview(page, pt, prefix) {
       window.eventViewReceipts.some((receipt) => receipt.path === `/v1/events/${id}/views` && receipt.kind === kind)), eventId);
     await page.evaluate(() => sessionStorage.setItem("demoRole", "host"));
     await page.goBack();
-    await marker(markers[0]).click();
+    if (!(await view.isVisible())) await marker(markers[0]).click();
     await view.click();
     await page.getByText("Preview opens: 1", { exact: true }).waitFor();
     await page.getByText("Page views: 1", { exact: true }).waitFor();
