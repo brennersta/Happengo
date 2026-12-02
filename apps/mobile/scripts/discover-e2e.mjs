@@ -940,13 +940,26 @@ async function captureModerationMetrics(browser) {
           await page.getByText("This comment is awaiting review.", { exact: true }).waitFor();
           await page.getByText(pt ? "Ocultado automaticamente" : "Auto-hidden", { exact: true }).first().waitFor();
           assert(await page.getByTestId("tour-tabs").count() === 0, "Moderation showed the tab bar.");
-          const restore = page.getByRole("button", { name: pt ? "Restaurar" : "Restore", exact: true }).first();
-          assert(await restore.isDisabled(), "Moderation submitted without a reason.");
-          assert((await restore.boundingBox()).height >= 44, "Moderation action target is too small.");
+          const reportedEvent = page.getByTestId("moderation-card-event-demo-event-1");
+          const dismissLabel = pt ? "Dispensar denúncias" : "Dismiss reports";
+          const dismiss = reportedEvent.getByRole("button", { name: dismissLabel, exact: true });
+          assert(await dismiss.isDisabled(), "Moderation submitted without a reason.");
+          assert((await dismiss.boundingBox()).height >= 44, "Moderation action target is too small.");
           await noOverflow("Moderation");
           await shot(page, `moderation-open-${suffix}.png`);
+          const exerciseDismissal = width === 1440 && colorScheme === "light";
+          if (exerciseDismissal) {
+            await reportedEvent.getByRole("textbox", { name: new RegExp(`^${dismissLabel}`) }).fill("Reviewed");
+            await dismiss.click();
+            await reportedEvent.waitFor({ state: "hidden" });
+          }
           const resolved = page.getByRole("button", { name: pt ? "Resolvidas" : "Resolved", exact: true });
           await resolved.click();
+          if (exerciseDismissal) {
+            await reportedEvent.waitFor();
+            assert(await reportedEvent.getByText(pt ? "Ocultado automaticamente" : "Auto-hidden", { exact: true }).count() === 0,
+              "Dismissal did not restore the reported event.");
+          }
           await shot(page, `moderation-resolved-${suffix}.png`);
 
           await page.goto(`${base}/my-events`, { waitUntil: "domcontentloaded" });

@@ -82,7 +82,8 @@ export default function ModerationScreen() {
         queryClient.invalidateQueries({ queryKey: [key] })));
       setReasons((values) => {
         const updated = { ...values };
-        delete updated[`${action.target}:${action.id}:${action.kind}`];
+        const context = action.kind === "suspend" ? `${action.contextTargetType}:${action.contextTargetId}:` : "";
+        delete updated[`${context}${action.target}:${action.id}:${action.kind}`];
         return updated;
       });
     },
@@ -101,7 +102,7 @@ export default function ModerationScreen() {
       </View>
     </> : null}
     {!isModerator ? <Text style={styles.meta}>{t("moderation.signIn")}</Text> : queue.isLoading ? <ActivityIndicator /> : queue.isError ? <Text accessibilityRole="alert" style={styles.error}>{t("moderation.error")}</Text>
-      : queue.data?.length ? queue.data.map((item) => <View key={`${item.targetType}-${item.targetId}`} style={styles.card}>
+      : queue.data?.length ? queue.data.map((item) => <View key={`${item.targetType}-${item.targetId}`} testID={`moderation-card-${item.targetType}-${item.targetId}`} style={styles.card}>
         <View style={styles.heading}><Text style={styles.itemTitle}>{item.title ?? (item.category ? t(`incidents.categories.${item.category}`) : t(`moderation.filter.${item.targetType}`))}</Text>{item.priorityReview ? <Text style={styles.priority}>{t("moderation.priority")}</Text> : null}</View>
         <Text style={styles.meta}>{t(`moderation.filter.${item.targetType}`)} · {t("moderation.reportCount", { count: item.reportCount })}</Text>
         <Text style={styles.meta}>{t("moderation.totalReports", { count: item.totalReportCount })}</Text>
@@ -117,15 +118,17 @@ export default function ModerationScreen() {
             <Image source={{ uri: item.photo.thumbUrl }} style={styles.preview} />
           </Pressable>
         </> : null}
-        {(item.subject.isModerator ? [] : item.photos).map((photo) => <View key={photo.id} style={styles.controls}>
+        {item.photos.map((photo) => <View key={photo.id} style={styles.controls}>
           <Pressable accessibilityRole="button" accessibilityLabel={t("photos.open")} onPress={() => setImage(photo.url)}>
             <Image source={{ uri: photo.thumbUrl }} style={styles.preview} />
           </Pressable>
-          <TextInput accessibilityLabel={t("moderation.reason")} style={styles.input}
-            value={reasons[photo.id] ?? ""} maxLength={500}
-            onChangeText={(value) => setReasons((current) => ({ ...current, [photo.id]: value }))} />
-          <GradientButton label={t("moderation.removePhoto")} disabled={!reasons[photo.id]?.trim() || action.isPending}
-            onPress={() => action.mutate({ id: photo.id, eventId: item.targetId, target: "photo", kind: "remove", reason: reasons[photo.id]!.trim() })} />
+          {!item.subject.isModerator ? <>
+            <TextInput accessibilityLabel={t("moderation.reason")} style={styles.input}
+              value={reasons[photo.id] ?? ""} maxLength={500}
+              onChangeText={(value) => setReasons((current) => ({ ...current, [photo.id]: value }))} />
+            <GradientButton label={t("moderation.removePhoto")} disabled={!reasons[photo.id]?.trim() || action.isPending}
+              onPress={() => action.mutate({ id: photo.id, eventId: item.targetId, target: "photo", kind: "remove", reason: reasons[photo.id]!.trim() })} />
+          </> : null}
         </View>)}
         {item.description ? <Text style={styles.description}>{item.description}</Text> : null}
         {item.address ? <Text style={styles.meta}>{item.address}</Text> : null}
@@ -137,9 +140,10 @@ export default function ModerationScreen() {
         {availableActions(item).map((kind) => {
           const target = kind === "suspend" ? "user" : item.targetType;
           const id = kind === "suspend" ? item.subject.userId : item.targetId;
-          const key = `${target}:${id}:${kind}`;
+          const context = kind === "suspend" ? `${item.targetType}:${item.targetId}:` : "";
+          const key = `${context}${target}:${id}:${kind}`;
           const reason = reasons[key]?.trim();
-          const label = kind === "remove" ? "removePhoto" : kind === "dismiss" && item.hiddenSource ? "restore" : kind === "hide" && item.hiddenSource === "auto_reports" ? "confirmHide" : kind;
+          const label = kind === "remove" ? "removePhoto" : kind === "dismiss" && item.resolved && item.hiddenSource ? "restore" : kind === "hide" && item.hiddenSource === "auto_reports" ? "confirmHide" : kind;
           return <View style={styles.controls} key={key}>
             <TextInput accessibilityLabel={`${t(`moderation.${label}`)} · ${t("moderation.reason")}`} maxLength={500}
               onChangeText={(value) => setReasons((values) => ({ ...values, [key]: value }))}
