@@ -43,6 +43,7 @@ internal sealed class ViewerMiddleware(RequestDelegate next)
                     && !HttpMethods.IsGet(method) && !HttpMethods.IsHead(method) && !HttpMethods.IsOptions(method)
                     && !context.Request.Path.StartsWithSegments("/v1/moderation")
                     && !HttpMethods.IsDelete(method)
+                    && !IsViewReceipt(method, context.Request.Path)
                     && !SuspensionWriteAllowlist.Any(route => HttpMethods.Equals(route.Method, method) && route.Path == context.Request.Path))
                 {
                     await Problems.AccountSuspended(user.SuspendedUntil?.ToDateTimeOffset()).ExecuteAsync(context);
@@ -52,5 +53,13 @@ internal sealed class ViewerMiddleware(RequestDelegate next)
         }
 
         await next(context);
+    }
+
+    private static bool IsViewReceipt(string method, PathString path)
+    {
+        if (!HttpMethods.IsPost(method) || !path.StartsWithSegments("/v1/events", out var remainder)) return false;
+        var segments = remainder.Value?.Split('/');
+        return segments is ["", { Length: 36 } id, var action] && Guid.TryParseExact(id, "D", out _)
+            && action.Equals("views", StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -1,4 +1,8 @@
 {
+  "eventViews": {
+    "preview": "Preview opens: {count, number}",
+    "page": "Page views: {count, number}"
+  },
   "publicProfile": {
     "categories": {
       "restaurant": "Restaurant",

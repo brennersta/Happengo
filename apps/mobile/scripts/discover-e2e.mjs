@@ -250,6 +250,22 @@ async function assertPhonePreview(page, pt, prefix) {
       }
     }
   }, markers);
+  const trackViews = prefix === "390-en-light";
+  if (trackViews) {
+    await page.evaluate(() => {
+      sessionStorage.setItem("demoRole", "stranger");
+      window.eventViewReceipts = [];
+      const original = window.fetch;
+      window.fetch = async (input, init) => {
+        const request = new Request(input instanceof Request ? input.clone() : input, init);
+        const path = new URL(request.url).pathname;
+        const body = request.method === "POST" && path.endsWith("/views") ? await request.clone().json() : null;
+        const response = await original(input, init);
+        if (body && response.status === 204) window.eventViewReceipts.push({ path, kind: body.kind });
+        return response;
+      };
+    });
+  }
   await page.getByTestId("tour-filters").click();
   await page.getByRole("checkbox", { name: pt ? /^Música/ : /^Music/ }).click();
   await page.getByRole("button", { name: pt ? "Aplicar filtros" : "Apply Filters" }).click();
@@ -291,6 +307,19 @@ async function assertPhonePreview(page, pt, prefix) {
   await view.click();
   await page.waitForURL(/\/events\//);
   await tabBar.waitFor({ state: "hidden" });
+  if (trackViews) {
+    const eventId = new URL(page.url()).pathname.split("/").at(-1);
+    await page.waitForFunction((id) => ["preview", "page"].every((kind) =>
+      window.eventViewReceipts.some((receipt) => receipt.path === `/v1/events/${id}/views` && receipt.kind === kind)), eventId);
+    await page.evaluate(() => sessionStorage.setItem("demoRole", "host"));
+    await page.goBack();
+    if (!(await view.isVisible())) await marker(markers[0]).click();
+    await view.click();
+    await page.getByText("Preview opens: 1", { exact: true }).waitFor();
+    await page.getByText("Page views: 1", { exact: true }).waitFor();
+    await page.evaluate(() => sessionStorage.removeItem("demoRole"));
+  }
+
   await page.goBack();
   await page.getByTestId("tour-filters").waitFor();
   await tabBar.waitFor();
@@ -772,7 +801,7 @@ async function captureEventDetails(browser, event) {
         const publish = card.getByRole("button", { name: "Publicar comentário" });
         await publish.click();
         const draft = card.getByLabel("Escreva um comentário");
-        assert(await draft.evaluate((node) => document.activeElement === node), "Publishing an empty draft did not focus it.");
+        await draft.and(page.locator(":focus")).waitFor();
         await name.scrollIntoViewIfNeeded();
         await shot(page, `${prefix}-name-prompt.png`);
         await name.fill("Ana Sá");
@@ -849,6 +878,8 @@ async function mockDetailRequests(context, appUrl, event) {
       description: null, friendsGoing: null, coverPhotoUrl: `${appUrl}/icon-512.png`,
       photos: [], photoCount: 0, canUploadPhotos: false,
     });
+    // A best-effort analytics failure must not open the sign-in prompt.
+    if (path === `/v1${liveEventPath}/views` && method === "POST") return respond({}, 401);
     if (path === `/v1${liveEventPath}`) return respond({}, 404);
     const queryToken = url.searchParams.get("shareToken") === unlistedToken;
     if (path === `/v1${liveEventPath}/comments` && method === "GET" && queryToken) return respond({ items: comments, nextCursor: null });
@@ -1192,8 +1223,22 @@ async function run() {
 
     await page.getByRole("button", { name: "Close" }).last().click();
     await page.waitForSelector("canvas.maplibregl-canvas");
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole("tab", { name: "Profile" }).click();
     await page.getByRole("button", { name: "Replay tour" }).waitFor();
+    for (const tab of ["Profile", "Friends", "My Events"]) {
+      if (tab !== "Profile") await page.getByRole("tab", { name: tab, exact: true }).click();
+      const popup = page.locator('[data-popup-placement="dialog"]').filter({
+        has: page.getByText(tab, { exact: true }),
+      });
+      await popup.waitFor();
+      const card = await popup.elementHandle();
+      await page.waitForFunction((node) => {
+        const { x, width } = node.getBoundingClientRect();
+        return width > 0 && width <= 721 && Math.abs(x + width / 2 - document.documentElement.clientWidth / 2) <= 2;
+      }, card);
+      await card.dispose();
+    }
 
     await captureCompactDiscover(browser);
     await assertSavedEventsRefresh(browser);

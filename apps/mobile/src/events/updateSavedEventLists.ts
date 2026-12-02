@@ -19,6 +19,15 @@ export function updateSavedEventLists(client: QueryClient, saved: MapEvent, now 
   for (const [key, data] of client.getQueriesData<EventMapResponse>({ queryKey: ["discover-events"] })) {
     if (!data) continue;
     if (matches(key, saved, now)) {
+      if (key[6] === "popular") {
+        // Only the server knows the score. Preserve the existing order until refetch.
+        if (data.items.some((event) => event.id === saved.id)) {
+          client.setQueryData(key, { ...data, items: replace(data.items, listItem) });
+        } else if (data.items.length < data.limit) {
+          client.setQueryData(key, { ...data, items: [...data.items, listItem] });
+        }
+        continue;
+      }
       const updated = replace(data.items, listItem).sort((a, b) =>
         Number(Date.parse(a.startAt) > now.getTime()) - Number(Date.parse(b.startAt) > now.getTime())
         || Date.parse(a.startAt) - Date.parse(b.startAt)

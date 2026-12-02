@@ -10,10 +10,18 @@ const baseUrl = isDemoBuild()
   : process.env.EXPO_PUBLIC_API_URL?.trim()
     || (__DEV__ ? "http://localhost:5080" : "https://api.happengo.app");
 
-export const { fetchClient, query } = createApiClient({
+const transport: Pick<Parameters<typeof createApiClient>[0], "baseUrl" | "fetch"> = {
   baseUrl,
   // Resolve fetch on each call so the demo patch can replace global fetch after startup.
   fetch: (input, init) => globalThis.fetch(input, init),
+};
+const bearer = bearerAuthMiddleware(() => auth.getAccessToken());
+
+// A receipt failure must not invalidate an otherwise usable session or interrupt the UI.
+export const eventViewClient = createApiClient({ ...transport, middleware: [bearer] }).fetchClient;
+
+export const { fetchClient, query } = createApiClient({
+  ...transport,
   middleware: [
     unauthorizedMiddleware(getSessionVersion, async () => {
       if (isDemoBuild()) return;
@@ -23,6 +31,6 @@ export const { fetchClient, query } = createApiClient({
       });
       if (getSessionVersion() === invalidatedVersion) signInPrompt.setOpen(true);
     }),
-    bearerAuthMiddleware(() => auth.getAccessToken()),
+    bearer,
   ],
 });

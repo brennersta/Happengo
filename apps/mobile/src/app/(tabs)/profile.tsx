@@ -90,7 +90,7 @@ export default function ProfileScreen() {
 
   if (!active) return null;
   return (
-    <MapPopup>
+    <MapPopup dialog="detail">
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text accessibilityRole="header" style={styles.title}>{t("tabs.profile")}</Text>
         {session.isPending ? null : session.data ? (

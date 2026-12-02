@@ -1,3 +1,4 @@
+using Happengo.Api.Events.Views;
 using Happengo.Api.Identity.Profile;
 using Happengo.Api.Identity;
 using Happengo.Api.Attendance;
@@ -46,7 +47,9 @@ public sealed record EventResponse(
     DateTimeOffset? PhotoUploadsClosesAt,
     AttendanceStatus? MyAttendanceStatus,
     VerificationBadge? HostVerification = null,
-    string? HostAvatarUrl = null);
+    string? HostAvatarUrl = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PreviewOpenCount = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PageViewCount = null);
 
 public enum ModerationState
 {
@@ -78,7 +81,7 @@ internal static class EventMapping
         AttendanceStatus? attendanceStatus = null,
         ProfileIdentity? host = null,
         bool viewerSuspended = false,
-        bool firstPhotoOnly = false) =>
+        bool firstPhotoOnly = false, ViewTotals? viewTotals = null) =>
         new(
             e.Id,
             e.Title,
@@ -121,7 +124,8 @@ internal static class EventMapping
                 ? (e.EndAt + Duration.FromHours(EventPhotoAccess.PhotoUploadGraceHours)).ToDateTimeOffset() : null,
             MyAttendanceStatus: attendanceStatus,
             HostVerification: host?.Verification,
-            HostAvatarUrl: !firstPhotoOnly && (viewerId is not null || host?.Verification is not null) ? host?.AvatarUrl : null);
+            HostAvatarUrl: !firstPhotoOnly && (viewerId is not null || host?.Verification is not null) ? host?.AvatarUrl : null,
+            PreviewOpenCount: viewTotals?.Preview, PageViewCount: viewTotals?.Page);
 
     public static async Task<EventResponse[]> ToResponsesAsync(
         this IReadOnlyList<Event> events,
@@ -184,6 +188,9 @@ internal static class EventMapping
         var hosts = await AvatarAccess.ForUsersAsync(db, events.Select(row => row.OwnerId).Distinct().ToArray(),
             viewerId, now, storage, logger, cancellationToken, includeAvatars: !firstPhotoOnly, verifiedAvatarsOnly: viewerId is null);
         var viewerSuspended = viewerId is Guid viewer && await UserDirectory.IsSuspendedForWritesAsync(db, viewer, now, cancellationToken);
+        var moderator = eventIds.Length > 0 && viewerId is { } userId && await UserDirectory.IsModeratorAsync(db, userId, cancellationToken);
+        var totals = await EventPopularity.TotalsAsync(db,
+            moderator ? eventIds : ownedIds, cancellationToken);
         return events.Select(e =>
         {
             var gallery = galleries.GetValueOrDefault(e.Id);
@@ -199,7 +206,7 @@ internal static class EventMapping
                 gallery,
                 statuses.TryGetValue(e.Id, out var status) ? status : null,
                 hosts.GetValueOrDefault(e.OwnerId),
-                viewerSuspended, firstPhotoOnly);
+                viewerSuspended, firstPhotoOnly, moderator || e.OwnerId == viewerId ? totals.GetValueOrDefault(e.Id) : null);
         }).ToArray();
     }
 }

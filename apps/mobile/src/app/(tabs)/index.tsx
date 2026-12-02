@@ -1,3 +1,4 @@
+import { useEventView } from "@/events/useEventView";
 import { VerificationBadge } from "@/profiles/ProfileIdentity";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
 import { AccessibilityInfo, ActivityIndicator, Animated, Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
@@ -10,7 +11,7 @@ import { useTranslation } from "react-i18next";
 import { fetchClient } from "@/api/client";
 import { AddressSearch } from "@/geocoding/AddressSearch";
 import type { GeocodePlace } from "@/geocoding/photon";
-import { discoverQuery, emptyDiscoverFilters, type DiscoverFilters } from "@/events/discoverFilters";
+import { discoverQuery, emptyDiscoverFilters, type DiscoverFilters, type DiscoverSort } from "@/events/discoverFilters";
 import { localTimeZone } from "@/events/createEventForm";
 import { attendanceCountsMessage, attendanceView } from "@/events/attendanceCopy";
 import { displayAddress } from "@/events/displayAddress";
@@ -157,9 +158,9 @@ export default function DiscoverScreen() {
     latitude: (bounds.southWest.latitude + bounds.northEast.latitude) / 2,
   }), [bounds]);
   const filtered = applied.tags.length > 0 || applied.happeningNow || applied.when !== "now";
-  const loadEvents = useCallback(async (filters: DiscoverFilters) => {
+  const loadEvents = useCallback(async (filters: DiscoverFilters, sort: DiscoverSort = "time") => {
     const { data, error, response } = await fetchClient.GET("/v1/events", {
-      params: { query: discoverQuery(bbox, filters, timeZoneId) },
+      params: { query: discoverQuery(bbox, filters, timeZoneId, sort) },
     });
     if (error || !data) throw new Error(response.statusText || t("discover.loadError"));
     return data;
@@ -176,7 +177,14 @@ export default function DiscoverScreen() {
     queryFn: () => loadEvents(applied),
     staleTime: 15_000,
   });
-  const activeQuery = filtered ? filteredQuery : viewportQuery;
+  const popularQuery = useQuery({
+    queryKey: ["discover-events", bbox, timeZoneId, applied.tags.join(","), applied.happeningNow, applied.when, "popular"],
+    queryFn: () => loadEvents(applied, "popular"),
+    enabled: mode === "list" && !tourActive,
+    staleTime: 15_000,
+  });
+  const mapQuery = filtered ? filteredQuery : viewportQuery;
+  const activeQuery = mode === "list" ? popularQuery : mapQuery;
   const realEvents: MapEvent[] = useMemo(() => activeQuery.data?.items ?? [], [activeQuery.data]);
   const [tourData, setTourData] = useState<ReturnType<typeof tourEventSet> | null>(null);
   if (tourActive && !tourData) {
@@ -208,12 +216,13 @@ export default function DiscoverScreen() {
     }
     wasDiscoverVisible.current = discoverVisible;
   }, [discoverKind, discoverVisible, refetchEvents, refetchIncidents, tourActive]);
-  const items = mergeDiscoverItems(events, tour ? [] : incidentsQuery.data ?? [], tour ? "events" : discoverKind);
+  const items = mergeDiscoverItems(events, tour ? [] : incidentsQuery.data ?? [], tour ? "events" : discoverKind, !tour && mode === "list");
   const selectedItem = selectedMarkerId ? items.find((item) => item.kind === "event"
     ? item.value.id === selectedMarkerId
     : `incident:${item.value.id}` === selectedMarkerId) ?? null : null;
   const countSource = viewportQuery.data?.items ?? [];
-  const markers: MapMarker[] = events.map((event) => ({
+  const mapEvents = tourActive ? tourEvents : mapQuery.data?.items ?? [];
+  const markers: MapMarker[] = mapEvents.map((event) => ({
     id: event.id,
     title: event.title,
     coordinate: { longitude: event.longitude, latitude: event.latitude },
@@ -241,6 +250,8 @@ export default function DiscoverScreen() {
   );
   const shownDrawer = tour ? tour.filterOpen : filtersOpen;
   const previewOpen = !tour && showMap && Boolean(selectedItem && selectedMarkerPosition);
+  useEventView(discoverVisible && previewOpen && selectedItem?.kind === "event" && !selectedItem.value.isOwner
+    ? selectedItem.value.id : undefined, "preview");
   const hideFloatingControls = Boolean(previewOpen || shownDrawer);
   const overlayOpen = discoverVisible && !tour && (hideFloatingControls || showList);
   useEffect(() => {

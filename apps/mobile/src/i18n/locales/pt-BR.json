@@ -1,4 +1,8 @@
 {
+  "eventViews": {
+    "preview": "Aberturas da prévia: {count, number}",
+    "page": "Visualizações da página: {count, number}"
+  },
   "publicProfile": {
     "categories": {
       "restaurant": "Restaurante",

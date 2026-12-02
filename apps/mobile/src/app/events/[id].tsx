@@ -1,3 +1,5 @@
+import { EventViewCounts } from "@/events/EventViewCounts";
+import { useEventView } from "@/events/useEventView";
 import { ProfileAvatar, VerificationBadge } from "@/profiles/ProfileIdentity";
 import { demoRole } from "@/mocks/demoRole";
 import type { ReactNode } from "react";
@@ -63,6 +65,7 @@ export default function EventDetailScreen() {
     },
   });
   const event = eventQuery.data;
+  useEventView(active && event?.id === id && !event.isOwner ? id : undefined, "page", shareToken);
   const suspension = useSuspension();
   const attendanceQuery = useQuery({
     queryKey: ["event-attendance", id, shareToken],
@@ -324,6 +327,7 @@ export default function EventDetailScreen() {
                 );
               })}
             </View>
+            {(signedIn || isDemo) && <EventViewCounts event={event} />}
             {event.hostUserId && (signedIn || isDemo || event.hostVerification) ? <View
               style={{ flexDirection: "row", alignItems: "flex-start", flexWrap: "wrap", gap: 8 }}>
               <Pressable accessibilityRole="link" style={{ minHeight: 44, flexGrow: 1, flexShrink: 1, flexDirection: "row",

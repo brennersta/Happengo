@@ -47,7 +47,7 @@ public sealed class SuspensionTests(ApiFactory factory) : IntegrationTest
             foreach (var (verb, _) in operations!.AsObject())
             {
                 if (verb is not ("post" or "put" or "patch")) continue;
-                if (verb == "put" && path == "/v1/me/attendance-sharing") continue;
+                if ((verb == "put" && path == "/v1/me/attendance-sharing") || (verb == "post" && template == "/v1/events/{id}/views")) continue;
                 using var request = ApiJson.Post(path, new { }, "suspended");
                 request.Method = new HttpMethod(verb.ToUpperInvariant());
                 using var response = await client.SendAsync(request);

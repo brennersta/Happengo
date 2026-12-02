@@ -1,3 +1,4 @@
+using Happengo.Api.Events.Views;
 using Happengo.Api.Admin;
 using Happengo.Api.Events;
 using System.Text.Json.Serialization;
@@ -310,6 +311,7 @@ public static class HappengoServices
         AvatarRoutes.Map(v1);
         ProfileModerationRoutes.Map(v1);
         GetEventsInBounds.Map(v1);
+        EventViewRoutes.Map(v1);
         GetMyEvents.Map(v1);
         RotateShareLink.Map(v1);
         RevealShareLink.Map(v1);

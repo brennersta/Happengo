@@ -154,6 +154,9 @@ public static class AttendanceAccess
                 && (row.Status == AttendanceStatus.Attending || row.Status == AttendanceStatus.Requested))
             .Select(row => row.EventId);
 
+    public static IQueryable<Guid> AttendingEventIds(HappengoDbContext db) =>
+        db.Attendances.Where(row => row.Status == AttendanceStatus.Attending).Select(row => row.EventId);
+
     public static async Task<IReadOnlyDictionary<Guid, int>> AttendingCountsAsync(
         HappengoDbContext db,
         IReadOnlyCollection<Guid> eventIds,

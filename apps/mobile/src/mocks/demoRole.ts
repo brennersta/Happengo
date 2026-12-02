@@ -25,6 +25,7 @@ export function demoWriteProblem(method: string, pathname: string) {
   return pathname.startsWith("/v1/") && !pathname.startsWith("/v1/moderation/") && demoSuspended()
     && !["GET", "HEAD", "OPTIONS", "DELETE"].includes(method)
     && !(method === "PUT" && pathname === "/v1/me/attendance-sharing")
+    && !(method === "POST" && /^\/v1\/events\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/views$/i.test(pathname))
     ? { status: 403, code: "account_suspended", suspendedUntil: null }
     : null;
 }
