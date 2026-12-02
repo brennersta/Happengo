@@ -861,7 +861,7 @@ function createStyles(theme: Palette) {
   body: { flex: 1, flexDirection: "row" },
   mapPane: { flex: 1 },
   mapLoading: { flex: 1, alignItems: "center", justifyContent: "center" },
-  locationControl: { position: "absolute", right: 16, bottom: 84, alignItems: "flex-end", gap: 8 },
+  locationControl: { position: "absolute", alignItems: "flex-end", gap: 8 },
   locateButton: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, borderRadius: 22, backgroundColor: theme.surface, ...theme.shadow },
   locateText: { color: theme.ink, fontSize: 14, fontWeight: "700", flexShrink: 1 },
   locationMessage: { maxWidth: 240, paddingVertical: 8, paddingHorizontal: 12, overflow: "hidden", borderRadius: 10, backgroundColor: theme.surface, color: theme.ink, fontSize: 14, lineHeight: 20, ...theme.shadow },
