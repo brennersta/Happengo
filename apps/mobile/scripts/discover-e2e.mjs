@@ -1227,7 +1227,7 @@ async function run() {
     for (const tab of ["Profile", "Friends", "My Events"]) {
       if (tab !== "Profile") await page.getByRole("tab", { name: tab, exact: true }).click();
       const popup = page.locator('[data-popup-placement="dialog"]').filter({
-        has: page.getByRole("heading", { name: tab, exact: true }),
+        has: page.getByText(tab, { exact: true }),
       });
       await popup.waitFor();
       const card = await popup.elementHandle();
