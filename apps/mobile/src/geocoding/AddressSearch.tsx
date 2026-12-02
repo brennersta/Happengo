@@ -15,6 +15,9 @@ export function AddressSearch({
   placeholder,
   skipSearchValue,
   fill = false,
+  toolbar = false,
+  minimumToolbarWidth = 280,
+  includePostcode = false,
   autoFocus = false,
   pill = false,
   hint,
@@ -30,6 +33,9 @@ export function AddressSearch({
   placeholder?: string;
   skipSearchValue?: string;
   fill?: boolean;
+  toolbar?: boolean;
+  minimumToolbarWidth?: number;
+  includePostcode?: boolean;
   autoFocus?: boolean;
   /** Phone search: rounded field with the result count inside. */
   pill?: boolean;
@@ -67,6 +73,7 @@ export function AddressSearch({
       const here = centerRef.current;
       void searchPlaces({
         query,
+        includePostcode,
         latitude: here.latitude,
         longitude: here.longitude,
         locale: i18n.language,
@@ -89,7 +96,7 @@ export function AddressSearch({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [text, i18n.language, skipSearchValue]);
+  }, [text, i18n.language, skipSearchValue, includePostcode]);
 
   function changeText(next: string) {
     if (chosenLabel.current && next.trim() !== chosenLabel.current) chosenLabel.current = null;
@@ -134,7 +141,7 @@ export function AddressSearch({
   );
 
   return (
-    <View ref={anchorRef} collapsable={false} pointerEvents="auto" testID={tourAnchor ? `tour-${tourAnchor}` : undefined} style={[styles.wrap, fill && styles.fill, pill && styles.pillWrap]}>
+    <View ref={anchorRef} collapsable={false} pointerEvents="auto" testID={tourAnchor ? `tour-${tourAnchor}` : undefined} style={[styles.wrap, fill && styles.fill, pill && styles.pillWrap, toolbar && [styles.toolbar, { minWidth: minimumToolbarWidth }]]}>
       {pill ? (
         <View style={styles.pillField}>
           {input}
@@ -153,7 +160,7 @@ export function AddressSearch({
         </View>
       ) : input}
       {open && !short ? (
-        <View accessibilityRole="list" pointerEvents="auto" style={styles.results}>
+        <View accessibilityRole="list" pointerEvents="auto" style={[styles.results, toolbar && styles.toolbarResults]}>
           {status === "error" ? <Text accessibilityRole="alert" style={styles.message}>{t("discover.searchError")}</Text> : null}
           {status === "empty" ? <Text style={styles.message}>{t("discover.searchNoResults")}</Text> : null}
           {places.map((place, index) => (
@@ -164,7 +171,8 @@ export function AddressSearch({
               onPress={() => choose(place)}
               style={[styles.option, index === highlight && styles.optionActive]}
             >
-              <Text style={styles.optionText}>{place.label}</Text>
+              <Text style={styles.optionText} numberOfLines={2}>{place.label}</Text>
+              {place.approximate ? <Text style={styles.approximate}>{t("discover.approximatePin")}</Text> : null}
             </Pressable>
           ))}
           <Text style={styles.attribution}>{t("discover.searchAttribution")}</Text>
@@ -177,6 +185,9 @@ export function AddressSearch({
 function createStyles(theme: Palette) {
   return StyleSheet.create({
     wrap: { flex: 1, minWidth: 180, zIndex: 5 },
+    toolbar: { flexGrow: 1, flexShrink: 1, maxWidth: 520 },
+    toolbarResults: { minWidth: "100%", maxWidth: 520 },
+    approximate: { color: theme.muted, fontSize: 14 },
     fill: { minWidth: 0, width: "100%" },
     pillWrap: { minWidth: 0 },
     pillField: {

@@ -154,14 +154,18 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
   });
   const friendTags = uniqueFriendTags(friendsQuery.data ?? []);
 
-  async function chooseMapLocation(next: LngLat) {
+  async function chooseMapLocation(next: LngLat, preserveAddress = false) {
     const sequence = ++locationSequence.current;
     setLocation(next);
-    setAddress("");
     setFocus({ ...next, key: Date.now() });
+    if (preserveAddress && address.trim()) {
+      setLocationNotice(null);
+      return;
+    }
+    setAddress("");
     setLocationNotice("resolving");
     try {
-      const label = await reverseGeocode({ latitude: next.latitude, longitude: next.longitude, locale: i18n.language });
+      const label = await reverseGeocode({ latitude: next.latitude, longitude: next.longitude, locale: i18n.language, includePostcode: true });
       if (locationSequence.current !== sequence) return;
       const addressLabel = label ?? `${next.latitude.toFixed(5)}, ${next.longitude.toFixed(5)}`;
       setAddress(addressLabel);
@@ -427,13 +431,14 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
               <AddressSearch
                 center={location ?? mapView.center}
                 value={address}
+                includePostcode
                 skipSearchValue={skipAddressSearch ?? undefined}
                 onChangeText={(value) => {
                   locationSequence.current++;
                   setLocationNotice(null);
                   setAddress(value);
                   setSkipAddressSearch(null);
-                  setLocation(null);
+                  if (!value.trim()) setLocation(null);
                 }}
                 onSelect={(place) => {
                   locationSequence.current++;
@@ -456,7 +461,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
                   focus={focus}
                   styleUrl={mapStyleUrl()}
                   markers={location ? [{ id: "draft-location", title: address || t("createEvent.location"), coordinate: location }] : []}
-                  onMapPress={(next) => void chooseMapLocation(next)}
+                  onMapPress={(next) => void chooseMapLocation(next, Boolean(location))}
                 />
               </View>
             </View>

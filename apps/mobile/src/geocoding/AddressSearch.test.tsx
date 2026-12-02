@@ -50,3 +50,27 @@ test("a pick followed by a centre change sends no request and leaves the list cl
   expect(renderer.root.findAllByProps({ accessibilityRole: "list" })).toHaveLength(0);
   jest.useRealTimers();
 });
+
+test("shows a two-line approximate suggestion and passes the create postcode option", async () => {
+  jest.useFakeTimers();
+  search.mockClear();
+  const approximate = { ...place, approximate: true };
+  search.mockResolvedValue({ status: "ok", places: [approximate] });
+  let renderer!: ReactTestRenderer;
+  try {
+    await act(async () => {
+      renderer = create(<AddressSearch center={place} includePostcode onSelect={jest.fn()} />);
+    });
+    await act(async () => {
+      renderer.root.findByType(TextInput).props.onChangeText("Santa Luzia 1500");
+    });
+    await act(async () => { jest.advanceTimersByTime(300); });
+    expect(search).toHaveBeenCalledWith(expect.objectContaining({ includePostcode: true, query: "Santa Luzia 1500" }));
+    const labels = renderer.root.findAllByType(Text);
+    expect(labels.find((item) => item.props.children === place.label)?.props.numberOfLines).toBe(2);
+    expect(labels.some((item) => /approximate pin|localização aproximada/i.test(String(item.props.children)))).toBe(true);
+  } finally {
+    await act(async () => renderer?.unmount());
+    jest.useRealTimers();
+  }
+});

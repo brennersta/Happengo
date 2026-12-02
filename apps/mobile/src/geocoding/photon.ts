@@ -1,11 +1,18 @@
 export const MIN_QUERY_LENGTH = 3;
 export const SEARCH_DEBOUNCE_MS = 300;
 export const RESULT_LIMIT = 5;
+const PHOTON_LIMIT = 7;
+
+export const HOUSE_NUMBER_COUNTRIES = {
+  prefix: new Set(["US", "CA", "GB", "IE", "AU", "NZ", "PH", "IN"]),
+  comma: new Set(["BR", "PT", "AR", "BO", "CL", "CO", "CR", "CU", "DO", "EC", "SV", "GT", "HT", "HN", "MX", "NI", "PA", "PY", "PE", "PR", "UY", "VE", "GF", "GP", "MQ", "BL", "MF"]),
+};
 export const DEFAULT_GEOCODER_URL = "https://photon.komoot.io";
 
 export type GeocodePlace = {
   id: string;
   label: string;
+  approximate?: boolean;
   longitude: number;
   latitude: number;
 };
@@ -40,7 +47,7 @@ export function buildPhotonUrl(input: {
   const root = input.baseUrl.replace(/\/+$/, "");
   const url = new URL(root.endsWith("/api") ? `${root}/` : `${root}/api/`);
   url.searchParams.set("q", input.query.trim());
-  url.searchParams.set("limit", String(input.limit ?? RESULT_LIMIT));
+  url.searchParams.set("limit", String(input.limit ?? PHOTON_LIMIT));
   url.searchParams.set("lat", input.latitude.toFixed(6));
   url.searchParams.set("lon", input.longitude.toFixed(6));
   const language = photonLanguage(input.locale);
@@ -63,10 +70,25 @@ export function buildPhotonReverseUrl(input: {
   return url;
 }
 
-export function placeLabel(properties: Record<string, unknown>): string {
-  const text = (key: string) => typeof properties[key] === "string" ? properties[key].trim() : "";
-  const street = [text("housenumber"), text("street")].filter(Boolean).join(" ");
-  const parts = [text("name") || street, text("city") || text("district") || text("locality"), text("state"), text("country")];
+function propertyText(properties: Record<string, unknown>, key: string): string {
+  const value = properties[key];
+  return typeof value === "string" ? value.trim() : "";
+}
+
+export function placeLabel(properties: Record<string, unknown>, includePostcode = false, typedNumber = ""): string {
+  const text = (key: string) => propertyText(properties, key);
+  const number = text("housenumber") || typedNumber;
+  const name = text("name");
+  const street = text("street") || (text("type") === "street" || typedNumber ? name : "");
+  const country = text("countrycode").toUpperCase();
+  let streetLine = street;
+  if (number) {
+    streetLine = !street ? number
+      : HOUSE_NUMBER_COUNTRIES.prefix.has(country) ? `${number} ${street}`
+      : HOUSE_NUMBER_COUNTRIES.comma.has(country) ? `${street}, ${number}` : `${street} ${number}`;
+  }
+  const parts = [name.toLowerCase() === street.toLowerCase() ? "" : name, streetLine,
+    text("city") || text("district") || text("locality"), includePostcode ? text("postcode") : "", text("state"), text("country")];
   const unique: string[] = [];
   for (const part of parts) {
     if (!part) continue;
@@ -88,6 +110,7 @@ export async function searchPlaces(input: {
   longitude: number;
   locale?: string;
   signal?: AbortSignal;
+  includePostcode?: boolean;
   fetchImpl?: FetchLike;
   baseUrl?: string;
 }): Promise<GeocodeSearchResult> {
@@ -109,7 +132,7 @@ export async function searchPlaces(input: {
     });
     if (!response.ok) return { status: "error", places: [] };
     const body = await response.json() as { features?: unknown };
-    const places = parseFeatures(body.features);
+    const places = parseFeatures(body.features, query, input.includePostcode).slice(0, RESULT_LIMIT);
     return { status: places.length ? "ok" : "empty", places };
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") throw error;
@@ -122,6 +145,7 @@ export async function reverseGeocode(input: {
   longitude: number;
   locale?: string;
   signal?: AbortSignal;
+  includePostcode?: boolean;
   fetchImpl?: FetchLike;
   baseUrl?: string;
 }): Promise<string | null> {
@@ -139,16 +163,18 @@ export async function reverseGeocode(input: {
     });
     if (!response.ok) return null;
     const body = await response.json() as { features?: unknown };
-    return parseFeatures(body.features)[0]?.label ?? null;
+    return parseFeatures(body.features, "", input.includePostcode)[0]?.label ?? null;
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") throw error;
     return null;
   }
 }
 
-function parseFeatures(features: unknown): GeocodePlace[] {
+function parseFeatures(features: unknown, query: string, includePostcode = false): GeocodePlace[] {
   if (!Array.isArray(features)) return [];
-  return features.flatMap((feature, index) => {
+  const numbers = query.match(/\b\d{1,5}[a-zA-Z]?\b/g) ?? [];
+  const normalizedQuery = query.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const ranked = features.flatMap((feature, index) => {
     if (!feature || typeof feature !== "object") return [];
     const record = feature as { geometry?: { coordinates?: unknown }; properties?: Record<string, unknown> };
     const coordinates = record.geometry?.coordinates;
@@ -157,10 +183,21 @@ function parseFeatures(features: unknown): GeocodePlace[] {
     const latitude = Number(coordinates[1]);
     if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) return [];
     const properties = record.properties ?? {};
-    const label = placeLabel(properties);
+    const text = (key: string) => propertyText(properties, key);
+    const number = text("housenumber");
+    const postcode = text("postcode").toLowerCase();
+    const postcodeParts: string[] = postcode && normalizedQuery.includes(postcode.replace(/[^\p{L}\p{N}]/gu, ""))
+      ? postcode.match(/\b\d{1,5}[a-zA-Z]?\b/g) ?? [] : [];
+    const candidates = numbers.filter((value) => !postcodeParts.includes(value.toLowerCase()));
+    const typed = candidates[0];
+    const approximate = Boolean(typed && !number && (text("type") === "street" || text("street") || text("name")));
+    const label = placeLabel(properties, includePostcode, approximate ? typed : "");
+    const rank = candidates.some((value) => value.toLowerCase() === number.toLowerCase()) ? 0
+      : text("type") === "house" ? 1 : 2;
     if (!label) return [];
     const osmType = typeof properties.osm_type === "string" ? properties.osm_type : "place";
     const osmId = typeof properties.osm_id === "number" || typeof properties.osm_id === "string" ? String(properties.osm_id) : String(index);
-    return [{ id: `${osmType}:${osmId}:${index}`, label, longitude, latitude }];
+    return [{ rank, place: { id: `${osmType}:${osmId}:${index}`, label, longitude, latitude, ...(approximate ? { approximate } : {}) } }];
   });
+  return ranked.sort((a, b) => a.rank - b.rank).map(({ place }) => place);
 }

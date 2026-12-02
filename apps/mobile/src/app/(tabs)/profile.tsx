@@ -1,5 +1,6 @@
 import { SuspendedBanner } from "@/auth/SuspendedBanner";
 import { moderationSummaryQuery } from "@/reports/moderationSummaryQuery";
+import { problemCode, problemMessageKey } from "@/api/problemCopy";
 import { GradientButton } from "@/theme/ui";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
@@ -46,7 +47,7 @@ export default function ProfileScreen() {
   const saveName = useMutation({
     mutationFn: async (value: string) => {
       const response = await fetchClient.PUT("/v1/me/display-name", { body: { displayName: value.trim() } });
-      if (!response.data) throw new Error("profile-save");
+      if (!response.data) throw new Error(problemCode(response.error, "profile-save"));
       return response.data as ProfileData;
     },
     onSuccess: (updated) => {
@@ -110,7 +111,7 @@ export default function ProfileScreen() {
                   style={[styles.input, nameFocus.focusVisible && focusRing(theme.focus)]}
                   value={displayName}
                 />
-                {saveName.isError ? <Text accessibilityRole="alert" style={styles.error}>{t("profile.saveError")}</Text> : null}
+                {saveName.isError ? <Text accessibilityRole="alert" style={styles.error}>{t(problemMessageKey(saveName.error.message, "profile.saveError"))}</Text> : null}
                 <GradientButton label={t(saveName.isPending ? "profile.saving" : "profile.save")}
                   disabled={!nameValid || !nameChanged || saveName.isPending}
                   onPress={() => saveName.mutate(displayName)} />

@@ -20,6 +20,7 @@ import { MapMarkerPreview } from "@/map/MapMarkerPreview";
 import { discoverMapHandlers, discoverMapStore } from "@/map/discoverMapStore";
 import { markerSignature } from "@/map/clusterMarkers";
 import { MapPopup } from "@/navigation/MapPopup";
+import { mapPopupPanelWidth } from "@/navigation/mapPopupLayout";
 import { TALLINN } from "@/map/config";
 import { EVENT_TAGS } from "@/map/markerStyle";
 import type { MapBounds, MapCamera, MapFocus, MapMarker, MapPoint } from "@/map/types";
@@ -231,6 +232,7 @@ export default function DiscoverScreen() {
   const activeCount = shownFilters.tags.length + (shownFilters.happeningNow ? 1 : 0) + (shownFilters.when !== "now" ? 1 : 0);
   const showList = tour ? tour.listOpen : mode === "list";
   const showMap = !showList;
+  const wideList = wide && showList && !tour;
   const popupOpen = useSyncExternalStore(popupPresence.subscribe, popupPresence.getSnapshot, () => false);
   const hideWideToolbar = Platform.OS === "web" && !phone && Boolean(
     tour ? tour.detailsOpen || tour.createOpen : popupOpen && showMap,
@@ -299,6 +301,7 @@ export default function DiscoverScreen() {
     if (previewOpen && !shownDrawer) clearSelectedMarker();
   }, [clearSelectedMarker, previewOpen, shownDrawer]);
   function openFilters() {
+    if (wideList) setMode("map");
     clearSelectedMarker();
     setFiltersOpen(true);
   }
@@ -385,7 +388,7 @@ export default function DiscoverScreen() {
   const toolbar = (
       <View style={[styles.toolbar, hideWideToolbar && { display: "none" }, showMap && [styles.toolbarFloat, { top: frame.toolbarTop, left: frame.toolbarLeft, right: frame.toolbarRight }], !showMap && styles.toolbarInline]} pointerEvents="box-none" {...discoverChromeProps()}>
         <View style={[styles.bar, wide && styles.barWide]}>
-          {wide ? <AddressSearch center={center} onSelect={choosePlace} tourAnchor="search" /> : null}
+          {wide ? <AddressSearch toolbar minimumToolbarWidth={wideList && width < 1100 ? 240 : 280} center={center} onSelect={choosePlace} tourAnchor="search" /> : null}
           {collapseSearch && !searchOpen ? (
             <Pressable accessibilityRole="button" accessibilityLabel={t("discover.searchLabel")} onPress={() => setSearchOpen(true)} style={styles.iconButton}>
               <Ionicons name="search-outline" size={18} color={theme.ink} />
@@ -549,7 +552,10 @@ export default function DiscoverScreen() {
     <View style={styles.screen}>
       {phone && !showMap ? phoneTop : null}
       {!phone && !showMap ? (
-        <View style={[styles.inlineHeader, { paddingTop: frame.top, paddingLeft: frame.left, paddingRight: frame.right }]}>
+        <View pointerEvents={wideList ? "box-none" : undefined} style={[styles.inlineHeader,
+          wideList
+            ? [styles.wideListHeader, { top: frame.top, left: frame.left, right: safeEdge(mapPopupPanelWidth + 28, insets.right, "right") }]
+            : { paddingTop: frame.top, paddingLeft: frame.left, paddingRight: frame.right }]}>
           <View style={styles.brandChip}><Wordmark variant={wordmarkVariant(theme)} /></View>
           {toolbar}
         </View>
@@ -874,12 +880,13 @@ function createStyles(theme: Palette) {
   brandFloat: { position: "absolute", zIndex: 5 },
   brandChip: { alignSelf: "flex-start", borderRadius: 16, backgroundColor: theme.surface, paddingHorizontal: brandChipPaddingX, paddingVertical: brandChipPaddingY, ...theme.shadow },
   inlineHeader: { gap: 8, zIndex: 4 },
+  wideListHeader: { position: "absolute", zIndex: 21 },
   toolbar: { alignItems: "flex-end", gap: 8, zIndex: 4 },
   toolbarFloat: { position: "absolute" },
   toolbarInline: { position: "relative", alignSelf: "stretch" },
   createDismissLayer: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, zIndex: 3 },
   bar: { flexDirection: "row", alignItems: "center", gap: 8, maxWidth: "100%", alignSelf: "flex-end" },
-  barWide: { maxWidth: 760 },
+  barWide: { alignSelf: "stretch", justifyContent: "flex-end" },
   compactSearch: { width: "100%", flexDirection: "row", zIndex: 2 },
   segment: { flexDirection: "row", backgroundColor: theme.surface, borderRadius: 12, overflow: "hidden", ...theme.shadow },
   segmentButton: { width: 40, height: 42, alignItems: "center", justifyContent: "center" },

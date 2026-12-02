@@ -202,6 +202,7 @@
     "filtersActive": "Filters on",
     "searchNoResults": "No places found.",
     "searchError": "Address search is unavailable. Try again.",
+    "approximatePin": "Approximate pin",
     "searchAttribution": "Search by Photon, data © OpenStreetMap contributors",
     "addressUnavailable": "Address unavailable",
     "kind": {
@@ -296,7 +297,7 @@
     "hours6": "6h",
     "applyWhen": "Apply",
     "locationTitle": "Event Location",
-    "locationTap": "Tap the map to adjust the location.",
+    "locationTap": "Search, then adjust the text if needed. Tap the map to move the pin.",
     "useCurrentLocation": "Use current location",
     "locating": "Getting your location…",
     "locationStatus": {
