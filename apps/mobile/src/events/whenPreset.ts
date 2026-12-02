@@ -1,4 +1,4 @@
-export const DURATION_PRESETS = [30, 60, 120, 240] as const;
+export const DURATION_PRESETS = [15, 30, 60, 120, 240, 360] as const;
 
 export type DurationPreset = (typeof DURATION_PRESETS)[number];
 
@@ -61,6 +61,11 @@ export function selectStartNow(draft: WhenDraft, now = new Date()): WhenDraft {
   const start = startNowSlot(now);
   if (draft.duration == null) return { ...draft, choice: "now", start };
   return { ...draft, choice: "now", start, end: addMinutes(start, draft.duration) ?? draft.end };
+}
+
+export function newEventWhen(now = new Date()): WhenDraft {
+  const start = startNowSlot(now);
+  return { choice: "now", start, end: addMinutes(start, 120)!, duration: 120 };
 }
 
 export function selectScheduleLater(draft: WhenDraft): WhenDraft {

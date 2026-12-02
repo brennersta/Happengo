@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
 import { Chip } from "@/theme/ui";
-import { DURATION_PRESETS } from "./whenPreset";
+import { DURATION_PRESETS, type DurationPreset } from "./whenPreset";
 
 type Choice = "now" | "later";
 
@@ -23,8 +23,9 @@ export function EventTimingChoices({ choice, duration, onChoice, onDuration, chi
       <Text style={styles.label}>{t("createEvent.when")}</Text>
       <View accessibilityRole="radiogroup" style={styles.modeRow} testID="create-when">
         {(["now", "later"] as const).map((option) => (
-          <Pressable key={option} accessibilityRole="button"
-            accessibilityState={{ selected: choice === option }}
+          <Pressable key={option} accessibilityRole="radio"
+            accessibilityState={{ checked: choice === option }}
+            aria-checked={choice === option}
             disabled={!onChoice} onPress={() => onChoice?.(option)}
             style={[styles.mode, choice === option && styles.modeOn]}>
             <Text style={[styles.modeText, choice === option && styles.modeTextOn]}>
@@ -35,21 +36,25 @@ export function EventTimingChoices({ choice, duration, onChoice, onDuration, chi
       </View>
       {children}
       <Text style={styles.label}>{t("createEvent.duration")}</Text>
-      <View style={styles.chips}>
-        {DURATION_PRESETS.map((minutes) => (
-          <Chip key={minutes} label={durationLabel(t, minutes)} selected={duration === minutes}
-            onPress={onDuration ? () => onDuration(minutes) : undefined} />
+      <View testID="create-durations" style={styles.section}>
+        {[DURATION_PRESETS.slice(0, 3), DURATION_PRESETS.slice(3)].map((row) => (
+          <View key={row[0]} style={styles.modeRow}>
+            {row.map((minutes) => (
+              <View key={minutes} style={styles.durationCell}>
+                <Chip label={durationLabel(t, minutes)} selected={duration === minutes}
+                  onPress={onDuration ? () => onDuration(minutes) : undefined} />
+              </View>
+            ))}
+          </View>
         ))}
       </View>
     </View>
   );
 }
 
-function durationLabel(t: (key: string) => string, minutes: number): string {
-  if (minutes === 30) return t("createEvent.minutes30");
-  if (minutes === 60) return t("createEvent.hour1");
-  if (minutes === 120) return t("createEvent.hours2");
-  return t("createEvent.hours4");
+function durationLabel(t: (key: string) => string, minutes: DurationPreset): string {
+  const keys = { 15: "minutes15", 30: "minutes30", 60: "hour1", 120: "hours2", 240: "hours4", 360: "hours6" };
+  return t(`createEvent.${keys[minutes]}`);
 }
 
 function createStyles(theme: Palette) {
@@ -61,6 +66,6 @@ function createStyles(theme: Palette) {
     modeOn: { backgroundColor: theme.primary, borderColor: theme.primary },
     modeText: { color: theme.ink, fontSize: 14, lineHeight: 20, fontWeight: "700", textAlign: "center" },
     modeTextOn: { color: theme.onPrimary },
-    chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    durationCell: { flex: 1, minWidth: 0 },
   });
 }

@@ -13,13 +13,16 @@ import { mocksEnabled } from "@/mocks/config";
 import { AddressSearch } from "@/geocoding/AddressSearch";
 import { reverseGeocode } from "@/geocoding/photon";
 import { Map } from "@/map/Map";
-import { mapStyleUrl, TALLINN } from "@/map/config";
+import { updateSavedEventLists } from "@/events/updateSavedEventLists";
+import { discoverMapStore } from "@/map/discoverMapStore";
+import { DEFAULT_MAP_VIEW } from "@/map/mapView";
+import { mapStyleUrl } from "@/map/config";
 import { requestDeviceLocation } from "@/map/deviceLocation";
 import type { LngLat, MapFocus } from "@/map/types";
 import { eventDateTimeFields, localDateTimeToIso, localTimeZone, validateCreateEventForm, type CreateEventFormValues } from "@/events/createEventForm";
 import { DateTimeField } from "@/events/DateTimeField";
 import { calendarDaysBetween, defaultEventSchedule, followStartDate } from "@/events/eventSchedule";
-import { draftFromSchedule, freshStartNow, replaceEnd, replaceStart, selectDuration, selectScheduleLater, selectStartNow } from "@/events/whenPreset";
+import { draftFromSchedule, freshStartNow, newEventWhen, replaceEnd, replaceStart, selectDuration, selectScheduleLater, selectStartNow } from "@/events/whenPreset";
 import { EventTimingChoices } from "@/events/EventTimingChoices";
 import { EventCoverImage } from "@/events/EventCoverImage";
 import { pickCover, saveCover, type PreparedCover } from "@/events/coverPhoto";
@@ -41,7 +44,7 @@ export default function CreateEventScreen() {
   const active = useScreenActive((path) => path === "/events/create");
   if (!active) return null;
   return (
-    <MapPopup dialog="form">
+    <MapPopup reserveTabSpace={false} dialog="form">
       <CreateSignInGate message={t("createEvent.signInRequired")}>
         <CreateEventContent />
       </CreateSignInGate>
@@ -105,12 +108,16 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
   const initialEnd = event ? eventDateTimeFields(event.endAt, event.timeZoneId) ?? { date: created.endDate, time: created.endTime } : { date: created.endDate, time: created.endTime };
   const [title, setTitle] = useState(event?.title ?? "");
   const [description, setDescription] = useState(event?.description ?? "");
-  const [whenDraft, setWhenDraft] = useState(() => draftFromSchedule({
+  const [whenDraft, setWhenDraft] = useState(() => event ? draftFromSchedule({
     startDate: initialStart.date,
     startTime: initialStart.time,
     endDate: initialEnd.date,
     endTime: initialEnd.time,
-  }));
+  }) : newEventWhen());
+  const [mapView] = useState(() => {
+    const { currentView, view } = discoverMapStore.getSnapshot();
+    return currentView ?? view ?? DEFAULT_MAP_VIEW;
+  });
   const [endDateTouched, setEndDateTouched] = useState(event !== null);
   const [endDayOffset] = useState(() => calendarDaysBetween(initialStart.date, initialEnd.date) ?? 0);
   const [timeZoneId] = useState(() => event?.timeZoneId ?? localTimeZone());
@@ -275,8 +282,13 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
         }
       }
       queryClient.setQueryData(["event", data.id], savedEvent);
-      await queryClient.invalidateQueries({ queryKey: ["discover-events"] });
-      await queryClient.invalidateQueries({ queryKey: ["my-events"] });
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: ["discover-events"] }),
+        queryClient.cancelQueries({ queryKey: ["my-events"] }),
+      ]);
+      updateSavedEventLists(queryClient, savedEvent);
+      void queryClient.invalidateQueries({ queryKey: ["discover-events"] });
+      void queryClient.invalidateQueries({ queryKey: ["my-events"] });
       router.replace({ pathname: "/events/[id]", params: { id: data.id, ...(photoFailed ? { coverError: "1" } : {}) } });
     } catch {
       setSubmitError("createError");
@@ -417,7 +429,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
             </GradientHeader>
             <View style={styles.locationBody}>
               <AddressSearch
-                center={location ?? TALLINN}
+                center={location ?? mapView.center}
                 value={address}
                 skipSearchValue={skipAddressSearch ?? undefined}
                 onChangeText={(value) => {
@@ -443,8 +455,8 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
               {locationNotice ? <Text accessibilityLiveRegion="polite" style={locationNotice === "denied" ? styles.locationNoticeError : styles.helper}>{t(`createEvent.locationStatus.${locationNotice}`)}</Text> : null}
               <View style={styles.map}>
                 <Map
-                  center={TALLINN}
-                  zoom={11}
+                  center={mapView.center}
+                  zoom={mapView.zoom}
                   focus={focus}
                   styleUrl={mapStyleUrl()}
                   markers={location ? [{ id: "draft-location", title: address || t("createEvent.location"), coordinate: location }] : []}
