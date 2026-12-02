@@ -1221,6 +1221,7 @@ async function run() {
 
     await page.getByRole("button", { name: "Close" }).last().click();
     await page.waitForSelector("canvas.maplibregl-canvas");
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole("tab", { name: "Profile" }).click();
     await page.getByRole("button", { name: "Replay tour" }).waitFor();
     let accountPopup = page.locator('[data-popup-placement="dialog"]');
