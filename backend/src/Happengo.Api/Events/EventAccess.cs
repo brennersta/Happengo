@@ -23,6 +23,11 @@ public sealed record ReadableEventContext(Guid OwnerId, Instant StartAt, Instant
 
 public static class EventAccess
 {
+    public static Task<Dictionary<Guid, int>> HostedCountsAsync(HappengoDbContext db, Guid[] owners, CancellationToken ct) =>
+        db.Set<Event>().Where(e => owners.Contains(e.OwnerId)).GroupBy(e => e.OwnerId)
+            .Select(group => new { Owner = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.Owner, row => row.Count, ct);
+
     public static Task<bool> HasReadableHostedEventAsync(HappengoDbContext db, Guid host, Viewer viewer, Instant now, CancellationToken ct) =>
         db.Events.AsNoTracking().Where(row => row.OwnerId == host && row.EndAt > now - Duration.FromDays(7))
             .VisibleTo(db, viewer, now, EventReadScope.Direct).AnyAsync(ct);

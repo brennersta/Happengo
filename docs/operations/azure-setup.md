@@ -49,3 +49,9 @@ The browser uploads directly to Blob Storage. Keep the existing Blob CORS config
 Budget roughly **US$27–30/month** as an initial planning estimate. Confirm North Europe pricing in the [Azure pricing calculator](https://azure.microsoft.com/en-us/pricing/calculator/) with B1ms, 32 GiB storage, one minimum Container Apps replica and your expected logs and traffic. Actual costs vary with usage, region, offer, and taxes.
 
 To tear down, export or back up any data you need, then delete the dedicated resource group from the Azure portal. This deletes the database, app, migration job, and workspace. Remove the GitHub environment credentials and the Entra app registration if it was created solely for Happengo. GHCR package retention is managed separately.
+
+### Web session checklist in Auth0
+
+- In the Happengo SPA application, enable Refresh Token Rotation with reuse detection.
+- Set the inactivity lifetime to 30 days and the absolute lifetime to 90 days.
+- In the Happengo API settings, confirm Allow Offline Access is enabled. The client already requests `offline_access`.

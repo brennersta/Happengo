@@ -47,8 +47,8 @@ test("the request is biased, limited, and carries no user identifier", async () 
   ]);
 });
 
-test("Portuguese is not sent because Photon does not support it", () => {
-  const url = buildPhotonUrl({ baseUrl: "https://photon.komoot.io", query: "rua", latitude: 1, longitude: 2, locale: "pt-BR" });
+test.each(["pt-BR", "et", "et-EE"])("Photon requests omit unsupported locale %s", (locale) => {
+  const url = buildPhotonUrl({ baseUrl: "https://photon.komoot.io", query: "rua", latitude: 1, longitude: 2, locale });
   expect(url.searchParams.has("lang")).toBe(false);
 });
 

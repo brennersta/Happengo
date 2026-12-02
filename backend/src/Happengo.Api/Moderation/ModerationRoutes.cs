@@ -15,6 +15,9 @@ using NodaTime;
 namespace Happengo.Api.Moderation;
 
 public sealed record ModerationActionRequest(string? Reason);
+internal sealed record ModerationUser(Guid UserId, string? DisplayName, string? AvatarUrl, VerificationBadge? Verification,
+    bool IsSuspended, DateTimeOffset CreatedAt, int HostedEventCount, bool IsModerator);
+internal sealed record ModerationUsersResponse(ModerationUser[] Items, int Page, int PageSize, int TotalCount);
 internal sealed record SuspendUserRequest(string? Reason, DateTimeOffset? Until = null,
     ReportTargetType? ContextTargetType = null, Guid? ContextTargetId = null);
 internal sealed record ModerationQueueItem(
@@ -97,6 +100,10 @@ internal static class ModerationRoutes
             .ProducesProblem(StatusCodes.Status409Conflict);
         group.MapPost("/moderation/comments/{id:guid}/hide", HideComment)
             .WithName("ModerateHideComment").WithTags("Moderation").RequireRateLimiting(RateLimitPolicies.Writes);
+        group.MapGet("/moderation/users", ListUsers).AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.AdminReads)
+            .WithName("ListModerationUsers").WithTags("Moderation")
+            .ProducesProblem(400).ProducesProblem(401).ProducesProblem(404);
         group.MapGet("/moderation/suspended-users", SuspendedUsers)
             .WithName("GetSuspendedUsers").WithTags("Moderation");
         group.MapPost("/moderation/users/{id:guid}/suspend", Suspend)
@@ -319,6 +326,32 @@ internal static class ModerationRoutes
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return TypedResults.Ok(new ModerationActionResponse(ReportTargetType.Comment, id, "hide_comment", reason, now.ToDateTimeOffset()));
+    }
+
+    private static async Task<Results<Ok<ModerationUsersResponse>, ProblemHttpResult>> ListUsers(
+        HappengoDbContext db, ViewerContext viewer, IClock clock, HttpContext context,
+        IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken ct, string? query = null, int page = 1)
+    {
+        if (viewer.Viewer.UserId is not Guid userId) return Problems.Unauthorized("A signed-in moderator is required.");
+        if (!await IsModeratorAsync(db, userId, ct)) return Problems.NotFoundModeration();
+        const int pageSize = 50;
+        query = query?.Trim() ?? "";
+        if (query.Length > 100 || page < 1 || page > int.MaxValue / pageSize)
+            return Problems.InvalidModerationAction("Provide a search of up to 100 characters and a positive page number.");
+
+        context.Response.Headers.CacheControl = "no-store";
+        var now = clock.GetCurrentInstant();
+        var (total, rows) = await UserDirectory.ModeratorDirectoryAsync(db, query, (page - 1) * pageSize, pageSize, now, ct);
+        var ids = rows.Select(row => row.Id).ToArray();
+        var avatars = await AvatarAccess.ForUsersAsync(db, ids, userId, now, storage,
+            loggerFactory.CreateLogger("Happengo.Api.Moderation"), ct);
+        var counts = await EventAccess.HostedCountsAsync(db, ids, ct);
+        return TypedResults.Ok(new ModerationUsersResponse(rows.Select(row =>
+        {
+            var avatar = avatars.GetValueOrDefault(row.Id);
+            return new ModerationUser(row.Id, row.DisplayName, avatar?.AvatarUrl, avatar?.Verification,
+                row.IsSuspended, row.CreatedAt, counts.GetValueOrDefault(row.Id), row.IsModerator);
+        }).ToArray(), page, pageSize, total));
     }
 
     private static async Task<Results<Ok<IReadOnlyList<SuspendedUserResponse>>, ProblemHttpResult>> SuspendedUsers(

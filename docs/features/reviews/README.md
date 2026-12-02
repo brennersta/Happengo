@@ -8,3 +8,5 @@ Placeholder for review-feature notes. This scaffold does not add a review workfl
 - [0033 · Views, popular Discover and centered account overlays](0033-views-popular-profile.md)
 
 - [0034 · Contact and verification requests](0034-contact-verification-requests.md)
+- [0035 · Estonian, filter counts and moderator users](0035-estonian-tags-moderator-users.md)
+- [0036 · Web sessions and welcome screen](0036-web-session-welcome.md)

@@ -1,3 +1,4 @@
+import { FullscreenDialog } from "@/navigation/FullscreenDialog";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
 import { AccessibilityInfo, Animated, findNodeHandle, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -28,13 +29,13 @@ export function DiscoverTour() {
   const map = useSyncExternalStore(discoverMapStore.subscribe, discoverMapStore.getSnapshot, discoverMapStore.getSnapshot);
   const replayNonce = useSyncExternalStore(tourSession.subscribe, tourSession.getReplayNonce, () => 0);
   const [handledReplay, setHandledReplay] = useState(replayNonce);
-  const [decision, setDecision] = useState<"pending" | "show" | "hide">("pending");
+  const [decision, setDecision] = useState<"pending" | "intro" | "show" | "hide">("pending");
   const [index, setIndex] = useState(0);
   if (replayNonce !== handledReplay) {
     setHandledReplay(replayNonce);
     if (replayNonce !== 0) {
       setIndex(0);
-      setDecision("show");
+      setDecision("intro");
     }
   }
   const [target, setTarget] = useState<{ index: number; box: Box | null; avoid: Box | null } | null>(null);
@@ -50,7 +51,7 @@ export function DiscoverTour() {
   useEffect(() => {
     let alive = true;
     void readTourSeen(tourStore()).then((seen) => {
-      if (alive) setDecision(seen ? "hide" : "show");
+      if (alive) setDecision((current) => current === "pending" ? (seen ? "hide" : "intro") : current);
     });
     return () => {
       alive = false;
@@ -172,6 +173,25 @@ export function DiscoverTour() {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [bubbleRef, dismiss, go, index, visible]);
 
+  if (decision === "intro" && onDiscover) {
+    return <FullscreenDialog visible onClose={dismiss} label={t("tour.introTitle")} transparent>
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 16, backgroundColor: theme.scrim }}>
+        <Pressable accessible={false} focusable={false} style={StyleSheet.absoluteFill} onPress={dismiss} />
+        <View accessibilityViewIsModal style={{ width: "100%", maxWidth: 600, padding: 24, gap: 14, borderRadius: 18, backgroundColor: theme.surfaceRaised }}>
+          <Text ref={bodyRef} accessibilityRole="header" onLayout={() => {
+            if (Platform.OS === "web") return;
+            const handle = findNodeHandle(bodyRef.current);
+            if (handle != null) AccessibilityInfo.setAccessibilityFocus(handle);
+          }} style={{ color: theme.ink, fontSize: 24, fontWeight: "700" }}>{t("tour.introTitle")}</Text>
+          <Text style={{ color: theme.ink, fontSize: 16, lineHeight: 24 }}>{t("tour.introBody")}</Text>
+          <GradientButton label={t("tour.start")} onPress={() => setDecision("show")} />
+          <Pressable accessibilityRole="button" onPress={dismiss} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+            <Text style={{ color: theme.primaryText, fontSize: 16 }}>{t("tour.skipIntro")}</Text>
+          </Pressable>
+        </View>
+      </View>
+    </FullscreenDialog>;
+  }
   if (!visible) return null;
 
   const safe = {

@@ -766,6 +766,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/moderation/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListModerationUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/moderation/suspended-users": {
         parameters: {
             query?: never;
@@ -1399,6 +1415,28 @@ export interface components {
             priorityItems: number;
             /** Format: int32 */
             pendingVerificationRequests: number;
+        };
+        ModerationUser: {
+            /** Format: uuid */
+            userId: string;
+            displayName: null | string;
+            avatarUrl: null | string;
+            verification: null | components["schemas"]["VerificationBadge"];
+            isSuspended: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            hostedEventCount: number;
+            isModerator: boolean;
+        };
+        ModerationUsersResponse: {
+            items: components["schemas"]["ModerationUser"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
         };
         ModeratorVerificationResponse: {
             /** Format: uuid */
@@ -3850,6 +3888,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModerationActionResponse"];
+                };
+            };
+        };
+    };
+    ListModerationUsers: {
+        parameters: {
+            query?: {
+                query?: string;
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationUsersResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };

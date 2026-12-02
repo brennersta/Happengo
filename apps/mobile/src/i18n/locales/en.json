@@ -160,12 +160,14 @@
     "language": "Language",
     "languageShort": {
       "en": "EN",
-      "pt-BR": "PT"
+      "pt-BR": "PT",
+      "et": "ET"
     },
     "languageError": "Could not save your language preference.",
     "languages": {
       "en": "English",
-      "pt-BR": "Português (Brasil)"
+      "pt-BR": "Português (Brasil)",
+      "et": "Eesti"
     }
   },
   "reports": {
@@ -238,7 +240,15 @@
     "signIn": "Sign in with a moderator account to open this screen.",
     "removePhoto": "Remove photo",
     "uploadedBy": "Uploaded by {name}",
-    "suspendUntil": "Suspension end (optional, ISO date and time)"
+    "suspendUntil": "Suspension end (optional, ISO date and time)",
+    "users": "Users",
+    "searchUsers": "Search users",
+    "noUsers": "No users found.",
+    "joined": "Joined {date}",
+    "hostedCount": "Hosted events: {count, number}",
+    "userSuspended": "Suspended",
+    "previousPage": "Previous page",
+    "nextPage": "Next page"
   },
   "dates": {
     "today": "Today"
@@ -547,7 +557,11 @@
     "example": "Example",
     "exampleTitle": "Example · Live music café",
     "exampleFamily": "Family (example)",
-    "exampleWork": "Work (example)"
+    "exampleWork": "Work (example)",
+    "introTitle": "What’s happening near you?",
+    "introBody": "Find events and experiences nearby, or create your own. Explore and enjoy.",
+    "start": "Start the tour",
+    "skipIntro": "Skip"
   },
   "coverPhoto": {
     "label": "Cover photo (optional)",

@@ -1,6 +1,7 @@
 import * as AuthSession from "expo-auth-session";
 import { Platform } from "react-native";
 import { refreshTokenStore } from "./refreshTokenStore";
+import { observeRefreshToken, withRefreshLock } from "./refreshCoordination";
 import { createTokenManager } from "./tokenManager";
 import { loadAuth0Configuration, type Auth0Configuration } from "./auth0Config";
 import { seedDisplayName } from "./seedDisplayName";
@@ -90,10 +91,26 @@ function seedSessionName(idToken: string) {
   });
 }
 
+const sessionListeners = new Set<() => void>();
+export function onStoredSessionLost(listener: () => void) {
+  sessionListeners.add(listener);
+  return () => { sessionListeners.delete(listener); };
+}
+
 const manager = createTokenManager({
   store: refreshTokenStore,
+  withLock: withRefreshLock,
+  onSessionLost() {
+    sessionVersion += 1;
+    sessionListeners.forEach((listener) => listener());
+  },
   refresh: (token) => refreshTokens(token),
   onIdToken: seedSessionName,
+});
+
+observeRefreshToken((cleared) => {
+  if (!cleared) sessionVersion += 1;
+  manager.storageChanged(cleared);
 });
 
 export const getSessionVersion = () => sessionVersion;

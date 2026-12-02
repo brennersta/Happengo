@@ -1,11 +1,4 @@
-/**
- * Provisional auth seam. No identity provider is wired.
- *
- * Planned flow (ADR 0005): OIDC authorization code with PKCE, a short-lived
- * bearer access token, and a refresh token stored in expo-secure-store on
- * native. On web the refresh token stays in memory and is never written to
- * localStorage. Where the web client keeps it durably is still open.
- */
+/** Tokens for OIDC with PKCE. See ADR 0005 for platform storage. */
 export type AuthTokens = {
   accessToken: string;
   idToken?: string;

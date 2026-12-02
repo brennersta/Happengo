@@ -16,12 +16,13 @@ export function DiscoverMapHost() {
   useEffect(() => {
     if (Platform.OS !== "web") return;
     const passThrough = () => {
+      if (document.querySelector("dialog:modal")) return;
       const canvas = document.querySelector("canvas.maplibregl-canvas");
       if (!(canvas instanceof HTMLElement)) return;
       let guard = 0;
       let hit = document.elementFromPoint(Math.round(window.innerWidth / 2), Math.round(window.innerHeight / 2));
-      while (hit instanceof HTMLElement && guard < 16 && hit !== document.body && !hit.contains(canvas)) {
-        if (hit.closest("[data-discover-chrome],[data-tab-bar],[data-map-popup],[data-discover-tour]")) break;
+      while (hit instanceof HTMLElement && guard < 16 && hit !== document.body && hit !== document.documentElement && !hit.contains(canvas)) {
+        if (hit.closest("[data-discover-chrome],[data-tab-bar],[data-map-popup],[data-discover-tour],dialog")) break;
         hit.style.pointerEvents = "none";
         hit = document.elementFromPoint(Math.round(window.innerWidth / 2), Math.round(window.innerHeight / 2));
         guard += 1;

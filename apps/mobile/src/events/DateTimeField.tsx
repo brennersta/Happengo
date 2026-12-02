@@ -10,7 +10,7 @@ import { GradientButton } from "@/theme/ui";
 
 /** en_GB and pt_BR both present day-first dates and 24-hour times. */
 function clockLocale(language: string): string {
-  return language === "pt-BR" ? "pt_BR" : "en_GB";
+  return language === "pt-BR" ? "pt_BR" : language === "et" ? "et_EE" : "en_GB";
 }
 
 export function DateTimeField({ label, mode, value, onChange }: {

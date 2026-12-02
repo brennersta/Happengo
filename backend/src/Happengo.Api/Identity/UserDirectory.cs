@@ -22,6 +22,24 @@ public sealed record UserActivityStats(int Last5m, int Last15m, int Last24h, int
 
 public static class UserDirectory
 {
+    public static async Task<(int TotalCount, DirectoryUser[] Items)> ModeratorDirectoryAsync(
+        HappengoDbContext db, string query, int offset, int pageSize, Instant now, CancellationToken ct)
+    {
+        var users = db.Users.AsNoTracking();
+        if (query.Length > 0)
+        {
+            var escaped = query.Replace("!", "!!").Replace("%", "!%").Replace("_", "!_");
+            users = users.Where(user => user.DisplayName != null && EF.Functions.ILike(user.DisplayName, $"%{escaped}%", "!"));
+        }
+        var total = await users.CountAsync(ct);
+        var items = await users.OrderBy(user => user.DisplayName == null).ThenBy(user => user.DisplayName).ThenBy(user => user.Id)
+            .Skip(offset).Take(pageSize)
+            .Select(user => new DirectoryUser(user.Id, user.DisplayName, user.CreatedAt.ToDateTimeOffset(),
+                user.SuspendedAt != null && (user.SuspendedUntil == null || user.SuspendedUntil > now), user.IsModerator))
+            .ToArrayAsync(ct);
+        return (total, items);
+    }
+
     public static async Task<(UserStats Users, UserActivityStats Activity)> StatsAsync(HappengoDbContext db, Instant now, CancellationToken ct)
     {
         var week = now - Duration.FromDays(7);
@@ -202,3 +220,5 @@ public static class UserDirectory
         return trimmed.Length <= max ? trimmed : trimmed[..max];
     }
 }
+
+public sealed record DirectoryUser(Guid Id, string? DisplayName, DateTimeOffset CreatedAt, bool IsSuspended, bool IsModerator);
