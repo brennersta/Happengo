@@ -45,17 +45,55 @@ public static class EventPhotoAccess
 
         var ids = visibleEvents.Keys.ToArray();
         var suspended = UserDirectory.SuspendedUserIds(db, now);
-        var rows = await db.EventPhotos.AsNoTracking().Where(row => ids.Contains(row.EventId))
-            .OrderBy(row => row.Position).Select(row => new { Photo = row, Suspended = suspended.Contains(row.UploadedBy) })
-            .ToListAsync(ct);
+        var privilegedEvents = visibleEvents.Values.Where(item => moderator || item.OwnerId == viewerId)
+            .Select(item => item.EventId).ToArray();
+        var photos = db.EventPhotos.AsNoTracking().Where(row => ids.Contains(row.EventId));
+        var candidates = photos.Select(row => new
+        {
+            Photo = row,
+            Suspended = suspended.Contains(row.UploadedBy),
+            Visible = privilegedEvents.Contains(row.EventId) || row.UploadedBy == viewerId
+                || (row.HiddenAt == null && !suspended.Contains(row.UploadedBy)),
+        });
+
+        if (firstOnly)
+        {
+            var counts = candidates.GroupBy(row => row.Photo.EventId).Select(group => new
+            {
+                EventId = group.Key,
+                Total = group.Count(),
+                Visible = group.Count(row => row.Visible),
+                FirstPosition = group.Min(row => row.Visible ? (short?)row.Photo.Position : null),
+            });
+            var firstRows = await (
+                from count in counts
+                join row in photos on new { count.EventId, Position = count.FirstPosition }
+                    equals new { row.EventId, Position = (short?)row.Position } into matches
+                from row in matches.DefaultIfEmpty()
+                select new { count.EventId, count.Total, count.Visible, Photo = row, Suspended = row != null && suspended.Contains(row.UploadedBy) }
+            ).ToListAsync(ct);
+            var firstNames = (await UserDirectory.DisplayNamesAsync(db,
+                firstRows.Where(row => row.Photo != null).Select(row => row.Photo!.UploadedBy).Distinct().ToArray(), ct))
+                .ToDictionary(item => item.Id, item => item.DisplayName);
+            var firstGalleries = await Task.WhenAll(firstRows.Select(async row =>
+            {
+                var photo = row.Photo is { } first
+                    ? await SignAsync(first, row.Suspended, firstNames.GetValueOrDefault(first.UploadedBy), viewerId,
+                        visibleEvents[row.EventId].OwnerId, now, storage, logger, ct)
+                    : null;
+                return (row.EventId, Gallery: new EventGallery(photo is null ? [] : [photo], row.Visible, row.Total));
+            }));
+            return firstGalleries.ToDictionary(item => item.EventId, item => item.Gallery);
+        }
+
+        var rows = await candidates.OrderBy(row => row.Photo.Position).ToListAsync(ct);
         var names = (await UserDirectory.DisplayNamesAsync(db, rows.Select(row => row.Photo.UploadedBy).Distinct().ToArray(), ct))
             .ToDictionary(item => item.Id, item => item.DisplayName);
         var galleries = await Task.WhenAll(rows.GroupBy(row => row.Photo.EventId).Select(async group =>
         {
             var owner = visibleEvents[group.Key].OwnerId;
-            var visible = group.Where(row => moderator || row.Photo.UploadedBy == viewerId || owner == viewerId
-                || (row.Photo.HiddenAt is null && !row.Suspended)).ToArray();
-            var mapped = await Task.WhenAll(visible.Take(firstOnly ? 1 : Limit).Select(row => SignAsync(row.Photo,
+            var visible = group.Where(row => row.Visible).ToArray();
+            var mapped = await Task.WhenAll(visible.Select(row => SignAsync(row.Photo,
                 row.Suspended, names.GetValueOrDefault(row.Photo.UploadedBy), viewerId, owner, now, storage, logger, ct)));
             return (group.Key, Gallery: new EventGallery(mapped.OfType<EventPhotoResponse>().ToArray(), visible.Length, group.Count()));
         }));

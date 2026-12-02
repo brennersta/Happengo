@@ -6,6 +6,10 @@ namespace Happengo.Api.Infrastructure.Auth;
 
 internal sealed class ViewerMiddleware(RequestDelegate next)
 {
+    // New write routes are blocked for suspended accounts by default.
+    private static readonly (string Method, PathString Path)[] SuspensionWriteAllowlist =
+        [(HttpMethods.Put, new PathString("/v1/me/attendance-sharing"))];
+
     public async Task InvokeAsync(
         HttpContext context,
         HappengoDbContext db,
@@ -39,7 +43,7 @@ internal sealed class ViewerMiddleware(RequestDelegate next)
                     && !HttpMethods.IsGet(method) && !HttpMethods.IsHead(method) && !HttpMethods.IsOptions(method)
                     && !context.Request.Path.StartsWithSegments("/v1/moderation")
                     && !HttpMethods.IsDelete(method)
-                    && !(HttpMethods.IsPut(method) && context.Request.Path.StartsWithSegments("/v1/me", out var remaining) && remaining.HasValue))
+                    && !SuspensionWriteAllowlist.Any(route => HttpMethods.Equals(route.Method, method) && route.Path == context.Request.Path))
                 {
                     await Problems.AccountSuspended(user.SuspendedUntil?.ToDateTimeOffset()).ExecuteAsync(context);
                     return;

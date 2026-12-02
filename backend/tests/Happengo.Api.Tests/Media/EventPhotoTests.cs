@@ -16,6 +16,76 @@ namespace Happengo.Api.Tests.Media;
 public sealed class EventPhotoTests(ApiFactory factory) : IntegrationTest
 {
     [Fact]
+    public async Task Photo_deletion_resolves_reports_and_keeps_the_same_not_found_problem_for_unauthorized_callers()
+    {
+        await factory.ResetAsync();
+        using var client = factory.CreateClient();
+        var id = await CreateEvent(client);
+        using var upload = Upload(id, Image(SKEncodedImageFormat.Jpeg), "owner");
+        using var uploaded = await client.SendAsync(upload);
+        var photo = Assert.Single((await uploaded.Content.Read<EventResponse>())!.Photos);
+        var path = $"/v1/events/{id}/photos/{photo.Id}";
+        using var denied = await client.SendAsync(ApiJson.Delete(path, "stranger"));
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        Assert.Contains("photo_not_found", await denied.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        using var report = await client.SendAsync(ApiJson.Post("/v1/reports",
+            new CreateReportRequest(ReportTargetType.Photo, photo.Id, ReportReason.SpamScam), "stranger"));
+        Assert.Equal(HttpStatusCode.Created, report.StatusCode);
+
+        using var deleted = await client.SendAsync(ApiJson.Delete(path, "owner"));
+        Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
+        using var missing = await client.SendAsync(ApiJson.Delete(path, "owner"));
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        Assert.Contains("photo_not_found", await missing.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        var audit = await factory.WithDb(db => db.ModerationActions.SingleAsync(row => row.TargetId == photo.Id));
+        Assert.Equal("delete_reported_photo", audit.Action);
+        Assert.Equal(photo.UploadedByUserId, audit.ActorUserId);
+        Assert.Contains($"{id:D}/{photo.Id:N}.jpg", audit.Reason, StringComparison.Ordinal);
+        var resolved = await factory.WithDb(db => db.Reports.SingleAsync(row => row.TargetId == photo.Id));
+        Assert.Equal("actioned", resolved.Resolution);
+        Assert.NotNull(resolved.ResolvedAt);
+        Assert.Equal(photo.UploadedByUserId, resolved.ResolvedBy);
+    }
+
+    [Fact]
+    public async Task Map_signs_only_the_first_visible_photo_per_event_and_keeps_the_visible_count()
+    {
+        await factory.ResetAsync();
+        using var client = factory.CreateClient();
+        var ids = new[] { await CreateEvent(client), await CreateEvent(client) };
+        var firstVisible = new Dictionary<Guid, Guid>();
+        var jpeg = Image(SKEncodedImageFormat.Jpeg);
+        foreach (var id in ids)
+        {
+            EventResponse? item = null;
+            for (var index = 0; index < 3; index++)
+            {
+                using var upload = Upload(id, jpeg, "owner");
+                using var response = await client.SendAsync(upload);
+                Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+                item = await response.Content.Read<EventResponse>();
+            }
+            var hidden = item!.Photos[0].Id;
+            firstVisible[id] = item.Photos[1].Id;
+            await factory.WithDb(db => db.EventPhotos.Where(row => row.Id == hidden)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.HiddenAt, TestData.Now)
+                    .SetProperty(row => row.HideSource, "auto_reports")));
+        }
+        using var map = await client.SendAsync(ApiJson.Get($"/v1/events?bbox={TestData.Bbox}", "stranger"));
+        Assert.Equal(HttpStatusCode.OK, map.StatusCode);
+        var results = (await map.Content.Read<EventMapResponse>())!.Items;
+        Assert.Equal(2, results.Count);
+        foreach (var result in results)
+        {
+            Assert.Equal(2, result.PhotoCount);
+            var cover = Assert.Single(result.Photos);
+            Assert.Equal(firstVisible[result.Id], cover.Id);
+            Assert.Equal(cover.ThumbUrl, result.CoverPhotoUrl);
+        }
+    }
+
+    [Fact]
     public async Task Host_can_upload_replace_and_reorder_ten_photos_without_rate_limiting()
     {
         await factory.ResetAsync();

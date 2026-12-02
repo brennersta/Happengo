@@ -1,3 +1,8 @@
+using Happengo.Api.Attendance;
+using Happengo.Api.Comments;
+using Happengo.Api.Incidents;
+using Happengo.Api.Media;
+using SkiaSharp;
 using NodaTime;
 using System.Net;
 using Happengo.Api.Events;
@@ -105,6 +110,89 @@ public sealed class ReportsModerationTests(ApiFactory factory) : IntegrationTest
             new CreateReportRequest(ReportTargetType.Event, id, ReportReason.SpamScam), "event-owner"));
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Contains("own_content", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(ReportTargetType.Comment, "host")]
+    [InlineData(ReportTargetType.Photo, "attendee")]
+    [InlineData(ReportTargetType.Photo, "host")]
+    [InlineData(ReportTargetType.Incident, "host")]
+    [InlineData(ReportTargetType.User, "host")]
+    public async Task Own_content_cannot_be_reported(ReportTargetType type, string reporter)
+    {
+        await factory.ResetAsync();
+        using var client = factory.CreateClient();
+        using var created = await client.SendAsync(ApiJson.Post("/v1/events", EventRequest("Own content"), "host"));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var item = (await created.Content.Read<EventResponse>())!;
+        Guid targetId;
+        switch (type)
+        {
+            case ReportTargetType.Comment:
+                using (var posted = await client.SendAsync(ApiJson.Post($"/v1/events/{item.Id}/comments",
+                    new CreateCommentRequest("Example body"), "host")))
+                {
+                    Assert.Equal(HttpStatusCode.Created, posted.StatusCode);
+                    targetId = (await posted.Content.Read<CommentResponse>())!.Id;
+                }
+                break;
+            case ReportTargetType.Photo:
+                using (var joined = await client.SendAsync(ApiJson.Post($"/v1/events/{item.Id}/attendance",
+                    new JoinEventRequest(null), "attendee")))
+                    Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
+
+                using (var bitmap = new SKBitmap(8, 8))
+                using (var image = SKImage.FromBitmap(bitmap))
+                using (var jpeg = image.Encode(SKEncodedImageFormat.Jpeg, 82))
+                using (var upload = ApiJson.Post($"/v1/events/{item.Id}/photos", new { }, "attendee"))
+                {
+                    upload.Content?.Dispose();
+                    var form = new MultipartFormDataContent();
+                    form.Add(new ByteArrayContent(jpeg.ToArray()), "file", "fixture.jpg");
+                    upload.Content = form;
+                    using var uploaded = await client.SendAsync(upload);
+                    Assert.Equal(HttpStatusCode.Created, uploaded.StatusCode);
+                    targetId = Assert.Single((await uploaded.Content.Read<EventResponse>())!.Photos).Id;
+                }
+                break;
+            case ReportTargetType.Incident:
+                using (var posted = await client.SendAsync(ApiJson.Post("/v1/incidents",
+                    new CreateIncidentRequest(IncidentCategory.Fire, "Smoke", 24.75, 59.43, "Tallinn"), "host")))
+                {
+                    Assert.Equal(HttpStatusCode.Created, posted.StatusCode);
+                    targetId = (await posted.Content.Read<IncidentResponse>())!.Id;
+                }
+                break;
+            default:
+                targetId = Assert.IsType<Guid>(item.HostUserId);
+                break;
+        }
+
+        using var response = await client.SendAsync(ApiJson.Post("/v1/reports",
+            new CreateReportRequest(type, targetId, ReportReason.SpamScam, ContextEventId: item.Id), reporter));
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Contains("own_content", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Moderator_can_report_another_moderators_comment()
+    {
+        await factory.ResetAsync();
+        using var host = factory.WithWebHostBuilder(builder => builder
+            .UseSetting("Moderation:ModeratorUserIds:0", "moderator-author")
+            .UseSetting("Moderation:ModeratorUserIds:1", "moderator-reader"));
+        using var client = host.CreateClient();
+        using var created = await client.SendAsync(ApiJson.Post("/v1/events", EventRequest("Moderated authors"), "moderator-author"));
+        var item = (await created.Content.Read<EventResponse>())!;
+        using var posted = await client.SendAsync(ApiJson.Post($"/v1/events/{item.Id}/comments",
+            new CreateCommentRequest("Example body"), "moderator-author"));
+        var comment = (await posted.Content.Read<CommentResponse>())!;
+        using var report = await client.SendAsync(ApiJson.Post("/v1/reports",
+            new CreateReportRequest(ReportTargetType.Comment, comment.Id, ReportReason.SpamScam), "moderator-reader"));
+        Assert.Equal(HttpStatusCode.Created, report.StatusCode);
+        using var queue = await client.SendAsync(ApiJson.Get("/v1/moderation/queue?type=comment", "moderator-reader"));
+        var reportItem = Assert.Single((await queue.Content.Read<ModerationQueueResponse>())!.Items);
+        Assert.True(reportItem.Subject.IsModerator);
     }
 
     [Fact]

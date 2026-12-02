@@ -6,8 +6,8 @@ using System.Net;
 using Happengo.Api.Identity.Profile;
 using Happengo.Api.Tests.Support;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.DependencyInjection;
+using System.Net.Http.Json;
+using System.Text.Json.Nodes;
 using NodaTime;
 
 namespace Happengo.Api.Tests.Identity;
@@ -27,31 +27,36 @@ public sealed class SuspensionTests(ApiFactory factory) : IntegrationTest
             new { reason = "Confirmed abuse", until = until.ToDateTimeOffset() }, "moderator"));
         Assert.Equal(HttpStatusCode.OK, suspend.StatusCode);
 
-        var routes = moderatorHost.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
-            .Where(endpoint => endpoint.RoutePattern.RawText?.StartsWith("/v1/", StringComparison.Ordinal) == true)
-            .SelectMany(endpoint => (endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? [])
-                .Select(method => (endpoint.RoutePattern, Method: method)))
-            .Where(route => route.Method is not ("GET" or "HEAD" or "OPTIONS"))
-            .ToArray();
-        Assert.NotEmpty(routes);
-        foreach (var route in routes)
+        using var privacy = await client.SendAsync(ApiJson.Put("/v1/me/attendance-sharing",
+            new { shareAttendanceWithFriends = false }, "suspended"));
+        Assert.Equal(HttpStatusCode.OK, privacy.StatusCode);
+
+        using var name = await client.SendAsync(ApiJson.Put("/v1/me/display-name",
+            new { displayName = "Changed" }, "suspended"));
+        Assert.Equal(HttpStatusCode.Forbidden, name.StatusCode);
+        Assert.Contains("account_suspended", await name.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        var document = await client.GetFromJsonAsync<JsonObject>("/openapi/v1.json");
+        var paths = document!["paths"]!.AsObject();
+        Assert.NotEmpty(paths);
+        var checkedWrites = 0;
+        foreach (var (template, operations) in paths)
         {
-            var path = System.Text.RegularExpressions.Regex.Replace(route.RoutePattern.RawText!, "\\{([^}:]+)(?::[^}]+)?\\}",
-                match => match.Groups[1].Value == "target" ? "events" : Guid.Empty.ToString());
-            var exempt = route.Method == "DELETE" || (route.Method == "PUT" && path.StartsWith("/v1/me/", StringComparison.Ordinal))
-                || path.StartsWith("/v1/moderation/", StringComparison.Ordinal);
-            using var request = ApiJson.Post(path, new { }, "suspended");
-            request.Method = new HttpMethod(route.Method);
-            using var response = await client.SendAsync(request);
-            var body = await response.Content.ReadAsStringAsync();
-            if (exempt)
-                Assert.DoesNotContain("account_suspended", body, StringComparison.Ordinal);
-            else
+            if (template.StartsWith("/v1/moderation/", StringComparison.Ordinal)) continue;
+            var path = System.Text.RegularExpressions.Regex.Replace(template, @"\{[^}]+\}", Guid.Empty.ToString());
+            foreach (var (verb, _) in operations!.AsObject())
             {
-                Assert.True(response.StatusCode == HttpStatusCode.Forbidden, $"{route.Method} {path}: {response.StatusCode}");
-                Assert.Contains("account_suspended", body, StringComparison.Ordinal);
+                if (verb is not ("post" or "put" or "patch")) continue;
+                if (verb == "put" && path == "/v1/me/attendance-sharing") continue;
+                using var request = ApiJson.Post(path, new { }, "suspended");
+                request.Method = new HttpMethod(verb.ToUpperInvariant());
+                using var response = await client.SendAsync(request);
+                Assert.True(response.StatusCode == HttpStatusCode.Forbidden, $"{verb} {path}: {response.StatusCode}");
+                Assert.Contains("account_suspended", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+                checkedWrites++;
             }
         }
+        Assert.True(checkedWrites > 0);
 
         using var profile = await client.SendAsync(ApiJson.Get("/v1/me", "suspended"));
         Assert.True((await profile.Content.Read<ProfileResponse>())!.IsSuspended);

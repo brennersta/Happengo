@@ -142,13 +142,19 @@ internal static class MediaModule
         await EventAccess.LockForUpdateAsync(db, eventId, ct);
         var owner = await EventAccess.FindOwnerAsync(db, eventId, ct);
         var photo = await db.EventPhotos.SingleOrDefaultAsync(row => row.EventId == eventId && row.Id == photoId, ct);
-        if (photo is null || (photo.UploadedBy != userId && owner != userId)) return Problems.NotFoundReportTarget();
+        if (photo is null || (photo.UploadedBy != userId && owner != userId)) return Problems.NotFoundPhoto();
 
+        var now = clock.GetCurrentInstant();
+        if (await ReportAccess.ResolveAsync(db, ReportTargetType.Photo, photoId, userId, "actioned", now, ct) > 0)
+        {
+            var blobName = string.Concat(photo.BlobName.EnumerateRunes().Take(440).Select(rune => rune.ToString()));
+            ModerationAudit.Record(db, userId, "photo", photoId, "delete_reported_photo",
+                $"Uploader {photo.UploadedBy:D}: {blobName}", now);
+        }
         await RemoveRowAsync(db, photo, ct);
         await tx.CommitAsync(ct);
         await DeleteBlobsAsync(storage, photo.BlobName, photo.ThumbBlobName, loggerFactory);
 
-        var now = clock.GetCurrentInstant();
         var readable = await EventAccess.FindReadableAsync(db, eventId, viewer.Viewer, now, shareToken, ct);
         if (readable is null) return TypedResults.NoContent();
         return TypedResults.Ok(await EventAccess.PhotoMutationResponseAsync(db, eventId, userId, now, storage, loggerFactory, ct));
