@@ -4,7 +4,7 @@ import { demoAdminStats } from "./adminStats";
 import { addDemoPhoto, changeDemoSettings, removeDemoPhoto } from "./contract";
 import { demoModerationAction, demoModerationQueue, demoModerationSummary, demoSuspendedUsers } from "./moderation";
 import { http, HttpResponse } from "msw";
-import { getDemoProfile, updateDemoAttendanceSharing, updateDemoDisplayName } from "./profile";
+import { changeDemoVerification, getDemoProfile, saveDemoProfileInfo, setDemoAvatar, updateDemoAttendanceSharing, updateDemoDisplayName, type DemoProfileInfo } from "./profile";
 import {
   acceptDemoInvite,
   createDemoInvite,
@@ -25,6 +25,7 @@ import {
   getDemoAttendance,
   getDemoPendingRequests,
   getEvent,
+  getDemoPublicProfile,
   getSharedDemoEvent,
   revealDemoShareToken,
   setDemoInterest,
@@ -47,6 +48,26 @@ export const handlers = [
     const denied = demoWriteProblem(request.method, new URL(request.url).pathname);
     if (denied) return HttpResponse.json(denied, { status: denied.status });
   }),
+  http.get("/v1/users/:id", ({ params }) => {
+    const item = getDemoPublicProfile(String(params.id));
+    return item ? HttpResponse.json(item) : HttpResponse.json({}, { status: 404 });
+  }),
+  http.put("/v1/me/profile-info", async ({ request }) => {
+    const result = saveDemoProfileInfo(await request.json() as DemoProfileInfo);
+    return result ? HttpResponse.json(result) : HttpResponse.json({ code: "not_verified" }, { status: 409 });
+  }),
+  http.put("/v1/me/avatar", async ({ request }) => {
+    if (demoRole() === "signed-out") return new HttpResponse(null, { status: 401 });
+    const file = (await request.formData() as unknown as { get(name: string): unknown }).get("file");
+    if (!(file instanceof Blob)) return new HttpResponse(null, { status: 400 });
+    await setDemoAvatar(file);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.delete("/v1/me/avatar", async () => {
+    if (demoRole() === "signed-out") return new HttpResponse(null, { status: 401 });
+    await setDemoAvatar(null);
+    return new HttpResponse(null, { status: 204 });
+  }),
   http.get("/v1/events/:eventId/comments", ({ params, request }) => commentResponse(request, String(params.eventId))),
   http.post("/v1/events/:eventId/comments", async ({ params, request }) => {
     const { body } = await request.json() as { body?: unknown };
@@ -63,6 +84,10 @@ export const handlers = [
   http.get("/v1/moderation/summary", () => HttpResponse.json(demoModerationSummary())),
   http.post("/v1/moderation/:target/:id/:action", async ({ params, request }) => {
     const body = await request.json() as { reason?: string; until?: string | null };
+    if (String(params.target) === "users" && ["verify", "unverify", "remove-avatar", "clear-profile"].includes(String(params.action))) {
+      const result = changeDemoVerification(String(params.id), String(params.action), body);
+      return HttpResponse.json(result, { status: result.status });
+    }
     const data = demoModerationAction(String(params.id), String(params.action), body.reason, body.until);
     return data ? HttpResponse.json(data) : HttpResponse.json({}, { status: 409 });
   }),

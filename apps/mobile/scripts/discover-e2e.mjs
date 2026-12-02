@@ -1043,6 +1043,46 @@ async function captureModerationMetrics(browser) {
   }
 }
 
+async function assertProfiles(browser) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    await context.addInitScript(() => {
+      localStorage.setItem("happengo.locale", "en");
+      localStorage.setItem("happengo.discover-tour", "seen");
+    });
+    const page = await context.newPage();
+    await prepare(page);
+    await page.goto(`${base}${liveEventPath}?demoRole=attending`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("link", { name: /Demo Host/ }).click();
+    await page.getByText("Upcoming events", { exact: true }).waitFor();
+    assert(new URL(page.url()).searchParams.get("fromEvent") === liveEventPath.split("/").at(-1), "Host profile lost the source event.");
+    await page.getByText("Restaurant", { exact: true }).waitFor();
+    await page.getByRole("link", { name: /Harbour choir/ }).waitFor();
+    for (const [width, height] of [[320, 740], [390, 844], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Profile overflows at ${width}px.`);
+    }
+    await page.getByRole("button", { name: "Report profile (photo, name or info)", exact: true }).click();
+    await page.getByRole("button", { name: "Spam or scam", exact: true }).click();
+    await page.getByText(/Thanks.*report/i).waitFor();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${base}/profile?demoRole=attending`, { waitUntil: "domcontentloaded" });
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Change photo", exact: true }).click();
+    await (await chooser).setFiles({ name: "avatar.png", mimeType: "image/png",
+      buffer: readFileSync(resolve(appRoot, "public/icon-512.png")) });
+    await page.getByRole("button", { name: "Remove photo", exact: true }).waitFor();
+    await page.goto(`${base}${liveEventPath}?demoRole=attending`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("textbox", { name: "Write a comment" }).fill("Profile avatar comment");
+    await page.getByRole("button", { name: "Post comment", exact: true }).click();
+    await page.getByText("Profile avatar comment", { exact: true }).waitFor();
+    await page.getByRole("img", { name: /Demo User.*profile photo/i }).waitFor();
+  } finally {
+    await context.close();
+  }
+}
+
 async function assertDesktopSearch(page, width, minimum, maximum = 520) {
   const input = page.getByRole("combobox", { name: "Search for a place" });
   const box = await input.boundingBox();
@@ -1152,6 +1192,7 @@ async function run() {
 
     await captureCompactDiscover(browser);
     await assertSavedEventsRefresh(browser);
+    await assertProfiles(browser);
     await captureTourShots(browser);
     await captureEventDetails(browser, detailFixture);
     await captureModerationMetrics(browser);

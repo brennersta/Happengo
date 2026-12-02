@@ -6,7 +6,7 @@ import { coverResize, validCoverSize } from "./coverPhotoGeometry";
 
 export type PreparedPhoto = { uri: string; bytes: ArrayBuffer };
 
-export async function pickEventPhotos(limit: number): Promise<PreparedPhoto[]> {
+export async function pickEventPhotos(limit: number, maxEdge?: number): Promise<PreparedPhoto[]> {
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ["images"], allowsMultipleSelection: limit > 1, selectionLimit: limit,
   });
@@ -14,7 +14,7 @@ export async function pickEventPhotos(limit: number): Promise<PreparedPhoto[]> {
   const prepared: PreparedPhoto[] = [];
   for (const asset of result.assets.slice(0, limit)) {
     const context = ImageManipulator.manipulate(asset.uri);
-    const resize = coverResize(asset.width, asset.height);
+    const resize = coverResize(asset.width, asset.height, maxEdge);
     if (resize) context.resize(resize);
     const image = await context.renderAsync();
     let candidate: PreparedPhoto | undefined;

@@ -24,7 +24,7 @@ export function demoPhotoNow(now: Date) {
 export function demoWriteProblem(method: string, pathname: string) {
   return pathname.startsWith("/v1/") && !pathname.startsWith("/v1/moderation/") && demoSuspended()
     && !["GET", "HEAD", "OPTIONS", "DELETE"].includes(method)
-    && !(method === "PUT" && pathname.startsWith("/v1/me/"))
+    && !(method === "PUT" && pathname === "/v1/me/attendance-sharing")
     ? { status: 403, code: "account_suspended", suspendedUntil: null }
     : null;
 }

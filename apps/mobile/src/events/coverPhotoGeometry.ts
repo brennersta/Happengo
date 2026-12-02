@@ -1,8 +1,8 @@
 export const maxCoverBytes = 5 * 1024 * 1024;
 
-export function coverResize(width: number, height: number) {
-  if (Math.max(width, height) <= 1600) return null;
-  return width >= height ? { width: 1600 } : { height: 1600 };
+export function coverResize(width: number, height: number, maxEdge = 1600) {
+  if (Math.max(width, height) <= maxEdge) return null;
+  return width >= height ? { width: maxEdge } : { height: maxEdge };
 }
 
 export function validCoverSize(bytes: number) {

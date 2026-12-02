@@ -23,3 +23,5 @@ The upload and delete budget is 60 operations per signed-in user per 60 seconds.
 ## Consequences
 
 The API handles upload bytes without a new service. Legacy cover blobs migrate to photo position zero. The old cover column remains for one release. Blob pairs are deleted after a photo removal or after a failed insert. Failed cleanup is logged with the blob name. Future account deletion must handle the user's stored blobs. A lifecycle rule can be considered if orphans become material. Separate album photos remain future work.
+
+Profile photos share the private `event-photos` container under `avatars/`. They use the same upload guard and semaphore as event photos, with metadata-free square JPEGs at 512 and 128 pixels. Read URLs use the same 15-minute slots. See [ADR 0015](0015-profiles-verification.md).

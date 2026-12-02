@@ -1,7 +1,9 @@
+import { useRouter } from "expo-router";
+import { ProfileAvatar, VerificationBadge } from "@/profiles/ProfileIdentity";
 import { problemCode, problemMessageKey } from "@/api/problemCopy";
 import { ReportAction } from "@/reports/ReportAction";
 import { useRef, useState, type ComponentRef } from "react";
-import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { myProfileQuery } from "@/auth/myProfileQuery";
@@ -30,7 +32,7 @@ export function EventComments({ eventId, shareToken, signedIn, participating, ca
   const [name, setName] = useState("");
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const nameRef = useRef<ComponentRef<typeof TextInput>>(null);
-  const [reportAuthor, setReportAuthor] = useState<string>();
+  const router = useRouter();
   const canCompose = signedIn && participating && !cancelled && enabled;
   const profile = useQuery({ ...myProfileQuery, enabled: signedIn });
   const needsName = profile.data?.displayName === null;
@@ -125,12 +127,13 @@ export function EventComments({ eventId, shareToken, signedIn, participating, ca
       const canReport = enabled && signedIn && profile.data?.id != null && item.authorUserId !== profile.data.id;
       return <View key={item.id} style={styles.item}>
         <View style={styles.header}>
-          <CommentAvatar photo={item.authorPhotoUrl} name={name} />
+          <ProfileAvatar url={item.authorPhotoUrl} name={name} />
           <View style={styles.authorInfo}>
-            {canReport ? <Pressable accessibilityRole="button"
-              accessibilityState={{ expanded: reportAuthor === item.id }}
-              onPress={() => setReportAuthor(reportAuthor === item.id ? undefined : item.id)}>
+            {(signedIn || item.authorVerification) ? <Pressable accessibilityRole="link"
+              style={{ minHeight: 44, justifyContent: "center" }}
+              onPress={() => router.push({ pathname: "/users/[id]" as never, params: { id: item.authorUserId, fromEvent: eventId, ...(shareToken ? { shareToken } : {}) } })}>
               <Text style={styles.name}>{name}</Text>
+              <VerificationBadge verification={item.authorVerification} />
             </Pressable> : <Text style={styles.name}>{name}</Text>}
             <Text style={styles.meta}>{dateFormat.format(new Date(item.createdAt))}</Text>
           </View>
@@ -139,7 +142,7 @@ export function EventComments({ eventId, shareToken, signedIn, participating, ca
         <Text style={styles.body}>{item.body}</Text>
         {item.moderationState !== "none" && item.moderationState ? <Chip label={t(`moderation.itemState.${item.moderationState}`)} /> : null}
         {canReport ? <ReportAction targetType="comment" targetId={item.id} shareToken={shareToken} signedIn variant="link" /> : null}
-        {canReport && reportAuthor === item.id ? <ReportAction targetType="user" targetId={item.authorUserId}
+        {canReport ? <ReportAction targetType="user" targetId={item.authorUserId}
           contextEventId={eventId} shareToken={shareToken} signedIn variant="link" /> : null}
         {item.canDelete && (confirmId === item.id ? <View style={styles.composer}>
           <Text style={styles.meta}>{t("comments.confirm")}</Text>
@@ -164,15 +167,6 @@ function Action({ label, onPress, disabled }: { label: string; onPress: () => vo
   return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress} style={styles.action}>
     <Text style={styles.actionText}>{label}</Text>
   </Pressable>;
-}
-
-function CommentAvatar({ photo, name }: { photo: string | null; name: string }) {
-  const styles = useThemedStyles(createStyles);
-  const [failedPhoto, setFailedPhoto] = useState<string>();
-  const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0]).join("").toUpperCase();
-  return photo && photo !== failedPhoto
-    ? <Image source={{ uri: photo }} style={styles.avatar} onError={() => setFailedPhoto(photo)} />
-    : <View style={styles.avatar}><Text style={styles.name}>{initials}</Text></View>;
 }
 
 function createStyles(theme: Palette) {

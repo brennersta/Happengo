@@ -1,3 +1,5 @@
+import { ProfileAvatar, VerificationBadge } from "@/profiles/ProfileIdentity";
+import { VerificationPanel } from "@/profiles/VerificationPanel";
 import { FullscreenDialog } from "@/navigation/FullscreenDialog";
 import { moderationSummaryQuery } from "@/reports/moderationSummaryQuery";
 import { useState } from "react";
@@ -107,6 +109,14 @@ export default function ModerationScreen() {
         <Text style={styles.meta}>{t(`moderation.filter.${item.targetType}`)} · {t("moderation.reportCount", { count: item.reportCount })}</Text>
         <Text style={styles.meta}>{t("moderation.totalReports", { count: item.totalReportCount })}</Text>
         <Text style={styles.meta}>{item.subject.displayName ?? t("comments.guest")}{item.subject.isModerator ? ` · ${t("moderation.moderator")}` : ""}</Text>
+        {item.targetType === "user" && <>
+          <ProfileAvatar name={item.subject.displayName} url={item.subject.avatarUrl} size={128} />
+          <VerificationBadge verification={item.subject.verification} />
+          {item.subject.bio && <Text style={styles.description}>{item.subject.bio}</Text>}
+          {item.subject.links?.map((link) => <Text style={styles.meta} key={link}>{link}</Text>)}
+          <Text style={styles.meta}>{t("publicProfile.reportedDeletions", { count: item.subject.reportedDeletionCount ?? 0 })}</Text>
+          <VerificationPanel id={item.subject.userId} verification={item.subject.verification} />
+        </>}
         {item.commentBody ? <Text style={styles.description}>{item.commentBody}</Text> : null}
         {item.eventTitle ? <Text style={styles.meta}>{t("moderation.onEvent", { title: item.eventTitle })}</Text> : null}
         {item.contextEventTitle ? <Text style={styles.meta}>{t("moderation.reportedFrom", { title: item.contextEventTitle })}</Text> : null}

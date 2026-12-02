@@ -1,3 +1,4 @@
+import { ProfileAvatar, VerificationBadge } from "@/profiles/ProfileIdentity";
 import { demoRole } from "@/mocks/demoRole";
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";
@@ -323,9 +324,17 @@ export default function EventDetailScreen() {
                 );
               })}
             </View>
-            {event.hostUserId && !event.isOwner && (signedIn || isDemo) ? <FactRow icon="person-outline" label={t("eventDetail.host")} value={event.hostDisplayName ?? t("comments.guest")}>
-              <ReportAction targetType="user" targetId={event.hostUserId} contextEventId={id} shareToken={shareToken} signedIn variant="link" />
-            </FactRow> : null}
+            {event.hostUserId ? <View style={{ gap: 4 }}>
+              <Text style={{ color: theme.muted, fontSize: 14 }}>{t("eventDetail.host")}</Text>
+              <Pressable accessibilityRole="link" style={{ minHeight: 44, flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}
+                onPress={() => router.push({ pathname: "/users/[id]" as never, params: { id: event.hostUserId!, fromEvent: id, ...(shareToken ? { shareToken } : {}) } })}>
+                <ProfileAvatar name={event.hostDisplayName} url={event.hostAvatarUrl} />
+                <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "700" }}>{event.hostDisplayName ?? t("comments.guest")}</Text>
+                <VerificationBadge verification={event.hostVerification} />
+              </Pressable>
+              {!event.isOwner && <ReportAction targetType="user" targetId={event.hostUserId} contextEventId={id}
+                shareToken={shareToken} signedIn={signedIn || isDemo} variant="link" />}
+            </View> : null}
             {event.isOwner && event.photosEnabled !== undefined ? <View style={styles.requests}>
               <Text style={styles.title}>{t("eventSettings.title")}</Text>
               {event.photosEnabled === false ? <Text style={styles.meta}>{t("eventSettings.photosHidden")}</Text> : null}

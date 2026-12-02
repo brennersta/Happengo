@@ -1,3 +1,4 @@
+import { ProfileAvatar } from "@/profiles/ProfileIdentity";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -128,6 +129,7 @@ export default function FriendsScreen() {
             {friendsQuery.data?.map((friend) => (
               <View key={friend.userId} style={styles.card}>
                 <View style={styles.heading}>
+                  <ProfileAvatar name={friend.displayName} url={friend.avatarUrl} />
                   <Text style={styles.name}>{friend.displayName || t("friends.unnamed")}</Text>
                   <Pressable accessibilityRole="button" onPress={() => remove.mutate(friend.userId)}>
                     <Text style={styles.remove}>{t("friends.remove")}</Text>
