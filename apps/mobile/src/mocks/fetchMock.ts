@@ -23,6 +23,7 @@ import {
   getDemoAttendance,
   getDemoPendingRequests,
   getEvent,
+  recordDemoView,
   getDemoPublicProfile,
   getSharedDemoEvent,
   revealDemoShareToken,
@@ -69,6 +70,11 @@ export async function enableFetchMocks(): Promise<void> {
       if (request.method === "PUT" && !(file instanceof Blob)) return problem(400);
       await setDemoAvatar(file instanceof Blob ? file : null);
       return new Response(null, { status: 204 });
+    }
+    const viewId = path.match(/^\/v1\/events\/([^/]+)\/views$/)?.[1];
+    if (request.method === "POST" && viewId) {
+      const status = recordDemoView(viewId, await request.json().catch(() => null));
+      return new Response(null, { status });
     }
     const comment = path.match(/^\/v1\/events\/([^/]+)\/comments(?:\/([^/]+))?$/);
     if (comment?.[1] && ["GET", "POST", "DELETE"].includes(request.method)) {
@@ -267,7 +273,8 @@ export async function enableFetchMocks(): Promise<void> {
       if (!bbox) return new Response(null, { status: 400 });
       const when = url.searchParams.get("when") ?? "now";
       const timeZoneId = url.searchParams.get("timeZoneId") ?? "Europe/Tallinn";
-      if (!isValidListDateFilter(when, timeZoneId)) {
+      const sort = url.searchParams.get("sort") ?? "time";
+      if ((sort !== "time" && sort !== "popular") || !isValidListDateFilter(when, timeZoneId)) {
         return Response.json({
           type: "https://happengo.app/problems/invalid-date-range",
           title: "Invalid date range",
@@ -279,7 +286,7 @@ export async function enableFetchMocks(): Promise<void> {
         tags: url.searchParams.getAll("tags"),
         happeningNow: url.searchParams.get("happeningNow") === "true",
         when: when as "now" | "today" | "weekend" | "next7days",
-        timeZoneId,
+        timeZoneId, sort,
       }));
     }
     const eventMatch = path.match(/\/v1\/events\/([^/]+)$/);

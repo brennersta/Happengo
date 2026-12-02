@@ -261,6 +261,7 @@ export function createDemoEvent(request: CreateEventRequest, now = new Date()): 
 }
 
 export function resetDemoEvents(): void {
+  demoViews.clear();
   demoEvents.length = 0;
   attendance.clear();
   pendingUsers.clear();
@@ -479,9 +480,31 @@ export function getEvent(id: string, now = new Date()): EventResponse | null {
   return publish(event, now);
 }
 
+const demoViews = new Map<string, { eventId: string; kind: "preview" | "page"; viewer: string; createdAt: number }>();
+const localViewDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Tallinn", year: "numeric", month: "2-digit", day: "2-digit" });
+
+export function recordDemoView(eventId: string, value: unknown, now = new Date()): number {
+  if (!value || typeof value !== "object" || !("kind" in value) || (value.kind !== "preview" && value.kind !== "page")) return 400;
+  const { kind } = value;
+  const shareToken = "shareToken" in value && typeof value.shareToken === "string" ? value.shareToken : undefined;
+  const profile = getDemoProfile();
+  const event = readableDemoEvent(eventId, shareToken);
+  if (!event) return 404;
+  const anonymous = demoRole() === "signed-out";
+  const key = "viewerKey" in value && typeof value.viewerKey === "string" ? value.viewerKey : "";
+  if (anonymous && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(key)) return 400;
+  if (!anonymous && event.isOwner) return 204;
+  const viewer = anonymous ? `a:${key.toLowerCase()}` : `u:${profile.id}`;
+  const receipt = `${eventId}:${kind}:${viewer}:${localViewDate.format(now)}`;
+  if (!demoViews.has(receipt)) demoViews.set(receipt, { eventId, kind, viewer, createdAt: now.getTime() });
+  return 204;
+}
+
 function publish(event: EventResponse, now: Date, firstOnly = false): EventResponse {
   const { shareToken: _shareToken, invitedFriendTags, ...rest } = event;
   const isOwner = viewerOwns(event);
+  const eventViews = demoRole() !== "signed-out" && (isOwner || getDemoProfile().isModerator)
+    ? [...demoViews.values()].filter((row) => row.eventId === event.id) : undefined;
   const user = demoRole() === "attending" ? "demo-attendee" : demoRole() && demoRole() !== "host" && demoRole() !== "moderator" ? "" : "demo-user";
   const photos = event.photosEnabled || isOwner ? event.photos
     .filter((photo) => isOwner || photo.uploadedByUserId === user || photo.moderationState === "none")
@@ -489,6 +512,10 @@ function publish(event: EventResponse, now: Date, firstOnly = false): EventRespo
   const closesAt = event.cancelledAt ? null : new Date(Date.parse(event.endAt) + 24 * 3_600_000).toISOString();
   return {
     ...rest,
+    ...(eventViews ? {
+      previewOpenCount: eventViews.filter((row) => row.kind === "preview").length,
+      pageViewCount: eventViews.filter((row) => row.kind === "page").length,
+    } : {}),
     isOwner,
     hostUserId: event.hostUserId ?? (event.isOwner ? "demo-user" : "demo-host"),
     hostDisplayName: event.hostDisplayName ?? (event.isOwner ? getDemoProfile().displayName : demoHostProfile.displayName),
@@ -516,6 +543,7 @@ export type DemoListFilters = {
   happeningNow?: boolean;
   when?: "now" | "today" | "weekend" | "next7days";
   timeZoneId?: string;
+  sort?: "time" | "popular";
 };
 
 export function isValidListDateFilter(when: string, timeZoneId: string): boolean {
@@ -549,7 +577,19 @@ export function listEvents(bbox: string | null, now = new Date(), filters: DemoL
         event.latitude <= maxLat,
     )
     .map((event) => publish(event, now, true));
-  return { items, limit: mapResultLimit, truncated: false };
+  if (filters.sort === "popular") {
+    const cutoff = now.getTime() - 7 * 86_400_000;
+    const viewers = new Map<string, Set<string>>();
+    for (const row of demoViews.values()) {
+      if (row.createdAt < cutoff) continue;
+      const keys = viewers.get(row.eventId) ?? new Set<string>();
+      keys.add(row.viewer);
+      viewers.set(row.eventId, keys);
+    }
+    const score = (item: EventResponse) => item.attendingCount + (viewers.get(item.id)?.size ?? 0);
+    items.sort((a, b) => score(b) - score(a) || Date.parse(a.startAt) - Date.parse(b.startAt) || a.id.localeCompare(b.id));
+  }
+  return { items: items.slice(0, mapResultLimit), limit: mapResultLimit, truncated: items.length > mapResultLimit };
 }
 
 /** Events the demo user owns or is attending, plus requests that have not ended. */

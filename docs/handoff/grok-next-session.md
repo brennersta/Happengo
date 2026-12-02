@@ -767,3 +767,7 @@ Branch `codex/azure-mvp-hosting` adds North Europe Bicep resources, managed iden
 Profile photos use `PUT /v1/me/avatar` and `DELETE /v1/me/avatar`. Verified users edit public info at `PUT /v1/me/profile-info`. A host's profile is read at `GET /v1/users/{id}` subject to ADR 0015. Event links add `fromEvent` so a report includes its source event.
 
 To verify a host, open their profile from an event or open their user card in Moderation. Choose a type and label and give an audit reason. Moderator routes under `/v1/moderation/users/{id}` provide `verify`, `unverify`, `remove-avatar` and `clear-profile`. The avatar and event-photo pipelines share storage and processing limits.
+
+### 2026-12-02 · Event views and popular Discover
+
+`POST /v1/events/{id}/views` records preview and page opens, with Tallinn-day deduplication and host exclusion. Only hosts and moderators receive totals. Discover lists request `sort=popular` and the map keeps the time sort. Profile, Friends, My Events and friend acceptance use the centered desktop dialog. Apply the `EventViews` migration with the API release before releasing the web app.

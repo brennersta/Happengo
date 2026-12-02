@@ -102,7 +102,7 @@ export default function FriendsScreen() {
 
   if (!active) return null;
   return (
-    <MapPopup>
+    <MapPopup dialog="detail">
       <ScrollView contentContainerStyle={styles.content} style={styles.screen}>
         <Text style={styles.title}>{t("tabs.friends")}</Text>
         {!signedIn && !isDemo ? (

@@ -1,3 +1,4 @@
+import { EventViewCounts } from "@/events/EventViewCounts";
 import { VerificationBadge } from "@/profiles/ProfileIdentity";
 import { SuspendedBanner, useSuspension } from "@/auth/SuspendedBanner";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -67,7 +68,7 @@ export default function MyEventsScreen() {
 
   if (!active) return null;
   return (
-    <MapPopup>
+    <MapPopup dialog="detail">
       <ScrollView contentContainerStyle={styles.content} style={styles.screen}>
         <Text style={styles.title}>{t("tabs.myEvents")}</Text>
         <SuspendedBanner suspension={suspension} />
@@ -114,6 +115,7 @@ export default function MyEventsScreen() {
                       <Text style={styles.cancelledBadge}>{t(`eventDetail.moderation.${item.moderationState}`)}</Text>
                     ) : null}
                     <VerificationBadge verification={item.hostVerification} iconOnly />
+                    {item.isOwner && <EventViewCounts event={item} />}
                     {item.description ? <Text numberOfLines={2} style={styles.description}>{item.description}</Text> : null}
                     <Text style={styles.meta}>{address ?? t("discover.addressUnavailable")}</Text>
                     <Text style={styles.meta}>{formatEventTime(item, t("localeCode"))}</Text>

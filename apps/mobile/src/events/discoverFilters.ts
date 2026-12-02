@@ -1,6 +1,8 @@
 import type { EventTag } from "@/map/markerStyle";
 import { localDateTimeToIso, localTimeZone } from "./createEventForm";
 
+export type DiscoverSort = "time" | "popular";
+
 export type WhenFilter = "now" | "today" | "weekend" | "next7days";
 
 export type DiscoverFilters = {
@@ -11,16 +13,18 @@ export type DiscoverFilters = {
 
 export const emptyDiscoverFilters: DiscoverFilters = { tags: [], happeningNow: false, when: "now" };
 
-export function discoverQuery(bbox: string, filters: DiscoverFilters, timeZoneId = localTimeZone()): {
+export function discoverQuery(bbox: string, filters: DiscoverFilters, timeZoneId = localTimeZone(), sort: DiscoverSort = "time"): {
   bbox: string;
   tags?: EventTag[];
   happeningNow?: boolean;
   when?: WhenFilter;
   timeZoneId: string;
+  sort?: DiscoverSort;
 } {
   return {
     bbox,
     timeZoneId,
+    ...(sort === "popular" ? { sort } : {}),
     ...(filters.tags.length > 0 ? { tags: filters.tags } : {}),
     ...(filters.happeningNow ? { happeningNow: true } : {}),
     ...(filters.when !== "now" ? { when: filters.when } : {}),

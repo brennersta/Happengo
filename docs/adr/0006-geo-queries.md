@@ -39,3 +39,5 @@ MapLibre's tile provider is open.
 - Reverse geocoding when a map tap should fill the address.
 - Tile provider.
 - Map center when the user denies location. The old app used two different fallback cities. No default is chosen here.
+
+The map and list share viewport and event filters. The list can request `sort=popular` as described in [ADR 0016](0016-event-views-and-popular-list.md). Both cap results after ordering, so truncated pages can contain different events.

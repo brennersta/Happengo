@@ -16,3 +16,8 @@ test("sends selected tags, happening-now, and date-range filters", () => {
     when: "weekend",
   });
 });
+
+test("requests popularity independently of the date and tag filters", () => {
+  expect(discoverQuery("24,59,25,60", { ...emptyDiscoverFilters, tags: ["Music"] }, "Europe/Tallinn", "popular"))
+    .toEqual({ bbox: "24,59,25,60", timeZoneId: "Europe/Tallinn", tags: ["Music"], sort: "popular" });
+});

@@ -2,6 +2,7 @@ import "@/i18n";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { auth } from "@/auth";
+import { MapPopup } from "@/navigation/MapPopup";
 import ProfileScreen from "@/app/(tabs)/profile";
 
 jest.mock("expo-router", () => ({
@@ -36,6 +37,7 @@ test("signed-out profile opens as a popup over the map", async () => {
   await act(async () => {
     await Promise.resolve();
   });
+  expect(renderer.root.findByType(MapPopup).props.dialog).toBe("detail");
   expect(renderer.root.findByProps({ accessibilityRole: "header" }).props.children).toBe("Profile");
   expect(renderer.root.findAll((node) => node.props?.children === "Sign in to create and manage your events.").length).toBeGreaterThan(0);
   expect(renderer.root.findAllByProps({ accessibilityRole: "radio" }).length).toBeGreaterThan(0);

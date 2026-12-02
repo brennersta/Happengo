@@ -47,7 +47,7 @@ export default function AcceptFriendScreen() {
   const ready = preview.data?.kind === "ready" ? preview.data : null;
   if (!active) return null;
   return (
-    <MapPopup reserveTabSpace={false}>
+    <MapPopup dialog="detail" reserveTabSpace={false}>
       <View style={styles.card}>
         {doneName ? (
           <>

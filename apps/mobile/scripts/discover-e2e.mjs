@@ -250,6 +250,22 @@ async function assertPhonePreview(page, pt, prefix) {
       }
     }
   }, markers);
+  const trackViews = prefix === "390-en-light";
+  if (trackViews) {
+    await page.evaluate(() => {
+      sessionStorage.setItem("demoRole", "stranger");
+      window.eventViewReceipts = [];
+      const original = window.fetch;
+      window.fetch = async (...args) => {
+        const request = new Request(...args);
+        const path = new URL(request.url).pathname;
+        const body = request.method === "POST" && path.endsWith("/views") ? await request.clone().json() : null;
+        const response = await original(...args);
+        if (body && response.status === 204) window.eventViewReceipts.push({ path, kind: body.kind });
+        return response;
+      };
+    });
+  }
   await page.getByTestId("tour-filters").click();
   await page.getByRole("checkbox", { name: pt ? /^Música/ : /^Music/ }).click();
   await page.getByRole("button", { name: pt ? "Aplicar filtros" : "Apply Filters" }).click();
@@ -291,6 +307,19 @@ async function assertPhonePreview(page, pt, prefix) {
   await view.click();
   await page.waitForURL(/\/events\//);
   await tabBar.waitFor({ state: "hidden" });
+  if (trackViews) {
+    const eventId = new URL(page.url()).pathname.split("/").at(-1);
+    await page.waitForFunction((id) => ["preview", "page"].every((kind) =>
+      window.eventViewReceipts.some((receipt) => receipt.path === `/v1/events/${id}/views` && receipt.kind === kind)), eventId);
+    await page.evaluate(() => sessionStorage.setItem("demoRole", "host"));
+    await page.goBack();
+    await marker(markers[0]).click();
+    await view.click();
+    await page.getByText("Preview opens: 1", { exact: true }).waitFor();
+    await page.getByText("Page views: 1", { exact: true }).waitFor();
+    await page.evaluate(() => sessionStorage.removeItem("demoRole"));
+  }
+
   await page.goBack();
   await page.getByTestId("tour-filters").waitFor();
   await tabBar.waitFor();
@@ -1194,6 +1223,17 @@ async function run() {
     await page.waitForSelector("canvas.maplibregl-canvas");
     await page.getByRole("tab", { name: "Profile" }).click();
     await page.getByRole("button", { name: "Replay tour" }).waitFor();
+    let accountPopup = page.locator('[data-popup-placement="dialog"]');
+    await accountPopup.getByRole("heading", { name: "Profile", exact: true }).waitFor();
+    for (const tab of ["Friends", "My Events"]) {
+      await page.getByRole("tab", { name: tab, exact: true }).click();
+      accountPopup = page.locator('[data-popup-placement="dialog"]');
+      await accountPopup.waitFor();
+      const bounds = await accountPopup.boundingBox();
+      assert(bounds && bounds.width <= 720 && Math.abs(bounds.x + bounds.width / 2 - 720) <= 2,
+        `${tab} is not centered on desktop.`);
+    }
+
 
     await captureCompactDiscover(browser);
     await assertSavedEventsRefresh(browser);

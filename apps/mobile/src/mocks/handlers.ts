@@ -25,6 +25,7 @@ import {
   getDemoAttendance,
   getDemoPendingRequests,
   getEvent,
+  recordDemoView,
   getDemoPublicProfile,
   getSharedDemoEvent,
   revealDemoShareToken,
@@ -67,6 +68,10 @@ export const handlers = [
     if (demoRole() === "signed-out") return new HttpResponse(null, { status: 401 });
     await setDemoAvatar(null);
     return new HttpResponse(null, { status: 204 });
+  }),
+  http.post("/v1/events/:id/views", async ({ params, request }) => {
+    const status = recordDemoView(String(params.id), await request.json().catch(() => null));
+    return new HttpResponse(null, { status });
   }),
   http.get("/v1/events/:eventId/comments", ({ params, request }) => commentResponse(request, String(params.eventId))),
   http.post("/v1/events/:eventId/comments", async ({ params, request }) => {
@@ -232,7 +237,8 @@ export const handlers = [
     const params = new URL(request.url).searchParams;
     const when = params.get("when") ?? "now";
     const timeZoneId = params.get("timeZoneId") ?? "Europe/Tallinn";
-    if (!isValidListDateFilter(when, timeZoneId)) {
+    const sort = params.get("sort") ?? "time";
+    if ((sort !== "time" && sort !== "popular") || !isValidListDateFilter(when, timeZoneId)) {
       return HttpResponse.json({
         type: "https://happengo.app/problems/invalid-date-range",
         title: "Invalid date range",
@@ -244,7 +250,7 @@ export const handlers = [
       tags: params.getAll("tags"),
       happeningNow: params.get("happeningNow") === "true",
       when: when as "now" | "today" | "weekend" | "next7days",
-      timeZoneId,
+      timeZoneId, sort,
     }));
   }),
   http.post("/v1/events", async ({ request }) => {
