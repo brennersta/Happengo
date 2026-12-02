@@ -2,7 +2,7 @@ import type { Middleware } from "openapi-fetch";
 
 export function unauthorizedMiddleware(
   getSessionVersion: () => number,
-  onUnauthorized: () => Promise<void>,
+  onUnauthorized: (sentBearer: boolean) => Promise<void>,
 ): Middleware {
   const sessions = new WeakMap<Request, number>();
   return {
@@ -11,7 +11,7 @@ export function unauthorizedMiddleware(
     },
     async onResponse({ request, response }) {
       if (response.status === 401 && sessions.get(request) === getSessionVersion()) {
-        await onUnauthorized();
+        await onUnauthorized(request.headers.get("Authorization")?.startsWith("Bearer ") === true);
       }
     },
   };

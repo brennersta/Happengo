@@ -108,7 +108,10 @@ const manager = createTokenManager({
   onIdToken: seedSessionName,
 });
 
-observeRefreshToken(manager.storageChanged);
+observeRefreshToken((cleared) => {
+  if (!cleared) sessionVersion += 1;
+  manager.storageChanged(cleared);
+});
 
 export const getSessionVersion = () => sessionVersion;
 

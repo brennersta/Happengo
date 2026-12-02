@@ -1,5 +1,5 @@
 import { createApiClient } from "@happengo/api-client";
-import { bearerAuthMiddleware } from "./middleware";
+import { bearerAuthMiddleware, unauthorizedMiddleware } from "./middleware";
 
 test("attaches a bearer access token and omits it when signed out", async () => {
   const seen: string[] = [];
@@ -28,3 +28,17 @@ test("attaches a bearer access token and omits it when signed out", async () => 
   expect(anonymous.response.status).toBe(200);
   expect(seen).toEqual(["Bearer abc", ""]);
 });
+
+test.each([["access", true], [null, false]] as const)(
+  "a 401 tells session handling whether the request carried a bearer",
+  async (token, sentBearer) => {
+    const onUnauthorized = jest.fn(async () => {});
+    const client = createApiClient({
+      baseUrl: "http://localhost:5080",
+      middleware: [unauthorizedMiddleware(() => 1, onUnauthorized), bearerAuthMiddleware(async () => token)],
+      fetch: async () => Response.json({}, { status: 401 }),
+    });
+    await client.fetchClient.GET("/v1/me");
+    expect(onUnauthorized).toHaveBeenCalledWith(sentBearer);
+  },
+);
