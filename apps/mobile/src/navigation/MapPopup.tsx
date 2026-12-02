@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { PanResponder, Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useRouter } from "expo-router";
@@ -6,6 +6,8 @@ import { useTranslation } from "react-i18next";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
 import { mapPopupDialogWidths, mapPopupPanelWidth, mapPopupPlacement, mapPopupTabClearance, type MapPopupDialog } from "./mapPopupLayout";
+import { SafeAreaInsetsContext } from "react-native-safe-area-context";
+import { safeEdge } from "@/map/discoverChrome";
 import { popupPresence } from "./popupPresence";
 
 export function usePopupSheet() {
@@ -13,7 +15,7 @@ export function usePopupSheet() {
   return mapPopupPlacement(width) === "sheet";
 }
 
-export function MapPopup({ children, onClose, dialog }: { children: ReactNode; onClose?: () => void; dialog?: MapPopupDialog }) {
+export function MapPopup({ children, onClose, dialog, reserveTabSpace = true }: { children: ReactNode; onClose?: () => void; dialog?: MapPopupDialog; reserveTabSpace?: boolean }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -23,7 +25,9 @@ export function MapPopup({ children, onClose, dialog }: { children: ReactNode; o
   const sheet = placement === "sheet";
   const tourDialog = placement === "dialog" && dialog === "tour";
   const detailDialog = placement === "dialog" && dialog === "detail";
-  const dialogHeight = height - mapPopupTabClearance - 56;
+  const bottom = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
+  const clearance = reserveTabSpace ? mapPopupTabClearance : 8;
+  const dialogHeight = height - clearance - bottom - 56;
   const cardRef = useRef<ComponentRef<typeof View>>(null);
   const [drag, setDrag] = useState(0);
 
@@ -74,6 +78,7 @@ export function MapPopup({ children, onClose, dialog }: { children: ReactNode; o
         style={[
           styles.card,
           sheet ? styles.sheet : placement === "dialog" && dialog ? [styles.dialog, { width: mapPopupDialogWidths[dialog] }, tourDialog ? styles.tourDialog : detailDialog ? { maxHeight: dialogHeight } : { height: dialogHeight }] : styles.panel,
+          placement !== "dialog" && { bottom: safeEdge(clearance, bottom, "bottom") },
           { transform: [{ translateY: drag }] },
         ]}
         {...webData("popupPlacement", placement)} {...(Platform.OS === "web" ? { tabIndex: -1 as const } : {})}
@@ -111,13 +116,11 @@ function createStyles(theme: Palette) {
       left: 8,
       right: 8,
       top: 36,
-      bottom: mapPopupTabClearance,
     },
     panel: {
       position: "absolute",
       top: 16,
       right: 16,
-      bottom: mapPopupTabClearance,
       width: mapPopupPanelWidth,
       maxWidth: "94%",
     },

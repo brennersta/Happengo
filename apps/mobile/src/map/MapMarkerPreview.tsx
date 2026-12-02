@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useState } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
@@ -11,14 +11,17 @@ import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
 import { EventCoverImage } from "@/events/EventCoverImage";
 import { GradientButton } from "@/theme/ui";
+import { previewPlacement } from "./previewPlacement";
 import type { MapPoint } from "./types";
 import { useAnchorRef, useTourAnchor } from "@/tour/tourAnchors";
 
-export function MapMarkerPreview({ item, now, position, mapSize, onClose, onOpen, onExpired }: {
+export function MapMarkerPreview({ item, now, position, mapSize, topInset, bottomInset, onClose, onOpen, onExpired }: {
   item: DiscoverItem;
   now: number;
   position: MapPoint;
   mapSize: { width: number; height: number };
+  topInset: number;
+  bottomInset: number;
   onClose: () => void;
   onOpen: () => void;
   onExpired?: () => void;
@@ -33,58 +36,47 @@ export function MapMarkerPreview({ item, now, position, mapSize, onClose, onOpen
   const title = isEvent ? item.value.title : t(`incidents.categories.${item.value.category}`);
   const live = isEvent && isHappeningNow(item.value.startAt, item.value.endAt, new Date(now));
   const address = displayAddress(item.value.address);
-  const cardWidth = Math.max(1, Math.min(350, mapSize.width - 24));
-  const aboveTop = position.y - cardHeight - 7;
-  const belowTop = position.y + 7;
-  const bottomEdge = mapSize.height - 84;
-  const fitsBelow = belowTop + cardHeight <= bottomEdge;
-  const opensAbove = aboveTop >= 8 || !fitsBelow;
-  const topLimit = Math.max(8, bottomEdge - cardHeight);
-  const top = clamp(opensAbove ? aboveTop : belowTop, 8, topLimit);
-  const left = clamp(position.x - cardWidth / 2, 8, Math.max(8, mapSize.width - cardWidth - 8));
-  const arrowLeft = clamp(position.x - left - 7, 16, Math.max(16, cardWidth - 30));
-  const arrowTop = opensAbove ? top + cardHeight - 7 : top - 7;
+  const { arrowLeft, arrowTop, ...placement } = previewPlacement(position, mapSize, cardHeight, topInset, bottomInset);
 
   return (
     <View pointerEvents="box-none" style={styles.layer}>
-      <View pointerEvents="none" style={[styles.arrow, !isEvent && styles.incidentArrow, { left: left + arrowLeft, top: arrowTop }]} />
-      <View ref={cardRef} collapsable={false} testID="tour-preview" pointerEvents="auto" onLayout={(event) => {
+      <View pointerEvents="none" style={[styles.arrow, !isEvent && styles.incidentArrow, { left: arrowLeft, top: arrowTop }]} />
+      <View ref={cardRef} collapsable={false} testID="tour-preview" pointerEvents="auto"
+        {...(Platform.OS === "web" ? { dataSet: { discoverChrome: "true" } } : {})} onLayout={(event) => {
         const nextHeight = event.nativeEvent.layout.height;
         setCardHeight((current) => current === nextHeight ? current : nextHeight);
-      }} style={[styles.card, !isEvent && styles.incidentCard, { left, top, width: cardWidth }]}>
-        {isEvent ? <View testID="event-preview-cover" style={styles.cover}><EventCoverImage uri={item.value.coverPhotoUrl} tag={item.value.tags[0]} onExpired={onExpired} /></View> : null}
-        <View style={styles.header}>
-          <Text numberOfLines={1} style={[styles.title, !isEvent && styles.incidentTitle]}>{title}</Text>
-          {live ? <Text style={styles.live}>{t("discover.now")}</Text> : null}
-          <Pressable accessibilityRole="button" accessibilityLabel={t("discover.closePreview")} onPress={onClose} style={styles.close}>
-            <Ionicons name="close" size={18} color={theme.ink} />
-          </Pressable>
-        </View>
-        {isEvent ? (
-          <>
-            <Text style={styles.meta}>{formatEventTime(item.value, t("localeCode"))}</Text>
-            {address ? <Text numberOfLines={1} style={styles.meta}>{address}</Text> : null}
-            {item.value.description ? <Text numberOfLines={2} style={styles.description}>{item.value.description}</Text> : null}
-            <Text style={styles.meta}>{attendanceCountsMessage(t, item.value)}</Text>
-            <View style={styles.tags}>
-              {item.value.tags.slice(0, 3).map((tag) => <Text key={tag} style={styles.tag}>{t(`tags.${tag}`)}</Text>)}
-            </View>
-          </>
-        ) : (
-          <>
-            <Text numberOfLines={3} style={styles.description}>{item.value.description}</Text>
-            {address ? <Text numberOfLines={1} style={styles.meta}>{address}</Text> : null}
-            <Text style={styles.meta}>{t("incidents.reportedAgo", { time: relativeTime(item.value.createdAt, i18n.language) })}</Text>
-          </>
-        )}
-        <GradientButton label={t(isEvent ? "discover.viewEvent" : "incidents.viewIncident")} onPress={onOpen} />
+      }} style={[styles.card, !isEvent && styles.incidentCard, placement]}>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+          {isEvent ? <View testID="event-preview-cover" style={styles.cover}><EventCoverImage uri={item.value.coverPhotoUrl} tag={item.value.tags[0]} onExpired={onExpired} /></View> : null}
+          <View style={styles.header}>
+            <Text numberOfLines={1} style={[styles.title, !isEvent && styles.incidentTitle]}>{title}</Text>
+            {live ? <Text style={styles.live}>{t("discover.now")}</Text> : null}
+            <Pressable accessibilityRole="button" accessibilityLabel={t("discover.closePreview")} onPress={onClose} style={styles.close}>
+              <Ionicons name="close" size={18} color={theme.ink} />
+            </Pressable>
+          </View>
+          {isEvent ? (
+            <>
+              <Text style={styles.meta}>{formatEventTime(item.value, t("localeCode"))}</Text>
+              {address ? <Text numberOfLines={1} style={styles.meta}>{address}</Text> : null}
+              {item.value.description ? <Text numberOfLines={2} style={styles.description}>{item.value.description}</Text> : null}
+              <Text style={styles.meta}>{attendanceCountsMessage(t, item.value)}</Text>
+              <View style={styles.tags}>
+                {item.value.tags.slice(0, 3).map((tag) => <Text key={tag} style={styles.tag}>{t(`tags.${tag}`)}</Text>)}
+              </View>
+            </>
+          ) : (
+            <>
+              <Text numberOfLines={3} style={styles.description}>{item.value.description}</Text>
+              {address ? <Text numberOfLines={1} style={styles.meta}>{address}</Text> : null}
+              <Text style={styles.meta}>{t("incidents.reportedAgo", { time: relativeTime(item.value.createdAt, i18n.language) })}</Text>
+            </>
+          )}
+          <GradientButton label={t(isEvent ? "discover.viewEvent" : "incidents.viewIncident")} onPress={onOpen} />
+        </ScrollView>
       </View>
     </View>
   );
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), Math.max(min, max));
 }
 
 function relativeTime(value: string, locale: string): string {
@@ -99,7 +91,9 @@ function relativeTime(value: string, locale: string): string {
 function createStyles(theme: Palette) {
   return StyleSheet.create({
     layer: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, zIndex: 3 },
-    card: { position: "absolute", padding: 14, gap: 8, backgroundColor: theme.surfaceRaised, borderRadius: 16, borderWidth: 1, borderColor: theme.line, ...theme.shadow },
+    card: { position: "absolute", overflow: "hidden", backgroundColor: theme.surfaceRaised, borderRadius: 16, borderWidth: 1, borderColor: theme.line, ...theme.shadow },
+    scroll: { flexGrow: 0, flexShrink: 1 },
+    content: { padding: 14, gap: 8 },
     arrow: { position: "absolute", width: 14, height: 14, backgroundColor: theme.surfaceRaised, borderRightWidth: 1, borderBottomWidth: 1, borderColor: theme.line, transform: [{ rotate: "45deg" }] },
     incidentCard: { backgroundColor: theme.incidentSubtle, borderColor: theme.incidentLine },
     incidentArrow: { backgroundColor: theme.incidentSubtle, borderColor: theme.incidentLine },

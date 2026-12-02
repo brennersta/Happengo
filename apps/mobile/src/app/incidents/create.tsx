@@ -30,7 +30,7 @@ export default function CreateIncidentScreen() {
   const active = useScreenActive((path) => path === "/incidents/create");
   if (!active) return null;
   return (
-    <MapPopup>
+    <MapPopup reserveTabSpace={false}>
       <CreateSignInGate message={t("incidents.errors.signIn")}>
         <CreateIncidentForm />
       </CreateSignInGate>

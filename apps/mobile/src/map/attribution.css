@@ -18,7 +18,7 @@
 .happengo-nav-inset .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group {
   position: absolute;
   right: calc(var(--happengo-nav-right, 16px) + env(safe-area-inset-right, 0px));
-  bottom: calc(var(--happengo-nav-bottom, 140px) + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--happengo-nav-bottom, 0px) + env(safe-area-inset-bottom, 0px));
   margin: 0;
 }
 
@@ -36,11 +36,13 @@
 .happengo-chrome-hidden .maplibregl-ctrl-bottom-left,
 .happengo-chrome-hidden .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group {
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
 }
 
 .happengo-chrome-hidden.happengo-nav-inset .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group {
   transform: translateX(72px);
+  transition: opacity 180ms ease, transform 180ms ease, visibility 0s linear 180ms;
 }
 
 /* Signed-out backdrop keeps the license readable above the card and tab bar. */
@@ -65,5 +67,6 @@
 
   .happengo-chrome-hidden.happengo-nav-inset .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group {
     transform: none;
+    transition: opacity 180ms linear, visibility 0s linear 180ms;
   }
 }

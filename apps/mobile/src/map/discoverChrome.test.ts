@@ -9,6 +9,9 @@ import {
   discoverSearchCollapsed,
   phoneFilterBadgeVisible,
   phoneMapChrome,
+  locateControlBottom,
+  tabBarOffset,
+  tabPillHeight,
   phoneZoomControlHeight,
   zoomNavigationInset,
 } from "./discoverChrome";
@@ -16,7 +19,7 @@ import {
 const flush = { top: 0, right: 0, bottom: 0, left: 0 };
 
 test("zoom controls sit above Locate me; the safe area is added in CSS env()", () => {
-  expect(zoomNavigationInset()).toEqual({ right: 20, bottom: 140 });
+  expect(zoomNavigationInset()).toEqual({ right: 20, bottom: locateControlBottom + 44 + 12 });
 });
 
 test("the narrow header keeps Create and the search field when they fit", () => {
@@ -31,9 +34,9 @@ test("the narrow header keeps Create and the search field when they fit", () => 
 
 test("a notched 320px width collapses the search and the Create label before they overflow", () => {
   const frame = discoverFrame(320, { top: 47, right: 0, bottom: 34, left: 0 }, false, false);
-  expect(frame.zoom.bottom).toBe(140);
+  expect(frame.zoom.bottom).toBe(locateControlBottom + 44 + 12);
   expect(frame.top === 59 || String(frame.top).includes("safe-area-inset-top")).toBe(true);
-  expect(frame.locateBottom === 118 || String(frame.locateBottom).includes("safe-area-inset-bottom")).toBe(true);
+  expect(frame.locateBottom === locateControlBottom + 34 || String(frame.locateBottom).includes("safe-area-inset-bottom")).toBe(true);
   const tight = discoverFrame(320, { top: 0, right: 59, bottom: 0, left: 59 }, false, false);
   expect(discoverSearchCollapsed(tight.contentWidth)).toBe(true);
   expect(discoverCreateLabelFits(tight.contentWidth, "+ Criar")).toBe(false);
@@ -65,7 +68,7 @@ test("the phone filter dot tracks kind and filters that differ from the default"
 test("phone floating buttons stack above zoom and clear the tab bar", () => {
   const web = phoneMapChrome(true);
   const native = phoneMapChrome(false);
-  expect(web.locateBottom).toBeGreaterThanOrEqual(84);
+  expect(web.locateBottom - (tabBarOffset + tabPillHeight)).toBe(16);
   expect(web.zoomBottom).toBe(web.locateBottom + 44 + 12);
   expect(web.createBottom).toBe(web.zoomBottom + phoneZoomControlHeight + 12);
   expect(web.toggleBottom).toBe(web.createBottom + 44 + 12);
