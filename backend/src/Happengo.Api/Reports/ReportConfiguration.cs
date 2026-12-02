@@ -37,7 +37,7 @@ public static class ReportAccess
                 LEFT JOIN comments c ON r.target_type = 'comment' AND c.id = r.target_id
                 LEFT JOIN event_photos p ON r.target_type = 'photo' AND p.id = r.target_id
                 LEFT JOIN users u ON r.target_type = 'user' AND u.id = r.target_id
-                WHERE COALESCE(e.id, i.id, c.id, p.id, u.id) IS NOT NULL
+                WHERE COALESCE(e.id, i.id, c.id, p.id, u.id) IS NOT NULL OR r.resolved_at IS NOT NULL
             ), open_items AS (
                 SELECT target_type, target_id, COUNT(*) AS open_count
                 FROM valid_reports WHERE resolved_at IS NULL AND hidden_source <> 'moderator' AND closed_at IS NULL

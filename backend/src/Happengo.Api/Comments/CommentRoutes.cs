@@ -4,6 +4,8 @@ using Happengo.Api.Identity;
 using Happengo.Api.Infrastructure;
 using Happengo.Api.Infrastructure.Auth;
 using Happengo.Api.Infrastructure.Persistence;
+using Happengo.Api.Moderation;
+using Happengo.Api.Reports;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
@@ -100,8 +102,11 @@ internal static class CommentRoutes
     {
         var viewer = viewerContext.Viewer;
         if (viewer.UserId is not Guid userId) return Problems.Unauthorized("Sign in to delete a comment.");
-        var context = await EventAccess.FindReadableAsync(db, eventId, viewer, clock.GetCurrentInstant(), shareToken, ct);
+        var now = clock.GetCurrentInstant();
+        var context = await EventAccess.FindReadableAsync(db, eventId, viewer, now, shareToken, ct);
         if (context is null) return Problems.NotFoundEvent();
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await ReportAccess.LockTargetAsync(db, ReportTargetType.Comment, commentId, ct);
         var row = await db.Comments.SingleOrDefaultAsync(comment => comment.EventId == eventId && comment.Id == commentId, ct);
         if (row is null)
         {
@@ -111,8 +116,16 @@ internal static class CommentRoutes
         {
             return Problems.Forbidden("Only the comment author or event owner can delete this comment.");
         }
+        if (await ReportAccess.ResolveAsync(db, ReportTargetType.Comment, commentId, userId, "actioned", now, ct) > 0)
+        {
+            var actor = row.AuthorUserId == userId ? "author" : "host";
+            var excerpt = string.Concat(row.Body.EnumerateRunes().Take(400).Select(rune => rune.ToString()));
+            ModerationAudit.Record(db, userId, "comment", commentId, "delete_reported_comment",
+                $"Deleted by {actor}: {excerpt}", now);
+        }
         db.Comments.Remove(row);
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return TypedResults.NoContent();
     }
 

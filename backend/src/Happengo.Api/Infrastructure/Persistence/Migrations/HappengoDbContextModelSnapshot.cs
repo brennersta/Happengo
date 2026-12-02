@@ -828,7 +828,7 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
 
                     b.ToTable("moderation_actions", null, t =>
                         {
-                            t.HasCheckConstraint("ck_moderation_actions_action", "action IN ('hide_event', 'close_incident', 'auto_hide_event', 'dismiss_reports', 'restore_event', 'suspend_user', 'unsuspend_user', 'auto_hide_comment', 'hide_comment', 'restore_comment', 'restore_photo', 'remove_photo', 'auto_hide_photo')");
+                            t.HasCheckConstraint("ck_moderation_actions_action", "action IN ('hide_event', 'close_incident', 'auto_hide_event', 'dismiss_reports', 'restore_event', 'suspend_user', 'unsuspend_user', 'auto_hide_comment', 'hide_comment', 'restore_comment', 'restore_photo', 'remove_photo', 'auto_hide_photo', 'delete_reported_comment', 'delete_reported_photo')");
 
                             t.HasCheckConstraint("ck_moderation_actions_actor", "actor_user_id IS NOT NULL OR left(action, 5) = 'auto_'");
 

@@ -425,6 +425,14 @@ async function assertSavedEventsRefresh(browser) {
       assert(await location.locator(".maplibregl-marker").count() === 0, "Create picked a pin automatically.");
       await location.getByRole("combobox").fill("Test Square");
       await location.getByRole("button", { name: "Test Square" }).click();
+      const address = location.getByRole("combobox");
+      await location.locator(".maplibregl-marker").waitFor();
+      await address.fill("");
+      await location.locator(".maplibregl-marker").waitFor({ state: "hidden" });
+      await address.fill("Test Square");
+      await location.getByRole("button", { name: "Test Square" }).click();
+      await address.fill("Test Square, 1500");
+      await location.locator(".maplibregl-marker").waitFor();
       assert(searchCenter && Math.abs(searchCenter.longitude - center.longitude) < 0.002 &&
         Math.abs(searchCenter.latitude - center.latitude) < 0.002, "Create search did not inherit the Discover camera.");
       if (!unlisted) {
@@ -437,6 +445,7 @@ async function assertSavedEventsRefresh(browser) {
       await page.getByRole("button", { name: "Create event", exact: true }).click();
       if (!unlisted) await page.getByTestId("event-photo-gallery").waitFor();
       await page.getByRole("button", { name: "Share", exact: true }).waitFor();
+      await page.getByText("Test Square, 1500", { exact: true }).waitFor();
       await page.getByRole("button", { name: "Close", exact: true }).last().click();
       await page.getByTestId("tour-tabs").waitFor();
       if (unlisted) assert(await mapMarker(title).count() === 0, "An unlisted event appeared on Discover.");
@@ -1034,6 +1043,16 @@ async function captureModerationMetrics(browser) {
   }
 }
 
+async function assertDesktopSearch(page, width, minimum, maximum = 520) {
+  const input = page.getByRole("combobox", { name: "Search for a place" });
+  const box = await input.boundingBox();
+  assert(box && box.width >= minimum - 1 && box.width <= maximum + 1,
+    `Search at ${width}px measured ${box?.width}px (expected ${minimum}–${maximum}px).`);
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    `Discover overflows horizontally at ${width}px.`);
+  console.log(`Discover search at ${width}px: ${Math.round(box.width)}px`);
+}
+
 async function run() {
   await waitForServer(base, server);
   const browser = await launchBrowser();
@@ -1083,6 +1102,14 @@ async function run() {
       await page.getByRole("button", { name: "Close filters" }).click();
     }
 
+    for (const [width, height, minimum] of [[1024, 768, 280], [1440, 900, 480]]) {
+      await openDiscover(page, width, height);
+      await assertDesktopSearch(page, width, minimum);
+      await page.getByTestId("tour-list").click();
+      await assertDesktopSearch(page, width, width === 1024 ? 240 : 280);
+      await page.getByRole("combobox", { name: "Search for a place" }).click();
+      await page.getByRole("button", { name: "Close", exact: true }).first().click();
+    }
     await openDiscover(page, 1440, 900);
     assert(await page.getByRole("radiogroup", { name: "Language" }).count() === 0, "The desktop toolbar contains a language picker.");
     await shot(page, "discover-map-1440.png");

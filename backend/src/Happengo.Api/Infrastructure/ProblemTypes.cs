@@ -10,6 +10,7 @@ public static class ProblemTypes
     public const string InvalidTags = "https://happengo.app/problems/invalid-tags";
     public const string InvalidDateRange = "https://happengo.app/problems/invalid-date-range";
     public const string InvalidEvent = "https://happengo.app/problems/invalid-event";
+    public const string PhotoNotFound = "https://happengo.app/problems/photo-not-found";
     public const string NotFound = "https://happengo.app/problems/not-found";
     public const string Unauthorized = "https://happengo.app/problems/unauthorized";
     public const string InvalidComment = "https://happengo.app/problems/invalid-comment";

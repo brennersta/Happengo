@@ -54,8 +54,10 @@ internal static class GetMyEvents
             .Where(e => (scope != "participated" && e.OwnerId == userId)
                 || (scope != "hosting" && e.OwnerId != userId
                     && myAttendanceIds.Contains(e.Id) && (e.EndAt > now || attendingIds.Contains(e.Id))))
-            .OrderBy(e => e.StartAt <= now)
-            .ThenBy(e => e.StartAt)
+            .OrderBy(e => e.EndAt <= now)
+            .ThenBy(e => e.EndAt > now ? e.StartAt : (Instant?)null)
+            .ThenByDescending(e => e.EndAt <= now ? e.EndAt : (Instant?)null)
+            .ThenBy(e => e.Id)
             .Take(EventQueries.MapResultLimit + 1)
             .ToListAsync(cancellationToken);
         var truncated = rows.Count > EventQueries.MapResultLimit;

@@ -125,6 +125,66 @@ public sealed class GetMyEventsTests(ApiFactory factory) : IntegrationTest
         }
     }
 
+    [Fact]
+    public async Task Participated_keeps_the_most_recent_past_events_when_the_page_is_truncated()
+    {
+        await factory.ResetAsync();
+        using var client = factory.CreateClient();
+        var originalId = await CreateAsync("host", "Past event seed", ApprovalMode.Open);
+        using var joined = await client.SendAsync(ApiJson.Post(
+            $"/v1/events/{originalId}/attendance", new JoinEventRequest(null), "attendee"));
+        Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
+
+        var expected = await factory.WithDb(async db =>
+        {
+            var original = await db.Events.SingleAsync(row => row.Id == originalId);
+            var attendee = await db.Users.Where(row => row.Subject == "attendee").Select(row => row.Id).SingleAsync();
+            var recent = new List<Guid>();
+            for (var index = 0; index < EventQueries.MapResultLimit; index++)
+            {
+                var id = Guid.NewGuid();
+                var start = index < 3 ? TestData.Now - Duration.FromHours(20 - index) : TestData.Now - Duration.FromDays(3);
+                var end = index < 3 ? TestData.Now - Duration.FromHours(1 + index) : TestData.Now - Duration.FromDays(2);
+                db.Events.Add(new Event
+                {
+                    Id = id,
+                    OwnerId = original.OwnerId,
+                    Title = "Past event",
+                    StartAt = start,
+                    EndAt = end,
+                    Address = original.Address,
+                    Location = original.Location,
+                    TimeZoneId = original.TimeZoneId,
+                    ShareTokenHash = System.Security.Cryptography.SHA256.HashData(id.ToByteArray()),
+                    Visibility = EventVisibility.Public,
+                    ApprovalMode = ApprovalMode.Open,
+                    Tags = [EventTag.Music],
+                    CreatedAt = start,
+                    UpdatedAt = start,
+                });
+                db.Attendances.Add(new Happengo.Api.Attendance.Attendance
+                {
+                    Id = Guid.NewGuid(),
+                    EventId = id,
+                    UserId = attendee,
+                    Status = AttendanceStatus.Attending,
+                    CreatedAt = start,
+                });
+                if (index < 3) recent.Add(id);
+            }
+            await db.SaveChangesAsync();
+            return recent;
+        });
+
+        factory.Clock.Set(TestData.Now + Duration.FromDays(1));
+        using var response = await client.SendAsync(ApiJson.Get("/v1/events/mine?scope=participated", "attendee"));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var page = (await response.Content.Read<EventMapResponse>())!;
+        Assert.True(page.Truncated);
+        Assert.Equal(EventQueries.MapResultLimit, page.Items.Count);
+        Assert.Equal(new[] { originalId }.Concat(expected), page.Items.Take(4).Select(item => item.Id));
+    }
+
     private async Task<Guid> CreateAsync(string owner, string title, ApprovalMode approvalMode)
     {
         var body = new CreateEventRequest

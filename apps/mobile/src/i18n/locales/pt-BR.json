@@ -202,6 +202,7 @@
     "filtersActive": "Filtros ativos",
     "searchNoResults": "Nenhum lugar encontrado.",
     "searchError": "A busca de endereço não está disponível. Tente novamente.",
+    "approximatePin": "Localização aproximada",
     "searchAttribution": "Search by Photon, data © OpenStreetMap contributors",
     "addressUnavailable": "Endereço indisponível",
     "kind": {
@@ -296,7 +297,7 @@
     "hours6": "6h",
     "applyWhen": "Aplicar",
     "locationTitle": "Local do evento",
-    "locationTap": "Toque no mapa para ajustar o local.",
+    "locationTap": "Busque o endereço e ajuste o texto se precisar. Toque no mapa para mover o pino.",
     "useCurrentLocation": "Usar minha localização",
     "locating": "Obtendo sua localização…",
     "locationStatus": {

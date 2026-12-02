@@ -119,6 +119,10 @@ internal static class Problems
     public static ProblemHttpResult ReportConflict() => TypedResults.Problem(
         statusCode: StatusCodes.Status409Conflict, title: "Report already submitted", detail: "You have already reported this item.", type: ProblemTypes.ReportConflict);
 
+    public static ProblemHttpResult NotFoundPhoto() => TypedResults.Problem(
+        statusCode: StatusCodes.Status404NotFound, title: "Photo not found", type: ProblemTypes.PhotoNotFound,
+        extensions: new Dictionary<string, object?> { ["code"] = "photo_not_found" });
+
     public static ProblemHttpResult NotFoundReportTarget() => TypedResults.Problem(
         statusCode: StatusCodes.Status404NotFound, title: "Not found", detail: "No reportable item exists for this request.", type: ProblemTypes.NotFound);
 
