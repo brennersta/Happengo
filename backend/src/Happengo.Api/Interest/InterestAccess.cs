@@ -5,6 +5,8 @@ namespace Happengo.Api.Interest;
 
 public static class InterestAccess
 {
+    public static Task<int> CountAsync(HappengoDbContext db, CancellationToken ct) => db.EventInterests.CountAsync(ct);
+
     public static async Task<IReadOnlyDictionary<Guid, int>> CountsAsync(
         HappengoDbContext db, Guid[] eventIds, CancellationToken ct) =>
         eventIds.Length == 0 ? new Dictionary<Guid, int>() :

@@ -12,7 +12,7 @@ namespace Happengo.Api.Comments;
 
 public sealed record CreateCommentRequest(string? Body);
 public sealed record CommentResponse(Guid Id, Guid EventId, Guid AuthorUserId, string? AuthorDisplayName,
-    string? AuthorPhotoUrl, string Body, DateTimeOffset CreatedAt, CommentPhase Phase, bool CanDelete);
+    string? AuthorPhotoUrl, string Body, DateTimeOffset CreatedAt, CommentPhase Phase, bool CanDelete, ModerationState ModerationState);
 public sealed record CommentPage(IReadOnlyList<CommentResponse> Items, string? NextCursor);
 
 internal static class CommentRoutes
@@ -37,9 +37,11 @@ internal static class CommentRoutes
         var context = await EventAccess.FindReadableAsync(db, eventId, viewer, clock.GetCurrentInstant(), shareToken, ct);
         if (context is null) return Problems.NotFoundEvent();
 
+        if (!context.CommentsEnabled && viewer.UserId != context.OwnerId) return TypedResults.Ok(new CommentPage([], null));
+
         var size = limit ?? 20;
         if (size is < 1 or > 50) return Problems.InvalidComment("The page size must be from 1 to 50.");
-        var query = db.Comments.AsNoTracking().Where(row => row.EventId == eventId);
+        var query = CommentAccess.VisibleTo(db, viewer.UserId, clock.GetCurrentInstant()).Where(row => row.EventId == eventId);
         if (cursor is not null)
         {
             if (!TryCursor(cursor, out var time, out var id)) return Problems.InvalidComment("The page cursor is invalid.");
@@ -64,6 +66,7 @@ internal static class CommentRoutes
         var now = clock.GetCurrentInstant();
         var context = await EventAccess.FindReadableAsync(db, eventId, viewer, now, shareToken, ct);
         if (context is null) return Problems.NotFoundEvent();
+        if (!context.CommentsEnabled) return Problems.ContentDisabled("comments");
         if (context.CancelledAt is not null) return Problems.EventConflict("Comments are closed on cancelled events.");
         if (context.OwnerId != userId &&
             await AttendanceAccess.GetStatusAsync(db, eventId, userId, ct) != AttendanceStatus.Attending)
@@ -115,7 +118,10 @@ internal static class CommentRoutes
 
     private static CommentResponse Map(Comment row, CommentAuthorProfile? author, Guid? viewerId, Guid ownerId) =>
         new(row.Id, row.EventId, row.AuthorUserId, author?.DisplayName, author?.PhotoUrl, row.Body,
-            row.CreatedAt.ToDateTimeOffset(), row.Phase, viewerId == row.AuthorUserId || viewerId == ownerId);
+            row.CreatedAt.ToDateTimeOffset(), row.Phase, viewerId == row.AuthorUserId || viewerId == ownerId,
+            viewerId == row.AuthorUserId && row.HiddenAt is not null
+                ? row.HideSource == "auto_reports" ? ModerationState.UnderReview : ModerationState.Hidden
+                : ModerationState.None);
 
     private static string Cursor(Comment row)
     {

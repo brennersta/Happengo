@@ -1,3 +1,5 @@
+using Happengo.Api.Attendance;
+using Happengo.Api.Media;
 using Happengo.Api.Infrastructure.Persistence;
 using Happengo.Api.Infrastructure.Auth;
 using Microsoft.EntityFrameworkCore;
@@ -15,9 +17,9 @@ public sealed record EventAttendanceContext(
     bool IsInvited,
     bool ShareTokenMatches);
 
-public sealed record EventModerationSummary(Guid Id, string Title, string? Description, string Address, bool IsHidden, string? HiddenSource);
+public sealed record EventModerationSummary(Guid Id, Guid OwnerId, string Title, string? Description, string Address, bool IsHidden, string? HiddenSource);
 
-public sealed record ReadableEventContext(Guid OwnerId, Instant StartAt, Instant EndAt, Instant? CancelledAt);
+public sealed record ReadableEventContext(Guid OwnerId, Instant StartAt, Instant EndAt, Instant? CancelledAt, bool PhotosEnabled, bool CommentsEnabled);
 
 public static class EventAccess
 {
@@ -25,6 +27,18 @@ public static class EventAccess
     // transitions for the same event cannot race.
     public static Task LockForUpdateAsync(HappengoDbContext db, Guid eventId, CancellationToken ct) =>
         db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM events WHERE id = {eventId} FOR UPDATE", ct);
+
+    public static Task<Guid?> FindOwnerAsync(HappengoDbContext db, Guid eventId, CancellationToken ct) =>
+        db.Events.Where(row => row.Id == eventId).Select(row => (Guid?)row.OwnerId).SingleOrDefaultAsync(ct);
+
+    public static async Task<EventResponse?> PhotoMutationResponseAsync(HappengoDbContext db, Guid eventId, Guid userId,
+        Instant now, IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken ct)
+    {
+        var row = await db.Events.AsNoTracking().SingleOrDefaultAsync(item => item.Id == eventId, ct);
+        if (row is null) return null;
+        var counts = await AttendanceAccess.AttendingCountsAsync(db, [eventId], ct);
+        return (await new[] { row }.ToResponsesAsync(db, userId, now, counts, storage, loggerFactory, ct))[0];
+    }
 
     public static async Task<ReadableEventContext?> FindReadableAsync(
         HappengoDbContext db, Guid eventId, Viewer viewer, Instant now, string? shareToken,
@@ -38,10 +52,10 @@ public static class EventAccess
             return context;
         }
 
-        return await Project(events.VisibleByShareToken(canonical, now)).SingleOrDefaultAsync(cancellationToken);
+        return await Project(events.VisibleByShareToken(db, canonical, now)).SingleOrDefaultAsync(cancellationToken);
 
         static IQueryable<ReadableEventContext> Project(IQueryable<Event> query) =>
-            query.Select(row => new ReadableEventContext(row.OwnerId, row.StartAt, row.EndAt, row.CancelledAt));
+            query.Select(row => new ReadableEventContext(row.OwnerId, row.StartAt, row.EndAt, row.CancelledAt, row.PhotosEnabled, row.CommentsEnabled));
     }
 
     public static async Task<IReadOnlyList<EventModerationSummary>> GetModerationSummariesAsync(
@@ -49,7 +63,7 @@ public static class EventAccess
         IReadOnlyCollection<Guid> eventIds,
         CancellationToken cancellationToken) =>
         await db.Events.AsNoTracking().Where(row => eventIds.Contains(row.Id))
-            .Select(row => new EventModerationSummary(row.Id, row.Title, row.Description, row.Address, row.HiddenAt != null, row.HideSource))
+            .Select(row => new EventModerationSummary(row.Id, row.OwnerId, row.Title, row.Description, row.Address, row.HiddenAt != null, row.HideSource))
             .ToListAsync(cancellationToken);
 
     public static async Task<bool> HideAsync(
@@ -106,6 +120,7 @@ public static class EventAccess
         Guid eventId,
         Guid userId,
         string? shareToken,
+        Instant now,
         CancellationToken cancellationToken)
     {
         // Compare the hash only.
@@ -117,7 +132,7 @@ public static class EventAccess
 
         var compareHash = tokenHash is not null;
         var hash = tokenHash ?? [];
-        return db.Events.AsNoTracking()
+        return db.Events.AsNoTracking().WithVisibleModeration(db, new Viewer(userId), now)
             .Where(e => e.Id == eventId)
             .Select(e => new EventAttendanceContext(
                 e.OwnerId,

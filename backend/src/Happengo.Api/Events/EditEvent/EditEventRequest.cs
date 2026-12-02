@@ -15,6 +15,10 @@ public sealed record EditEventRequest
     [Required]
     public DateTimeOffset? EndAt { get; init; }
 
+    public bool? PhotosEnabled { get; init; }
+
+    public bool? CommentsEnabled { get; init; }
+
     [Required]
     public string? TimeZoneId { get; init; }
 

@@ -95,6 +95,19 @@ internal static class Problems
     public static ProblemHttpResult InvalidReport(string detail) => TypedResults.Problem(
         statusCode: StatusCodes.Status400BadRequest, title: "Invalid report", detail: detail, type: ProblemTypes.InvalidReport);
 
+    public static ProblemHttpResult ContentDisabled(string content) =>
+        TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: $"{content} are disabled for this event",
+            type: $"https://happengo.app/problems/{content}-disabled",
+            extensions: new Dictionary<string, object?> { ["code"] = $"{content}_disabled" });
+
+    public static ProblemHttpResult AccountSuspended(DateTimeOffset? until) =>
+        TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Account suspended",
+            type: ProblemTypes.AccountSuspended, extensions: new Dictionary<string, object?>
+            {
+                ["code"] = "account_suspended",
+                ["suspendedUntil"] = until,
+            });
+
     public static ProblemHttpResult OwnContent() =>
         TypedResults.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Cannot report your own content",
             type: ProblemTypes.OwnContent, extensions: new Dictionary<string, object?> { ["code"] = "own_content" });

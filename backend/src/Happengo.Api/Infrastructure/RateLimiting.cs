@@ -5,6 +5,7 @@ namespace Happengo.Api.Infrastructure;
 
 public static class RateLimitPolicies
 {
+    public const string AdminReads = "admin-reads";
     public const string Writes = "writes";
     public const string Auth = "auth";
     public const string Uploads = "uploads";
@@ -16,9 +17,10 @@ internal static class RateLimiting
 {
     public static void AddHappengoRateLimiter(this IServiceCollection services, IConfiguration configuration)
     {
+        var adminReads = ReadPolicy(configuration, "AdminReads", permitLimit: 30, windowSeconds: 60);
         var writes = ReadPolicy(configuration, "Writes", permitLimit: 30, windowSeconds: 60);
         var auth = ReadPolicy(configuration, "Auth", permitLimit: 20, windowSeconds: 60);
-        var uploads = ReadPolicy(configuration, "Uploads", permitLimit: 30, windowSeconds: 60);
+        var uploads = ReadPolicy(configuration, "Uploads", permitLimit: 60, windowSeconds: 60);
         var mapReads = ReadPolicy(configuration, "MapReads", permitLimit: 120, windowSeconds: 60);
         var shareReads = ReadPolicy(configuration, "ShareReads", permitLimit: 30, windowSeconds: 60);
 
@@ -29,6 +31,8 @@ internal static class RateLimiting
             {
                 var http = context.HttpContext;
                 http.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retry))
+                    http.Response.Headers.RetryAfter = Math.Ceiling(retry.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture);
                 await http.Response.WriteAsJsonAsync(
                     new ProblemDetails
                     {
@@ -42,6 +46,7 @@ internal static class RateLimiting
                     cancellationToken);
             };
 
+            options.AddPolicy(RateLimitPolicies.AdminReads, http => Partition(http, RateLimitPolicies.AdminReads, adminReads));
             options.AddPolicy(RateLimitPolicies.Writes, http => Partition(http, RateLimitPolicies.Writes, writes));
             options.AddPolicy(RateLimitPolicies.Auth, http => Partition(http, RateLimitPolicies.Auth, auth));
             options.AddPolicy(RateLimitPolicies.Uploads, http => Partition(http, RateLimitPolicies.Uploads, uploads));

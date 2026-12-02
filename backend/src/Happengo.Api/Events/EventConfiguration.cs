@@ -24,12 +24,15 @@ internal sealed class EventConfiguration : IEntityTypeConfiguration<Event>
         builder.Property(e => e.Description).HasMaxLength(4000);
         builder.Property(e => e.TimeZoneId).HasMaxLength(64).IsRequired();
         builder.Property(e => e.Address).HasMaxLength(500).IsRequired();
+        builder.Property(e => e.PhotosEnabled).HasDefaultValue(true);
+        builder.Property(e => e.CommentsEnabled).HasDefaultValue(true);
         builder.Property(e => e.HideSource).HasMaxLength(16);
         builder.Property(e => e.HideReason).HasColumnName("hide_reason").HasMaxLength(500);
         builder.Property(e => e.OwnerShareToken).HasMaxLength(22);
         builder.Property(e => e.ShareTokenHash)
             .HasColumnType("bytea")
             .IsRequired();
+        // Legacy covers are copied to event_photos. Keep this column for one release.
         builder.Property(e => e.CoverBlobName).HasMaxLength(1024);
         builder.Property(e => e.CancelledAt).HasColumnName("cancelled_at");
         builder.Property(e => e.HiddenAt).HasColumnName("hidden_at");

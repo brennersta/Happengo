@@ -89,6 +89,42 @@ public sealed class GetMyEventsTests(ApiFactory factory) : IntegrationTest
         Assert.DoesNotContain(mapPage!.Items, item => item.Id == owned);
     }
 
+    [Fact]
+    public async Task Hosted_and_participated_scopes_keep_their_own_events_and_past_attendance()
+    {
+        await factory.ResetAsync();
+        using var client = factory.CreateClient();
+        var owned = await CreateAsync("caller", "Hosted", ApprovalMode.Open);
+        var attended = await CreateAsync("host", "Attended", ApprovalMode.Open);
+        var requested = await CreateAsync("approval", "Requested", ApprovalMode.Approval);
+        foreach (var id in new[] { attended, requested })
+        {
+            using var joined = await client.SendAsync(ApiJson.Post(
+                $"/v1/events/{id}/attendance", new JoinEventRequest(null), "caller"));
+            Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
+        }
+        using var invalid = await client.SendAsync(ApiJson.Get("/v1/events/mine?scope=unknown", "caller"));
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        Assert.Equal([owned], (await Scope("hosting")).Select(row => row.Id));
+        var participated = await Scope("participated");
+        Assert.Equal(2, participated.Count);
+        Assert.Contains(participated, item => item.Id == attended && item.MyAttendanceStatus == AttendanceStatus.Attending);
+        Assert.Contains(participated, item => item.Id == requested && item.MyAttendanceStatus == AttendanceStatus.Requested);
+
+        factory.Clock.Set(TestData.Now + Duration.FromDays(3));
+        Assert.Equal([owned], (await Scope("hosting")).Select(row => row.Id));
+        var past = Assert.Single(await Scope("participated"));
+        Assert.Equal(attended, past.Id);
+        Assert.False(past.CanUploadPhotos);
+
+        async Task<IReadOnlyList<EventResponse>> Scope(string scope)
+        {
+            using var response = await client.SendAsync(ApiJson.Get($"/v1/events/mine?scope={scope}", "caller"));
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return (await response.Content.Read<EventMapResponse>())!.Items;
+        }
+    }
+
     private async Task<Guid> CreateAsync(string owner, string title, ApprovalMode approvalMode)
     {
         var body = new CreateEventRequest

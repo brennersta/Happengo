@@ -524,17 +524,16 @@ Result: Jest 22 suites / 69 tests passed; typecheck passed. The existing ignored
 ### Scope
 
 - No infrastructure, deployment, Azure, or Terraform changes. No existing migration was modified.
-## Reports and moderation — 2026-11-25
+## Reports and moderation — updated 2026-12-02
 
-### Implemented
+- Reports target events, incidents, comments, photos and context-qualified users. Each account can report a target once and may file five reports in a rolling day. Three open reports auto-hide events, comments and photos. Incidents and users go to priority review without automatic action.
+- Moderators can dismiss and restore content, confirm hides, close incidents, remove photos and suspend or unsuspend users. Dismissing or actioning resolves open reports. Queue views and the in-app badge use open counts. Reports about moderators count, but moderator accounts cannot be suspended.
+- Viewer middleware blocks suspended users' writes apart from authorized deletes and profile settings. Moderation routes enforce moderator access. Read-time visibility hides their public and unlisted events, comments and photos as described in ADR 0014.
+- Signed-in activity writes `last_seen_at` at most once in five minutes. Admin stats expose aggregate counts only. The 15-minute window is Online now. Five-minute activity is approximate and can undercount by up to five minutes.
+- The gallery accepts API uploads from the host and attending users until 24 hours after the event. The server re-encodes full JPEGs and thumbnails. Old covers migrate to the first gallery slot, and only the first visible photo is returned in list and map responses. The old direct cover-upload flow below is historical.
+- Hosts can hide photos and comments and later restore them using event settings. My Events offers Created and Participated using `scope=hosting|participated`; the unscoped endpoint retains the mixed list and past attendees can return to galleries.
 
-- Added `POST /v1/reports` for authenticated reports on visible, non-cancelled events and active incidents. Reasons are fixed to `inappropriate_content`, `spam_scam`, `fake_misleading`, and `harassment_unsafe`. A unique database index and transaction advisory lock enforce one report per user and target. Three unique reports set `priorityReview`; content is never hidden automatically.
-- Added `Moderation:ModeratorUserIds` configuration matching identity-provider `sub` values. `users.is_moderator` is synced on sign-in; there is no role-grant API. `GET /v1/me` exposes the moderator flag for app navigation.
-- Added moderator-only queue, incident-close and event-hide routes. Anonymous requests return 401 ProblemDetails; non-moderators return 404 ProblemDetails. Queue order is priority flag first, then latest report.
-- Successful moderation updates and `moderation_actions` audit rows are committed in one database transaction. The supplied reason is stored in the audit record; the event hide reason is also stored on the event. Incident close_reason retains the constrained `moderator` value.
-- `events.hidden_at` and `hide_reason` are persisted. The shared `VisibleTo` query keeps a hidden event visible to its owner and hides it from all other viewers.
-- Added report controls to event and incident detail, moderator queue screen and profile link, en/pt-BR strings and mock endpoints/sample queue data.
-- Added `docs/features/reviews/0021-reports-moderation.md`.
+### Original report implementation verification — 2026-11-25
 
 ### Commands run and results
 

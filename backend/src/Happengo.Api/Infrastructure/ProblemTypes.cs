@@ -22,6 +22,7 @@ public static class ProblemTypes
     public const string IncidentConflict = "https://happengo.app/problems/incident-conflict";
     public const string IncidentRateLimited = "https://happengo.app/problems/incident-rate-limited";
     public const string InvalidReport = "https://happengo.app/problems/invalid-report";
+    public const string AccountSuspended = "https://happengo.app/problems/account-suspended";
     public const string OwnContent = "https://happengo.app/problems/own-content";
     public const string ReportRateLimited = "https://happengo.app/problems/report-rate-limited";
     public const string ReportConflict = "https://happengo.app/problems/report-conflict";

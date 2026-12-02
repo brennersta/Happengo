@@ -76,6 +76,15 @@ internal static class AttendanceRoutes
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        attendance.MapDelete("", Cancel)
+            .AllowAnonymous()
+            .WithName("DeleteMyEventAttendance")
+            .WithSummary("Cancel the caller's own attendance.")
+            .Produces<AttendanceResponse>()
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         return group;
     }
 
@@ -94,7 +103,7 @@ internal static class AttendanceRoutes
 
         var now = clock.GetCurrentInstant();
         var context = await EventAccess.FindAttendanceContextAsync(
-            db, eventId, userId, request.ShareToken, cancellationToken);
+            db, eventId, userId, request.ShareToken, now, cancellationToken);
         if (context is null || !await CanAttendAsync(db, context, userId, eventId, now, cancellationToken))
         {
             return Problems.NotFoundEvent();
@@ -161,7 +170,7 @@ internal static class AttendanceRoutes
         }
 
         var now = clock.GetCurrentInstant();
-        var context = await EventAccess.FindAttendanceContextAsync(db, eventId, userId, shareToken, cancellationToken);
+        var context = await EventAccess.FindAttendanceContextAsync(db, eventId, userId, shareToken, now, cancellationToken);
         if (context is null || !await CanAttendAsync(db, context, userId, eventId, now, cancellationToken) && context.OwnerId != userId)
         {
             return Problems.NotFoundEvent();
@@ -203,7 +212,7 @@ internal static class AttendanceRoutes
             return Problems.Unauthorized("A valid user identity is required to manage attendance requests.");
         }
 
-        var context = await EventAccess.FindAttendanceContextAsync(db, eventId, ownerId, null, cancellationToken);
+        var context = await EventAccess.FindAttendanceContextAsync(db, eventId, ownerId, null, clock.GetCurrentInstant(), cancellationToken);
         if (context is null || context.OwnerId != ownerId)
         {
             return Problems.NotFoundEvent();

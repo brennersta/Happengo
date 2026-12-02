@@ -111,7 +111,7 @@ internal static class GetEventsInBounds
         }
 
         var counts = await AttendanceAccess.AttendingCountsAsync(db, rows.Select(e => e.Id).ToArray(), cancellationToken);
-        var items = await rows.ToResponsesAsync(db, viewer.UserId, now, counts, storage, loggerFactory, cancellationToken);
+        var items = await rows.ToResponsesAsync(db, viewer.UserId, now, counts, storage, loggerFactory, cancellationToken, firstPhotoOnly: true);
 
         return TypedResults.Ok(new EventMapResponse(items, EventQueries.MapResultLimit, truncated));
     }

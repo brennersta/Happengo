@@ -1,3 +1,4 @@
+import { demoRole, demoPhotoNow, demoSuspended } from "./demoRole";
 import type { components } from "@happengo/api-client";
 import { hasEnded, isHappeningNow } from "../events/liveState";
 import { discoverDateWindow } from "../events/discoverFilters";
@@ -41,6 +42,15 @@ function createFixtures(now: Date): EventResponse[] {
     interestedCount: 0,
     isInterested: false,
     moderationState: "none" as const,
+    photosEnabled: true,
+    commentsEnabled: true,
+    hostUserId: null,
+    hostDisplayName: null,
+    photos: [],
+    photoCount: 0,
+    canUploadPhotos: false,
+    photoUploadsClosesAt: null,
+    myAttendanceStatus: null,
     friendsGoing: null,
     coverPhotoUrl: null,
     invitedFriendTags: null,
@@ -149,6 +159,22 @@ function createFixtures(now: Date): EventResponse[] {
 }
 
 const fixtures = createFixtures(new Date());
+const recapId = "demo-past-attended";
+const demoPhotoFixtures: EventResponse["photos"] = Array.from({ length: 10 }, (_, index) => ({
+  id: `fixture-photo-${index + 1}`, url: "/icon-512.png", thumbUrl: "/icon-512.png",
+  width: 512, height: 512, moderationState: "none", uploadedByUserId: "demo-host",
+  uploadedByDisplayName: "Demo Host", canDelete: false, uploadedAt: new Date().toISOString(),
+}));
+const recapStart = new Date(Date.now() - 3 * 3_600_000).toISOString();
+const recapEnd = new Date(Date.now() - 2 * 3_600_000).toISOString();
+const recapSeed = fixtures[0];
+if (recapSeed) {
+  fixtures.push({ ...recapSeed, id: recapId, title: "Harbour photo recap", isOwner: false, startAt: recapStart,
+    endAt: recapEnd, photos: demoPhotoFixtures.slice(0, 3) });
+  fixtures.push({ ...recapSeed, id: "demo-past-hosted", title: "Hosted photo recap", isOwner: true, startAt: recapStart,
+    endAt: recapEnd, photos: [] });
+  recapSeed.photos = demoPhotoFixtures;
+}
 const demoEvents: EventResponse[] = [];
 const attendance = new Map<string, AttendanceStatus>();
 const pendingUsers = new Map<string, PendingAttendanceRequest[]>();
@@ -167,6 +193,7 @@ function seedFixtureRelations(): void {
     requestedAt: new Date(Date.now() - 12 * 60_000).toISOString(),
   }]);
   attendance.set(attendanceKey(picnicEventId), "attending");
+  attendance.set(attendanceKey(recapId), "attending");
   shareTokens.set(unlistedEventId, "demo-unlisted-token");
 }
 
@@ -200,6 +227,15 @@ export function createDemoEvent(request: CreateEventRequest, now = new Date()): 
     interestedCount: 0,
     isInterested: false,
     moderationState: "none" as const,
+    photosEnabled: request.photosEnabled ?? true,
+    commentsEnabled: request.commentsEnabled ?? true,
+    hostUserId: "demo-user",
+    hostDisplayName: "Demo User",
+    photos: [],
+    photoCount: 0,
+    canUploadPhotos: true,
+    myAttendanceStatus: "attending",
+    photoUploadsClosesAt: new Date(Date.parse(request.endAt) + 24 * 3_600_000).toISOString(),
     friendsGoing: null,
     coverPhotoUrl: null,
     invitedFriendTags: request.visibility === "friends_only" ? [...(request.invitedFriendTags ?? [])] : [],
@@ -220,7 +256,7 @@ export function createDemoEvent(request: CreateEventRequest, now = new Date()): 
     }]);
     attendance.set(attendanceKey(id, demoPendingRequesterId), "requested");
   }
-  return event;
+  return publish(event, now);
 }
 
 export function resetDemoEvents(): void {
@@ -317,6 +353,8 @@ export function editDemoEvent(eventId: string, request: EditEventRequest, now = 
     || !request.tags?.length
   ) return null;
   Object.assign(event, {
+    photosEnabled: request.photosEnabled ?? event.photosEnabled,
+    commentsEnabled: request.commentsEnabled ?? event.commentsEnabled,
     title: request.title,
     description: request.description ?? null,
     startAt: request.startAt,
@@ -378,27 +416,90 @@ function updateDemoAttendingCount(eventId: string, attendingCount: number): void
   }
 }
 
-export function setDemoEventCover(id: string, coverPhotoUrl: string | null): EventResponse | null {
-  const event = [...demoEvents, ...fixtures].find((item) => item.id === id && item.isOwner);
-  if (!event || event.cancelledAt || hasEnded(event.endAt, new Date())) return null;
-  event.coverPhotoUrl = coverPhotoUrl;
-  return getEvent(id);
+function storedEvent(id: string) {
+  return [...demoEvents, ...fixtures].find((item) => item.id === id);
+}
+
+function viewerOwns(event: EventResponse) {
+  const role = demoRole();
+  return role === "host" ? true : role && role !== "moderator" ? false : event.isOwner;
+}
+
+function participates(event: EventResponse) {
+  const role = demoRole();
+  return viewerOwns(event) || role === "attending" || ((!role || role === "moderator") && attendance.get(attendanceKey(event.id)) === "attending");
+}
+
+export function changeDemoSettings(id: string, value: { photosEnabled: boolean; commentsEnabled: boolean }) {
+  const event = storedEvent(id);
+  if (!event || !viewerOwns(event) || event.cancelledAt) return null;
+  Object.assign(event, value);
+  return publish(event, new Date());
+}
+
+export function addDemoPhoto(id: string, file: Blob | null, shareToken?: string) {
+  const event = storedEvent(id);
+  const now = new Date();
+  const fail = (status: number, code: string) => ({ status, code, data: null } as const);
+  if (demoRole() === "signed-out") return fail(401, "unauthorized");
+  if (!event || !(getEvent(id) || (shareToken && getSharedDemoEvent(shareToken)?.id === id))) return fail(404, "not_found");
+  if (!participates(event)) return fail(403, "not_participant");
+  if (demoSuspended()) return fail(403, "account_suspended");
+  if (!event.photosEnabled) return fail(409, "photos_disabled");
+  if (event.cancelledAt) return fail(409, "event_cancelled");
+  if (demoPhotoNow(now).getTime() > Date.parse(event.endAt) + 24 * 3_600_000) return fail(409, "upload_window_closed");
+  if (event.photos.length >= 10) return fail(409, "photo_limit");
+  if (!file || file.size === 0 || file.size > 5 * 1024 * 1024) return fail(400, "invalid_photo");
+  const url = URL.createObjectURL(file);
+  event.photos = [...event.photos, {
+    id: `demo-photo-${nextDemoId++}`, url, thumbUrl: url, width: null, height: null,
+    moderationState: "none", uploadedByUserId: demoRole() === "attending" ? "demo-attendee" : "demo-user",
+    uploadedByDisplayName: demoRole() === "attending" ? "Demo Attendee" : "Demo User",
+    uploadedAt: now.toISOString(), canDelete: true,
+  }];
+  return { status: 201, code: null, data: publish(event, now) };
+}
+
+export function removeDemoPhoto(id: string, photoId: string) {
+  const event = storedEvent(id);
+  const photo = event?.photos.find((item) => item.id === photoId);
+  const user = demoRole() === "attending" ? "demo-attendee" : demoRole() && demoRole() !== "host" && demoRole() !== "moderator" ? "" : "demo-user";
+  if (!event || !photo || (!viewerOwns(event) && photo.uploadedByUserId !== user)) return null;
+  event.photos = event.photos.filter((item) => item.id !== photoId);
+  if (photo.url.startsWith("blob:")) URL.revokeObjectURL(photo.url);
+  return publish(event, new Date());
 }
 
 export function getEvent(id: string, now = new Date()): EventResponse | null {
   const event = [...demoEvents, ...fixtures].find((item) => item.id === id);
-  if (!event || (event.visibility !== "public" && !event.isOwner)) return null;
+  if (!event || (event.visibility !== "public" && !viewerOwns(event))) return null;
   const attending = attendance.get(attendanceKey(event.id)) === "attending";
-  if (hasEnded(event.endAt, now) && !event.isOwner && !attending) return null;
+  if (hasEnded(event.endAt, now) && !viewerOwns(event) && !attending && !participates(event)) return null;
   return publish(event, now);
 }
 
-function publish(event: EventResponse, now: Date): EventResponse {
+function publish(event: EventResponse, now: Date, firstOnly = false): EventResponse {
   const { shareToken: _shareToken, invitedFriendTags, ...rest } = event;
+  const isOwner = viewerOwns(event);
+  const user = demoRole() === "attending" ? "demo-attendee" : demoRole() && demoRole() !== "host" && demoRole() !== "moderator" ? "" : "demo-user";
+  const photos = event.photosEnabled || isOwner ? event.photos
+    .filter((photo) => isOwner || photo.uploadedByUserId === user || photo.moderationState === "none")
+    .map((photo) => ({ ...photo, canDelete: isOwner || photo.uploadedByUserId === user })) : [];
+  const closesAt = event.cancelledAt ? null : new Date(Date.parse(event.endAt) + 24 * 3_600_000).toISOString();
   return {
     ...rest,
+    isOwner,
+    hostUserId: event.hostUserId ?? (event.isOwner ? "demo-user" : "demo-host"),
+    hostDisplayName: event.hostDisplayName ?? (event.isOwner ? "Demo User" : "Demo Host"),
     happeningNow: isHappeningNow(event.startAt, event.endAt, now),
-    invitedFriendTags: event.isOwner ? invitedFriendTags ?? [] : null,
+    invitedFriendTags: isOwner ? invitedFriendTags ?? [] : null,
+    photos: firstOnly ? photos.slice(0, 1) : photos,
+    photoCount: photos.length,
+    coverPhotoUrl: photos[0]?.thumbUrl ?? null,
+    canUploadPhotos: participates(event) && event.photosEnabled && closesAt !== null
+      && demoPhotoNow(now).getTime() <= Date.parse(closesAt) && event.photos.length < 10 && !demoSuspended(),
+    photoUploadsClosesAt: closesAt,
+    myAttendanceStatus: attendance.get(attendanceKey(event.id)) ?? null,
   };
 }
 
@@ -444,20 +545,21 @@ export function listEvents(bbox: string | null, now = new Date(), filters: DemoL
         event.latitude >= minLat &&
         event.latitude <= maxLat,
     )
-    .map((event) => publish(event, now));
+    .map((event) => publish(event, now, true));
   return { items, limit: mapResultLimit, truncated: false };
 }
 
 /** Events the demo user owns or is attending, plus requests that have not ended. */
-export function listMyEvents(now = new Date()): EventMapResponse {
+export function listMyEvents(now = new Date(), scope?: string | null): EventMapResponse {
   const items = [...demoEvents, ...fixtures]
     .filter((event) => {
-      if (event.isOwner) return true;
+      if (viewerOwns(event)) return scope !== "participated";
+      if (scope === "hosting") return false;
       const status = attendance.get(attendanceKey(event.id));
       if (status === "attending") return true;
       return status === "requested" && !hasEnded(event.endAt, now);
     })
-    .map((event) => publish(event, now))
+    .map((event) => publish(event, now, true))
     .sort((a, b) => Number(Date.parse(a.startAt) <= now.getTime()) - Number(Date.parse(b.startAt) <= now.getTime())
       || Date.parse(a.startAt) - Date.parse(b.startAt));
   return { items, limit: mapResultLimit, truncated: false };
@@ -487,8 +589,12 @@ export function demoCommentResponse(method: string, url: URL, eventId: string, c
   const token = url.searchParams.get("shareToken");
   const event = readableDemoEvent(eventId, token);
   if (!event) return { status: 404 };
-  const existing = demoComments.get(eventId) ?? (eventId === "demo-event-1" ? [{
-    id: "demo-comment-1", eventId, authorUserId: "demo-comment-author", authorDisplayName: "Ana",
+  if (!event.commentsEnabled && method === "GET" && !event.isOwner) {
+    return { status: 200, data: { items: [], nextCursor: null } };
+  }
+  if (!event.commentsEnabled && method === "POST") return { status: 409, data: null, code: "comments_disabled" };
+  const existing = demoComments.get(eventId) ?? (eventId === liveEventId ? [{
+    id: "demo-comment-1", eventId, authorUserId: "demo-comment-author", moderationState: "none", authorDisplayName: "Ana",
     authorPhotoUrl: null, body: "See you there!", createdAt: event.startAt, phase: "during" as const, canDelete: false,
   }] : []);
   if (method === "GET") {
@@ -513,7 +619,7 @@ export function demoCommentResponse(method: string, url: URL, eventId: string, c
   const createdAt = new Date().toISOString();
   const comment: DemoComment = {
     id: globalThis.crypto?.randomUUID?.() ?? `demo-comment-${Date.now()}-${Math.random()}`,
-    eventId, authorUserId: "demo-viewer", authorDisplayName: "Demo", authorPhotoUrl: null, body, createdAt,
+    eventId, authorUserId: "demo-user", moderationState: "none", authorDisplayName: "Demo", authorPhotoUrl: null, body, createdAt,
     phase: createdAt < event.startAt ? "before" : createdAt < event.endAt ? "during" : "after",
     canDelete: true,
   };

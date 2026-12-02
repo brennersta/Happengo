@@ -10,6 +10,7 @@ internal sealed class Report
     public ReportTargetType TargetType { get; set; }
     public Guid TargetId { get; set; }
     public ReportReason Reason { get; set; }
+    public Guid? ContextEventId { get; set; }
     public Instant? ResolvedAt { get; set; }
     public string? Resolution { get; set; }
     public Guid? ResolvedBy { get; set; }
@@ -20,6 +21,9 @@ public enum ReportTargetType
 {
     [JsonStringEnumMemberName("event")] Event,
     [JsonStringEnumMemberName("incident")] Incident,
+    [JsonStringEnumMemberName("comment")] Comment,
+    [JsonStringEnumMemberName("photo")] Photo,
+    [JsonStringEnumMemberName("user")] User,
 }
 
 public enum ReportReason

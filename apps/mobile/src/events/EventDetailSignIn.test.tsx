@@ -8,6 +8,7 @@ import { GradientButton } from "@/theme/ui";
 
 const mockNavigate = jest.fn();
 jest.mock("expo-router", () => ({
+  usePreventRemove: jest.fn(),
   useRouter: () => ({ push: mockNavigate, replace: mockNavigate, back: mockNavigate }),
   usePathname: () => "/events/example",
   useLocalSearchParams: () => ({ id: "example" }),

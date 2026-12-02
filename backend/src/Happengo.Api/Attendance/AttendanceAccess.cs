@@ -12,6 +12,16 @@ namespace Happengo.Api.Attendance;
 /// </summary>
 public static class AttendanceAccess
 {
+    public static Task<int> CountAttendingAsync(HappengoDbContext db, CancellationToken ct) =>
+        db.Attendances.CountAsync(row => row.Status == AttendanceStatus.Attending, ct);
+
+    public static Task<Dictionary<Guid, AttendanceStatus>> StatusesAsync(HappengoDbContext db, Guid[] eventIds, Guid userId, CancellationToken ct) =>
+        db.Attendances.AsNoTracking().Where(row => row.UserId == userId && eventIds.Contains(row.EventId))
+            .ToDictionaryAsync(row => row.EventId, row => row.Status, ct);
+
+    public static Task<bool> IsAttendingAsync(HappengoDbContext db, Guid eventId, Guid userId, CancellationToken ct) =>
+        EventIdsAttendedBy(db, userId).ContainsAsync(eventId, ct);
+
     public static async Task<AttendanceStatus?> GetStatusAsync(
         HappengoDbContext db,
         Guid eventId,

@@ -1,3 +1,4 @@
+import { SuspendedBanner } from "@/auth/SuspendedBanner";
 import { moderationSummaryQuery } from "@/reports/moderationSummaryQuery";
 import { GradientButton } from "@/theme/ui";
 import { useState } from "react";
@@ -128,11 +129,13 @@ export default function ProfileScreen() {
                 {updateAttendanceSharing.isError ? (
                   <Text accessibilityRole="alert" style={styles.error}>{t("profile.shareAttendanceError")}</Text>
                 ) : null}
+                <SuspendedBanner suspension={profile.data.isSuspended ? { until: profile.data.suspendedUntil } : null} />
                 {profile.data.isModerator ? <Pressable accessibilityRole="button" accessibilityLabel={priority ? t("moderation.priorityLabel", { count: priority }) : t("moderation.title")}
                   onPress={() => router.push("/moderation" as never)} style={styles.actionButton}>
                   <Text style={styles.actionText}>{t("moderation.title")}</Text>
                   {priority > 0 ? <Text style={styles.badge}>{priority > 9 ? "9+" : priority}</Text> : null}
                 </Pressable> : null}
+                {profile.data.isModerator ? <GradientButton label={t("adminStats.title")} onPress={() => router.push("/admin-stats" as never)} /> : null}
               </>
             ) : null}
             <LanguageSwitch />

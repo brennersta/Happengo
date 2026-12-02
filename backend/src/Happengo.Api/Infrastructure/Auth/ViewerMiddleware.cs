@@ -20,7 +20,7 @@ internal sealed class ViewerMiddleware(RequestDelegate next)
             var subject = context.User.FindFirst("sub")?.Value;
             if (!string.IsNullOrWhiteSpace(issuer) && !string.IsNullOrWhiteSpace(subject))
             {
-                var userId = await UserDirectory.GetOrCreateAsync(
+                var user = await UserDirectory.GetOrCreateAsync(
                     db,
                     issuer,
                     subject,
@@ -33,7 +33,17 @@ internal sealed class ViewerMiddleware(RequestDelegate next)
                     clock.GetCurrentInstant(),
                     logger,
                     context.RequestAborted);
-                viewer.SignIn(userId);
+                viewer.SignIn(user.Id);
+                var method = context.Request.Method;
+                if (user.IsSuspended && !user.IsModerator
+                    && !HttpMethods.IsGet(method) && !HttpMethods.IsHead(method) && !HttpMethods.IsOptions(method)
+                    && !context.Request.Path.StartsWithSegments("/v1/moderation")
+                    && !HttpMethods.IsDelete(method)
+                    && !(HttpMethods.IsPut(method) && context.Request.Path.StartsWithSegments("/v1/me", out var remaining) && remaining.HasValue))
+                {
+                    await Problems.AccountSuspended(user.SuspendedUntil?.ToDateTimeOffset()).ExecuteAsync(context);
+                    return;
+                }
             }
         }
 

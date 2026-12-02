@@ -48,6 +48,10 @@ internal sealed class Event
 
     public Instant? CancelledAt { get; set; }
 
+    public bool PhotosEnabled { get; set; } = true;
+
+    public bool CommentsEnabled { get; set; } = true;
+
     public Instant? HiddenAt { get; set; }
 
     public string? HideSource { get; set; }

@@ -2,36 +2,24 @@
 
 - Status: Accepted
 - Date: 2026-11-16
+- Amended: 2026-12-02
 
 ## Context
 
-An event has an optional cover and an album of photos. In the old app the client uploaded to hosted storage and was the only place that checked type, the 50-photo cap, and the time window. Album photos are for the owner and attendees. Camera EXIF can carry GPS, which the product must not keep.
+The original cover flow used a client upload SAS. The app supplied the content type and was responsible for compression. Camera images can contain location and other metadata. The API mediates gallery uploads so the server controls what is stored.
 
 ## Decision
 
-Store objects in Azure Blob Storage. Containers are private.
+Use the existing private Azure Blob container. Each event holds up to ten photos across all uploaders. Hidden photos occupy slots. Upload order sets the cover for each reader to their first visible photo. Deletion promotes the next visible photo.
 
-The client uploads directly. It first asks the API for a short-lived, write-only SAS. The API issues that SAS only after the permission check and the time-window check pass. Cover and album photos use the same flow. The API stores the blob name on the event or the photo ([ADR 0003](0003-data-model.md)).
+The host and users with Attendance `attending` can add photos until 24 hours after the event ends, while it is uncancelled and photos are enabled. The uploader can delete their own photo, the host can delete any photo on their event, and moderators can remove a photo with an audit record. Stopping attendance does not remove existing photos. There is no per-uploader quota.
 
-Reads use a short-lived read SAS or an API proxy. The container is private on either path. A guessed URL must not return the object.
+The app compresses JPEG before sending one photo per request. The API caps requests at 5 MB and runs at most two image jobs per process. It validates image signatures and dimensions, decodes the first frame, applies orientation, composites onto white and re-encodes as JPEG quality 82. The full image has a maximum edge of 1,600 pixels and the thumbnail 480 pixels. Re-encoding from pixels discards metadata including EXIF and GPS. SkiaSharp and its Linux native assets use the MIT license.
 
-The upload window is the inventory rule: the owner or Attendance `attending`, from two hours before `start_at`, and still after the event has ended. The owner may delete any album photo. An attendee may delete only their own. The API enforces 50 album photos per user per event.
+Read SAS URLs use a common 15-minute time slot. They start five minutes before the slot and expire 30 minutes after it begins. The maximum remaining exposure for an issued URL is 30 minutes. Visibility is rechecked before a new SAS is minted. `photosEnabled` and `commentsEnabled` hide the corresponding content from other readers and disable creation. The host keeps management access and can re-enable content without losing it.
 
-On upload confirmation, in this API process:
-
-- Strip EXIF metadata, including GPS, before any read SAS is issued for that blob.
-- Enforce a maximum size and an image content-type allow-list.
-- Generate thumbnails.
-
-v1 adds no Function, queue, or separate image service for this.
+The upload and delete budget is 60 operations per signed-in user per 60 seconds. A full new gallery makes ten uploads. Replacing ten photos takes ten deletes and ten uploads. The event-wide cap remains ten regardless of how many people upload. The app retries a 429 or 503 once, honoring Retry-After.
 
 ## Consequences
 
-- Upload traffic goes to Blob. The API handles the SAS, the confirmation, and the thumbnail pass.
-- In-process thumbnails keep a single deployable ([ADR 0002](0002-stack-and-modular-monolith.md)). The size cap is what keeps that work bounded.
-- Integration tests can use a local storage stand-in. They still assert that an anonymous or non-attendee read fails.
-
-## Open
-
-- The numeric size cap and the exact content-type allow-list.
-- Whether the post-end upload window ever closes. Until it does, owner and attendees may upload after `end_at`.
+The API handles upload bytes without a new service. Legacy cover blobs migrate to photo position zero. The old cover column remains for one release. Blob pairs are deleted after a photo removal or after a failed insert. Failed cleanup is logged with the blob name. Future account deletion must handle the user's stored blobs. A lifecycle rule can be considered if orphans become material. Separate album photos remain future work.

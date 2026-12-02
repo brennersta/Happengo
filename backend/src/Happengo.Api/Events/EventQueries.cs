@@ -1,5 +1,6 @@
 using Happengo.Api.Attendance;
 using Happengo.Api.Friends;
+using Happengo.Api.Identity;
 using Happengo.Api.Infrastructure.Auth;
 using Happengo.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -39,9 +40,8 @@ internal static class EventQueries
         var links = FriendAccess.Links(db);
         var ownedTags = FriendAccess.Tags(db);
 
-        return events.Where(e =>
-            (!e.HiddenAt.HasValue || (!map && known && e.OwnerId == userId))
-            && (!map || (e.EndAt > now && e.CancelledAt == null))).Where(e =>
+        return events.WithVisibleModeration(db, viewer, now, map)
+            .Where(e => !map || (e.EndAt > now && e.CancelledAt == null)).Where(e =>
             (known
                 && e.OwnerId == userId
                 && ownerMaySee.Contains(e.Visibility))
@@ -64,18 +64,30 @@ internal static class EventQueries
                             invited.EventId == e.Id && invited.NormalizedTag == tag.NormalizedTag)))));
     }
 
+    public static IQueryable<Event> WithVisibleModeration(this IQueryable<Event> events, HappengoDbContext db, Viewer viewer, Instant now, bool map = false)
+    {
+        var suspended = UserDirectory.SuspendedUserIds(db, now);
+        var viewerId = viewer.UserId;
+        return events.Where(row =>
+            (row.HiddenAt == null || (!map && row.OwnerId == viewerId))
+            && (row.OwnerId == viewerId || row.Visibility == EventVisibility.FriendsOnly || !suspended.Contains(row.OwnerId)));
+    }
+
     /// <summary>
     /// Share-token path beside <see cref="VisibleTo"/> (ADR 0007). A token reads a live unlisted event only.
     /// </summary>
     public static IQueryable<Event> VisibleByShareToken(
         this IQueryable<Event> events,
+        HappengoDbContext db,
         string token,
         Instant now)
     {
         // Lookup compares the hash only.
         var hash = ShareToken.Hash(token);
+        var suspended = UserDirectory.SuspendedUserIds(db, now);
         return events.Where(e =>
-            e.Visibility == EventVisibility.Unlisted
+            !suspended.Contains(e.OwnerId)
+            && e.Visibility == EventVisibility.Unlisted
             && e.CancelledAt == null
             && e.HiddenAt == null
             && e.ShareTokenHash == hash

@@ -1,3 +1,5 @@
+import { problemCode, problemMessageKey } from "@/api/problemCopy";
+import { ReportAction } from "@/reports/ReportAction";
 import { useRef, useState, type ComponentRef } from "react";
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -11,12 +13,15 @@ import { commentBody, commentPhaseLabel } from "./commentCopy";
 
 const path = "/v1/events/{eventId}/comments";
 
-export function EventComments({ eventId, shareToken, signedIn, participating, cancelled }: {
+export function EventComments({ eventId, shareToken, signedIn, participating, cancelled, enabled = true, isHost = false, suspended = false }: {
   eventId: string;
   shareToken?: string;
   signedIn: boolean;
   participating: boolean;
   cancelled: boolean;
+  enabled?: boolean;
+  isHost?: boolean;
+  suspended?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const styles = useThemedStyles(createStyles);
@@ -25,8 +30,9 @@ export function EventComments({ eventId, shareToken, signedIn, participating, ca
   const [name, setName] = useState("");
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const nameRef = useRef<ComponentRef<typeof TextInput>>(null);
-  const canPost = signedIn && participating && !cancelled;
-  const profile = useQuery({ ...myProfileQuery, enabled: canPost });
+  const [reportAuthor, setReportAuthor] = useState<string>();
+  const canPost = signedIn && participating && !cancelled && enabled && !suspended;
+  const profile = useQuery({ ...myProfileQuery, enabled: signedIn });
   const needsName = profile.data?.displayName === null;
   const [confirmId, setConfirmId] = useState<string>();
   const queryKey = ["event-comments", eventId, shareToken, signedIn] as const;
@@ -53,7 +59,7 @@ export function EventComments({ eventId, shareToken, signedIn, participating, ca
         client.setQueryData(myProfileQuery.queryKey, data);
         void client.invalidateQueries({ queryKey: ["event-comments"] });
       }
-      const { data } = await fetchClient.POST(path, { params: { path: { eventId }, query: { shareToken } }, body: { body } });
+      const { data, error } = await fetchClient.POST(path, { params: { path: { eventId }, query: { shareToken } }, body: { body } });
       if (!data) throw new Error("comment-post");
       return data;
     },
@@ -87,6 +93,8 @@ export function EventComments({ eventId, shareToken, signedIn, participating, ca
   const items = comments.data?.pages.flatMap((page) => page.items) ?? [];
   const dateFormat = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Tallinn" });
 
+  if (!enabled && !isHost) return <Text style={styles.meta}>{t("comments.disabled")}</Text>;
+
   return <View style={styles.section}>
     <Text accessibilityRole="header" style={styles.heading}>{t("comments.title")}</Text>
     {canPost ? <View style={styles.composer}>
@@ -104,8 +112,9 @@ export function EventComments({ eventId, shareToken, signedIn, participating, ca
           else if (needsName && !name.trim()) nameRef.current?.focus();
           else post.mutate(body);
         }} />
-    </View> : signedIn && <Text style={styles.meta}>{t(cancelled ? "comments.closed" : "comments.participate")}</Text>}
-    {post.isError && <Text accessibilityRole="alert" style={styles.error}>{t("comments.postError")}</Text>}
+    </View> : !enabled ? <Text style={styles.meta}>{t("comments.hiddenFromOthers")}</Text>
+      : signedIn && !suspended && <Text style={styles.meta}>{t(cancelled ? "comments.closed" : "comments.participate")}</Text>}
+    {post.isError && <Text accessibilityRole="alert" style={styles.error}>{t(problemMessageKey(post.error?.message, "comments.postError"))}</Text>}
     {comments.isError && <View>
       <Text accessibilityRole="alert" style={styles.error}>{t("comments.listError")}</Text>
       {!comments.hasNextPage && <Action label={t("comments.retry")} onPress={() => void comments.refetch()} />}
@@ -113,16 +122,25 @@ export function EventComments({ eventId, shareToken, signedIn, participating, ca
     {comments.isSuccess && items.length === 0 && <Text style={styles.meta}>{t("comments.empty")}</Text>}
     {items.map((item) => {
       const name = item.authorDisplayName || t("comments.guest");
+      const canReport = signedIn && profile.data?.id != null && item.authorUserId !== profile.data.id;
       return <View key={item.id} style={styles.item}>
         <View style={styles.header}>
           <CommentAvatar photo={item.authorPhotoUrl} name={name} />
           <View style={styles.authorInfo}>
-            <Text style={styles.name}>{name}</Text>
+            {canReport ? <Pressable accessibilityRole="button"
+              accessibilityState={{ expanded: reportAuthor === item.id }}
+              onPress={() => setReportAuthor(reportAuthor === item.id ? undefined : item.id)}>
+              <Text style={styles.name}>{name}</Text>
+            </Pressable> : <Text style={styles.name}>{name}</Text>}
             <Text style={styles.meta}>{dateFormat.format(new Date(item.createdAt))}</Text>
           </View>
           <Chip label={t(commentPhaseLabel(item.phase))} />
         </View>
         <Text style={styles.body}>{item.body}</Text>
+        {item.moderationState !== "none" && item.moderationState ? <Chip label={t(`moderation.itemState.${item.moderationState}`)} /> : null}
+        {canReport ? <ReportAction targetType="comment" targetId={item.id} shareToken={shareToken} signedIn variant="link" /> : null}
+        {canReport && reportAuthor === item.id ? <ReportAction targetType="user" targetId={item.authorUserId}
+          contextEventId={eventId} shareToken={shareToken} signedIn variant="link" /> : null}
         {item.canDelete && (confirmId === item.id ? <View style={styles.composer}>
           <Text style={styles.meta}>{t("comments.confirm")}</Text>
           {remove.isError && <Text accessibilityRole="alert" style={styles.error}>{t("comments.deleteError")}</Text>}

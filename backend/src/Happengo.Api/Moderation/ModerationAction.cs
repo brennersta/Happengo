@@ -22,8 +22,8 @@ internal sealed class ModerationActionConfiguration : IEntityTypeConfiguration<M
     {
         builder.ToTable("moderation_actions", table =>
         {
-            table.HasCheckConstraint("ck_moderation_actions_target_type", "target_type IN ('event', 'incident')");
-            table.HasCheckConstraint("ck_moderation_actions_action", "action IN ('hide_event', 'close_incident', 'auto_hide_event', 'dismiss_reports', 'restore_event')");
+            table.HasCheckConstraint("ck_moderation_actions_target_type", "target_type IN ('event', 'incident', 'comment', 'photo', 'user')");
+            table.HasCheckConstraint("ck_moderation_actions_action", "action IN ('hide_event', 'close_incident', 'auto_hide_event', 'dismiss_reports', 'restore_event', 'suspend_user', 'unsuspend_user', 'auto_hide_comment', 'hide_comment', 'restore_comment', 'restore_photo', 'remove_photo', 'auto_hide_photo')");
             table.HasCheckConstraint("ck_moderation_actions_actor", "actor_user_id IS NOT NULL OR left(action, 5) = 'auto_'");
             table.HasCheckConstraint("ck_moderation_actions_reason", "char_length(reason) BETWEEN 1 AND 500");
         });

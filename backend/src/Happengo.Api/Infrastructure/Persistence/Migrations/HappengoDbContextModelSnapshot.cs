@@ -92,6 +92,20 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("event_id");
 
+                    b.Property<Instant?>("HiddenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("hidden_at");
+
+                    b.Property<string>("HideReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("hide_reason");
+
+                    b.Property<string>("HideSource")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("hide_source");
+
                     b.Property<string>("Phase")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -110,6 +124,8 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("comments", null, t =>
                         {
                             t.HasCheckConstraint("ck_comments_body", "body = btrim(body) AND char_length(body) BETWEEN 1 AND 1000 AND body ~ '[^[:space:]]'");
+
+                            t.HasCheckConstraint("ck_comments_hide_source", "(hidden_at IS NULL AND hide_source IS NULL) OR (hidden_at IS NOT NULL AND hide_source IS NOT NULL AND hide_source IN ('moderator', 'auto_reports'))");
 
                             t.HasCheckConstraint("ck_comments_phase", "phase IN ('before', 'during', 'after')");
                         });
@@ -137,6 +153,12 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                     b.Property<Instant?>("CancelledAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("cancelled_at");
+
+                    b.Property<bool>("CommentsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("comments_enabled");
 
                     b.Property<string>("CoverBlobName")
                         .HasMaxLength(1024)
@@ -183,6 +205,12 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         .HasMaxLength(22)
                         .HasColumnType("character varying(22)")
                         .HasColumnName("owner_share_token");
+
+                    b.Property<bool>("PhotosEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("photos_enabled");
 
                     b.Property<byte[]>("ShareTokenHash")
                         .IsRequired()
@@ -491,6 +519,19 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("subject");
 
+                    b.Property<Instant?>("SuspendedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("suspended_at");
+
+                    b.Property<Instant?>("SuspendedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("suspended_until");
+
+                    b.Property<string>("SuspensionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("suspension_reason");
+
                     b.HasKey("Id")
                         .HasName("pk_users");
 
@@ -504,6 +545,8 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("users", null, t =>
                         {
                             t.HasCheckConstraint("ck_users_language", "language IS NULL OR language IN ('en', 'pt-BR')");
+
+                            t.HasCheckConstraint("ck_users_suspension", "suspended_at IS NOT NULL OR (suspended_until IS NULL AND suspension_reason IS NULL)");
                         });
                 });
 
@@ -654,6 +697,88 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("event_interests", (string)null);
                 });
 
+            modelBuilder.Entity("Happengo.Api.Media.EventPhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("BlobName")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("blob_name");
+
+                    b.Property<int?>("Bytes")
+                        .HasColumnType("integer")
+                        .HasColumnName("bytes");
+
+                    b.Property<Instant>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<int?>("Height")
+                        .HasColumnType("integer")
+                        .HasColumnName("height");
+
+                    b.Property<Instant?>("HiddenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("hidden_at");
+
+                    b.Property<string>("HideReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("hide_reason");
+
+                    b.Property<string>("HideSource")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("hide_source");
+
+                    b.Property<short>("Position")
+                        .HasColumnType("smallint")
+                        .HasColumnName("position");
+
+                    b.Property<string>("ThumbBlobName")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("thumb_blob_name");
+
+                    b.Property<Guid>("UploadedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("uploaded_by");
+
+                    b.Property<int?>("Width")
+                        .HasColumnType("integer")
+                        .HasColumnName("width");
+
+                    b.HasKey("Id")
+                        .HasName("pk_event_photos");
+
+                    b.HasIndex("BlobName")
+                        .IsUnique()
+                        .HasDatabaseName("ix_event_photos_blob_name");
+
+                    b.HasIndex("UploadedBy")
+                        .HasDatabaseName("ix_event_photos_uploaded_by");
+
+                    b.HasIndex("EventId", "Position")
+                        .IsUnique()
+                        .HasDatabaseName("ix_event_photos_event_id_position");
+
+                    b.ToTable("event_photos", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_event_photos_hide_source", "(hidden_at IS NULL AND hide_source IS NULL) OR (hidden_at IS NOT NULL AND hide_source IS NOT NULL AND hide_source IN ('moderator', 'auto_reports'))");
+
+                            t.HasCheckConstraint("ck_event_photos_position", "position BETWEEN 0 AND 9");
+                        });
+                });
+
             modelBuilder.Entity("Happengo.Api.Moderation.ModerationAction", b =>
                 {
                     b.Property<Guid>("Id")
@@ -703,13 +828,13 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
 
                     b.ToTable("moderation_actions", null, t =>
                         {
-                            t.HasCheckConstraint("ck_moderation_actions_action", "action IN ('hide_event', 'close_incident', 'auto_hide_event', 'dismiss_reports', 'restore_event')");
+                            t.HasCheckConstraint("ck_moderation_actions_action", "action IN ('hide_event', 'close_incident', 'auto_hide_event', 'dismiss_reports', 'restore_event', 'suspend_user', 'unsuspend_user', 'auto_hide_comment', 'hide_comment', 'restore_comment', 'restore_photo', 'remove_photo', 'auto_hide_photo')");
 
                             t.HasCheckConstraint("ck_moderation_actions_actor", "actor_user_id IS NOT NULL OR left(action, 5) = 'auto_'");
 
                             t.HasCheckConstraint("ck_moderation_actions_reason", "char_length(reason) BETWEEN 1 AND 500");
 
-                            t.HasCheckConstraint("ck_moderation_actions_target_type", "target_type IN ('event', 'incident')");
+                            t.HasCheckConstraint("ck_moderation_actions_target_type", "target_type IN ('event', 'incident', 'comment', 'photo', 'user')");
                         });
                 });
 
@@ -720,6 +845,10 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id")
                         .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<Guid?>("ContextEventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("context_event_id");
 
                     b.Property<Instant>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -781,7 +910,7 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("ck_reports_resolution", "(resolved_at IS NULL AND resolution IS NULL AND resolved_by IS NULL) OR (resolved_at IS NOT NULL AND resolution IS NOT NULL AND resolution IN ('dismissed', 'actioned'))");
 
-                            t.HasCheckConstraint("ck_reports_target_type", "target_type IN ('event', 'incident')");
+                            t.HasCheckConstraint("ck_reports_target_type", "target_type IN ('event', 'incident', 'comment', 'photo', 'user')");
                         });
                 });
 
@@ -948,6 +1077,23 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_event_interests_users_user_id");
+                });
+
+            modelBuilder.Entity("Happengo.Api.Media.EventPhoto", b =>
+                {
+                    b.HasOne("Happengo.Api.Events.Event", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_event_photos_events_event_id");
+
+                    b.HasOne("Happengo.Api.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("UploadedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_event_photos_users_uploaded_by");
                 });
 
             modelBuilder.Entity("Happengo.Api.Moderation.ModerationAction", b =>

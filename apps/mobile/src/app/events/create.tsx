@@ -24,9 +24,11 @@ import { DateTimeField } from "@/events/DateTimeField";
 import { calendarDaysBetween, defaultEventSchedule, followStartDate } from "@/events/eventSchedule";
 import { draftFromSchedule, freshStartNow, newEventWhen, replaceEnd, replaceStart, selectDuration, selectScheduleLater, selectStartNow } from "@/events/whenPreset";
 import { EventTimingChoices } from "@/events/EventTimingChoices";
-import { EventCoverImage } from "@/events/EventCoverImage";
-import { pickCover, saveCover, type PreparedCover } from "@/events/coverPhoto";
-import { setDemoEventCover } from "@/mocks/contract";
+import { EventPhotoPicker } from "@/events/EventPhotoPicker";
+import { EventContentSwitches } from "@/events/EventContentSwitches";
+import { useEventPhotoUploads, photoLimit } from "@/events/useEventPhotoUploads";
+import { SuspendedBanner, useSuspension } from "@/auth/SuspendedBanner";
+import { problemCode, problemMessageKey } from "@/api/problemCopy";
 import { uniqueFriendTags } from "@/friends/friendTags";
 import type { components } from "@happengo/api-client";
 import { EVENT_TAGS, type EventTag } from "@/map/markerStyle";
@@ -135,11 +137,11 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
   const [validationError, setValidationError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<"signInRequired" | "createError" | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [cover, setCover] = useState<PreparedCover | null>();
-  const [pickingCover, setPickingCover] = useState(false);
-  const [savingCover, setSavingCover] = useState(false);
-  const [coverError, setCoverError] = useState(false);
-  const coverUri = cover === undefined ? event?.coverPhotoUrl : cover?.uri;
+  const uploads = useEventPhotoUploads();
+  const suspension = useSuspension();
+  const [settings, setSettings] = useState({ photosEnabled: event?.photosEnabled ?? true, commentsEnabled: event?.commentsEnabled ?? true });
+  const [removedPhotos, setRemovedPhotos] = useState<Set<string>>(new Set());
+  const [apiError, setApiError] = useState<string>();
   const isDemo = mocksEnabled();
   const friendsQuery = useQuery({
     queryKey: ["friends"],
@@ -150,19 +152,6 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
     },
   });
   const friendTags = uniqueFriendTags(friendsQuery.data ?? []);
-
-  async function chooseCover() {
-    setCoverError(false);
-    setPickingCover(true);
-    try {
-      const photo = await pickCover();
-      if (photo) setCover(photo);
-    } catch {
-      setCoverError(true);
-    } finally {
-      setPickingCover(false);
-    }
-  }
 
   async function chooseMapLocation(next: LngLat) {
     const sequence = ++locationSequence.current;
@@ -245,10 +234,12 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
     }
     setSubmitting(true);
     try {
+      setApiError(undefined);
       const { data, error, response } = editing
         ? await fetchClient.PATCH("/v1/events/{eventId}", {
           params: { path: { eventId: eventId! } },
           body: {
+            ...settings,
             title: result.request.title,
             description: result.request.description,
             startAt: result.request.startAt,
@@ -261,35 +252,36 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
             ...(result.request.invitedFriendTags !== undefined ? { invitedFriendTags: result.request.invitedFriendTags } : {}),
           },
         })
-        : await fetchClient.POST("/v1/events", { body: result.request });
+        : await fetchClient.POST("/v1/events", { body: { ...result.request, ...settings } });
       if (response.status === 401 && !isDemo) return;
       if (error || !data) {
-        setSubmitError("createError");
+        setApiError(problemCode(error, "createError"));
         return;
       }
-      let savedEvent = data;
-      let photoFailed = false;
-      if (cover !== undefined && (cover !== null || event?.coverPhotoUrl)) {
-        setSavingCover(true);
-        try {
-          savedEvent = isDemo
-            ? setDemoEventCover(data.id, cover?.uri ?? null) ?? data
-            : await saveCover(data.id, cover);
-        } catch {
-          photoFailed = true;
-        } finally {
-          setSavingCover(false);
-        }
-      }
-      queryClient.setQueryData(["event", data.id], savedEvent);
       await Promise.all([
         queryClient.cancelQueries({ queryKey: ["discover-events"] }),
         queryClient.cancelQueries({ queryKey: ["my-events"] }),
       ]);
-      updateSavedEventLists(queryClient, savedEvent);
+      queryClient.setQueryData(["event", data.id], data);
+      updateSavedEventLists(queryClient, data);
+      let photoFailures = 0;
+      if (settings.photosEnabled) {
+        const toRemove = Array.from(removedPhotos);
+        const replacements = Math.max(0, data.photoCount + uploads.photos.length - photoLimit);
+        const removePhotos = async (ids: string[]) => {
+          for (const id of ids) {
+            try { await uploads.remove(data.id, id); }
+            catch { photoFailures++; }
+          }
+        };
+        // At capacity, free only the slots needed for staged replacements first.
+        await removePhotos(toRemove.slice(0, replacements));
+        photoFailures += await uploads.upload(data.id);
+        await removePhotos(toRemove.slice(replacements));
+      }
       void queryClient.invalidateQueries({ queryKey: ["discover-events"] });
-      void queryClient.invalidateQueries({ queryKey: ["my-events"] });
-      router.replace({ pathname: "/events/[id]", params: { id: data.id, ...(photoFailed ? { coverError: "1" } : {}) } });
+      void queryClient.invalidateQueries({ queryKey: ["my-events", "hosting"] });
+      router.replace({ pathname: "/events/[id]", params: { id: data.id, ...(photoFailures ? { coverError: String(photoFailures) } : {}) } });
     } catch {
       setSubmitError("createError");
     } finally {
@@ -334,17 +326,18 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
           <View testID="event-create-fields" style={[styles.card, wide && styles.cardSide]}>
             <Field label={t("createEvent.titleLabel")} value={title} onChangeText={setTitle} maxLength={200} />
             <Field label={t("createEvent.descriptionLabel")} value={description} onChangeText={setDescription} multiline maxLength={4000} />
-            <View style={styles.coverSection}>
-              <Text style={styles.label}>{t("coverPhoto.label")}</Text>
-              {coverUri ? <View style={styles.coverPreview}><EventCoverImage uri={coverUri} tag={tags[0]} /></View> : null}
-              <GradientButton label={t(coverUri ? "coverPhoto.replace" : "coverPhoto.choose")}
-                disabled={submitting || pickingCover} busy={pickingCover} onPress={() => void chooseCover()} />
-              {coverUri ? <Pressable accessibilityRole="button" disabled={pickingCover || submitting} onPress={() => { setCover(null); setCoverError(false); }}>
-                <Text style={styles.backText}>{t("coverPhoto.remove")}</Text>
-              </Pressable> : null}
-              {coverError ? <Text accessibilityRole="alert" style={styles.error}>{t("coverPhoto.pickError")}</Text> : null}
-              {savingCover ? <Text accessibilityLiveRegion="polite" style={styles.helper}>{t("coverPhoto.saving")}</Text> : null}
-            </View>
+            <SuspendedBanner suspension={suspension} />
+            <EventContentSwitches value={settings} onChange={(next) => {
+              if (!next.photosEnabled) {
+                for (const photo of uploads.photos) uploads.drop(photo.key);
+                setRemovedPhotos(new Set());
+              }
+              setSettings(next);
+            }} confirm={editing} disabled={submitting || uploads.picking || Boolean(suspension)} />
+            {settings.photosEnabled ? <EventPhotoPicker remote={event?.photos ?? []} removed={removedPhotos}
+              onRemove={(id) => setRemovedPhotos((ids) => new Set([...ids, id]))}
+              uploads={uploads} disabled={submitting || Boolean(suspension)} /> : null}
+
             <EventTimingChoices
               choice={whenDraft.choice}
               duration={whenDraft.duration}
@@ -471,11 +464,12 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
         {blockerText ? <Text accessibilityRole="alert" style={styles.footerReason}>{blockerText}</Text> : null}
         {submitError ? <Text accessibilityRole="alert" style={styles.error}>{t(`createEvent.${submitError}`)}</Text> : null}
         {submitError === "signInRequired" ? <SignInButton onSignedIn={() => setSubmitError(null)} /> : null}
+        {apiError ? <Text accessibilityRole="alert" style={styles.error}>{t(problemMessageKey(apiError, "createEvent.createError"))}</Text> : null}
         <GradientButton
           label={submitLabel}
           onPress={() => void submit()}
           busy={submitting}
-          disabled={Boolean(blocker) || submitting || pickingCover}
+          disabled={Boolean(blocker) || submitting || uploads.picking || Boolean(suspension)}
           accessibilityLabel={blockerText ? `${submitLabel}. ${blockerText}` : submitLabel}
           accessibilityState={{ disabled: Boolean(blocker) || submitting }}
         />
@@ -544,8 +538,6 @@ function SelectField({ label, selected, helper, options, onChange }: {
 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
-    coverSection: { gap: 8 },
-    coverPreview: { height: 150, borderRadius: 12, overflow: "hidden" },
     inviteTags: { gap: 8 },
     fill: { flex: 1, minHeight: 0, backgroundColor: "transparent" },
     content: { padding: 20, paddingBottom: 16, gap: 14, width: "100%", maxWidth: 1100, alignSelf: "center" },

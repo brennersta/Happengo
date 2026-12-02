@@ -852,6 +852,98 @@ async function shot(page, name) {
   await page.screenshot({ path: resolve(screenshotDir, name) });
 }
 
+async function captureModerationMetrics(browser) {
+  for (const [width, height] of [[1440, 900], [390, 844], [360, 800], [320, 740]]) {
+    for (const colorScheme of ["light", "dark"]) {
+      for (const locale of width === 390 || width === 320 ? ["pt-BR", "en"] : ["pt-BR"]) {
+        const pt = locale === "pt-BR";
+        const context = await browser.newContext({ viewport: { width, height }, colorScheme, isMobile: width < 500, hasTouch: width < 500 });
+        try {
+          await context.addInitScript(({ locale }) => {
+            localStorage.setItem("happengo.locale", locale);
+            localStorage.setItem("happengo.discover-tour", "seen");
+          }, { locale });
+          const page = await context.newPage();
+          await prepare(page);
+          const suffix = `${width}-${colorScheme}-${locale}`;
+          const noOverflow = async (label) => {
+            assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${label} overflows at ${suffix}`);
+          };
+
+          await page.goto(`${base}/admin-stats?demoRole=moderator`, { waitUntil: "domcontentloaded" });
+          const online = page.getByTestId("stats-online");
+          await online.getByText("7", { exact: true }).waitFor();
+          assert(await page.getByTestId("admin-day-bar").count() === 30, "Expected 30 Tallinn day bars.");
+          await page.getByText("≤15m", { exact: true }).waitFor();
+          await page.getByText(">6h", { exact: true }).waitFor();
+          await page.getByText(pt ? "Denúncias em aberto por tipo" : "Open reports by target type", { exact: true }).waitFor();
+          assert(await page.getByTestId("tour-tabs").count() === 0, "Admin stats showed the tab bar.");
+          await noOverflow("Admin stats");
+          await shot(page, `admin-stats-${suffix}.png`);
+
+          await page.goto(`${base}/moderation`, { waitUntil: "domcontentloaded" });
+          await page.getByText("This comment is awaiting review.", { exact: true }).waitFor();
+          await page.getByText(pt ? "Ocultado automaticamente" : "Auto-hidden", { exact: true }).first().waitFor();
+          assert(await page.getByTestId("tour-tabs").count() === 0, "Moderation showed the tab bar.");
+          const restore = page.getByRole("button", { name: pt ? "Restaurar" : "Restore", exact: true }).first();
+          assert(await restore.isDisabled(), "Moderation submitted without a reason.");
+          assert((await restore.boundingBox()).height >= 44, "Moderation action target is too small.");
+          await noOverflow("Moderation");
+          await shot(page, `moderation-open-${suffix}.png`);
+          const resolved = page.getByRole("button", { name: pt ? "Resolvidas" : "Resolved", exact: true });
+          await resolved.click();
+          await shot(page, `moderation-resolved-${suffix}.png`);
+
+          await page.goto(`${base}/my-events`, { waitUntil: "domcontentloaded" });
+          const hosted = page.getByRole("tab", { name: pt ? "Criados" : "Created", exact: true });
+          const participated = page.getByRole("tab", { name: pt ? "Participei" : "Participated", exact: true });
+          await hosted.waitFor();
+          assert(await hosted.getAttribute("aria-selected") === "true", "Created is not selected by default.");
+          assert((await hosted.boundingBox()).height >= 44 && (await participated.boundingBox()).height >= 44, "My Events segments are too small.");
+          await page.getByText("Hosted photo recap", { exact: true }).waitFor();
+          await shot(page, `my-events-created-${suffix}.png`);
+          await participated.click();
+          await page.getByText("Harbour photo recap", { exact: true }).waitFor();
+          assert(await page.getByText("Hosted photo recap", { exact: true }).count() === 0, "Participated showed a hosted-only event.");
+          await noOverflow("My Events");
+          await shot(page, `my-events-participated-${suffix}.png`);
+          await page.getByText("Harbour photo recap", { exact: true }).click();
+          await page.getByTestId("event-photo-gallery").waitFor();
+          await page.getByRole("button", { name: pt ? /Adicionar fotos/ : /Add photos/ }).waitFor();
+
+          await page.goto(`${base}${liveEventPath}?demoRole=stranger`, { waitUntil: "domcontentloaded" });
+          const gallery = page.getByTestId("event-photo-gallery");
+          await gallery.waitFor();
+          assert(await page.getByRole("button", { name: pt ? /Adicionar fotos/ : /Add photos/ }).count() === 0, "A stranger can add photos.");
+          await noOverflow("Gallery");
+          await shot(page, `event-gallery-${suffix}.png`);
+          const galleryTrigger = width >= 768 ? (pt ? "Abrir galeria de fotos" : "Open photo gallery") : (pt ? "1 de 10" : "1 of 10");
+          await gallery.getByRole("button", { name: galleryTrigger, exact: true }).first().click();
+          const lightbox = page.getByTestId("event-photo-lightbox");
+          await lightbox.getByRole("button", { name: pt ? "Denunciar foto" : "Report photo", exact: true }).waitFor();
+          await lightbox.getByRole("button", { name: pt ? "Próxima" : "Next", exact: true }).click();
+          await lightbox.getByText(pt ? "2 de 10" : "2 of 10", { exact: true }).waitFor();
+          await lightbox.getByRole("button", { name: pt ? "10 de 10" : "10 of 10", exact: true }).click();
+          await lightbox.getByText(pt ? "10 de 10" : "10 of 10", { exact: true }).waitFor();
+          await shot(page, `event-lightbox-${suffix}.png`);
+          await page.keyboard.press("Escape");
+          await lightbox.waitFor({ state: "hidden" });
+
+          await page.goto(`${base}/admin-stats?demoRole=stranger`, { waitUntil: "domcontentloaded" });
+          await page.getByText(pt ? /modera/ : /moderator/i).last().waitFor();
+          assert(await page.getByTestId("stats-online").count() === 0, "A non-moderator can see admin data.");
+
+          await page.goto(`${base}/profile?demoRole=host&demoSuspended=1`, { waitUntil: "domcontentloaded" });
+          await page.getByText(pt ? /Sua conta está suspensa/ : /Your account is suspended/).waitFor();
+          await shot(page, `suspended-profile-${suffix}.png`);
+        } finally {
+          await context.close();
+        }
+      }
+    }
+  }
+}
+
 async function run() {
   await waitForServer(base, server);
   const browser = await launchBrowser();
@@ -945,6 +1037,7 @@ async function run() {
     await assertSavedEventsRefresh(browser);
     await captureTourShots(browser);
     await captureEventDetails(browser, detailFixture);
+    await captureModerationMetrics(browser);
   } catch (error) {
     if (screenshotDir) await page.screenshot({ path: resolve(screenshotDir, "discover-e2e-failure.png") }).catch(() => {});
     throw error;
