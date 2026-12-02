@@ -1,4 +1,40 @@
 {
+  "contact": {
+    "link": "Contato",
+    "title": "Fale com o Happengo",
+    "description": "O Happengo é um app com mapa para descobrir eventos locais de curta duração.",
+    "general": "Contato geral",
+    "email": "Enviar e-mail",
+    "verification": "Verificação",
+    "verificationHelp": "A moderação do Happengo concede os selos. Entre e solicite a verificação no Perfil. Use o e-mail para dúvidas que não se encaixam no formulário.",
+    "verificationEmail": "Enviar dúvida sobre verificação",
+    "partnerships": "Parcerias e patrocínios",
+    "partnershipsHelp": "Fale com a gente por e-mail sobre parcerias ou patrocínios."
+  },
+  "verificationRequests": {
+    "title": "Solicitações de verificação",
+    "reports": "Denúncias",
+    "count": "Verificações pendentes: {count, number}",
+    "pending": "Solicitação pendente",
+    "rejected": "Solicitação rejeitada",
+    "tryAgain": "Tente novamente após {time} (horário de Tallinn).",
+    "help": "A moderação do Happengo analisa as solicitações de selo de verificação.",
+    "request": "Solicitar verificação",
+    "send": "Enviar solicitação",
+    "proof": "URL de comprovação (HTTPS)",
+    "message": "Mensagem",
+    "otherQuestions": "Entre em contato para outras dúvidas",
+    "empty": "Nenhuma solicitação de verificação pendente.",
+    "approve": "Aprovar solicitação",
+    "reject": "Rejeitar solicitação",
+    "failed": "Não foi possível concluir a solicitação.",
+    "errors": {
+      "already_verified": "Seu perfil já está verificado.",
+      "already_pending": "Você já tem uma solicitação pendente.",
+      "cooldown": "O período de espera ainda não terminou.",
+      "verification_request_rate_limited": "Muitas solicitações. Tente mais tarde."
+    }
+  },
   "eventViews": {
     "preview": "Aberturas da prévia: {count, number}",
     "page": "Visualizações da página: {count, number}"

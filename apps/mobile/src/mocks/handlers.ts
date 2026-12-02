@@ -1,3 +1,4 @@
+import { demoPendingRequests, demoVerificationResponse } from "./verificationRequests";
 import { fileDemoReport } from "./demoReports";
 import { demoRole, demoWriteProblem } from "./demoRole";
 import { demoAdminStats } from "./adminStats";
@@ -49,6 +50,8 @@ export const handlers = [
     const denied = demoWriteProblem(request.method, new URL(request.url).pathname);
     if (denied) return HttpResponse.json(denied, { status: denied.status });
   }),
+  http.all(/\/v1\/(me|moderation)\/verification-requests(?:\/.*)?$/, ({ request }) =>
+    demoVerificationResponse(request, new URL(request.url).pathname)),
   http.get("/v1/users/:id", ({ params }) => {
     const item = getDemoPublicProfile(String(params.id));
     return item ? HttpResponse.json(item) : HttpResponse.json({}, { status: 404 });
@@ -86,7 +89,7 @@ export const handlers = [
   }),
   http.get("/v1/admin/stats", () => getDemoProfile().isModerator ? HttpResponse.json(demoAdminStats()) : HttpResponse.json({}, { status: 404 })),
   http.get("/v1/moderation/queue", ({ request }) => HttpResponse.json(demoModerationQueue(new URL(request.url).searchParams))),
-  http.get("/v1/moderation/summary", () => HttpResponse.json(demoModerationSummary())),
+  http.get("/v1/moderation/summary", () => HttpResponse.json({ ...demoModerationSummary(), pendingVerificationRequests: demoPendingRequests() })),
   http.post("/v1/moderation/:target/:id/:action", async ({ params, request }) => {
     const body = await request.json() as { reason?: string; until?: string | null };
     if (String(params.target) === "users" && ["verify", "unverify", "remove-avatar", "clear-profile"].includes(String(params.action))) {

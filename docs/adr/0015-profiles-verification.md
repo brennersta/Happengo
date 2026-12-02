@@ -11,3 +11,5 @@ Verified profiles are public. Other profiles are available to the owner, moderat
 Profile photos follow display-name visibility and have an additional suspension restriction for viewers other than the owner and moderators. Map payloads omit avatars. The API decodes accepted photos and center-crops two fresh JPEGs to strip embedded metadata. It reuses the event-photo image job limit and short-lived read URLs.
 
 Avatars are stored under `avatars/` in the existing private `event-photos` container. This reuses the existing roles and container, while separating the two kinds of media by key prefix. A future container split would require copying objects. Moderators can remove a photo or clear profile info and can choose whether removing the photo resolves open user reports.
+
+Users may request verification from Profile. Moderator decisions and proof URL access follow [ADR 0017](0017-contact-and-verification-requests.md).

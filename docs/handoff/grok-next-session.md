@@ -771,3 +771,9 @@ To verify a host, open their profile from an event or open their user card in Mo
 ### 2026-12-02 · Event views and popular Discover
 
 `POST /v1/events/{id}/views` records preview and page opens, with Tallinn-day deduplication and host exclusion. Only hosts and moderators receive totals. Discover lists request `sort=popular` and the map keeps the time sort. Profile, Friends, My Events and friend acceptance use the centered desktop dialog. Apply the `EventViews` migration with the API release before releasing the web app.
+
+## Contact and verification requests
+
+`/contact` links to `contato@happengo.app`. In Cloudflare Email Routing, add that address and forward it to the operator's inbox. This is a dashboard step after deployment.
+
+Signed-in users submit at `POST /v1/me/verification-requests` and read the latest status at `GET /v1/me/verification-requests/latest`. The moderator queue uses `GET /v1/moderation/verification-requests` and `POST /v1/moderation/verification-requests/{id}/approve` or `/reject`. Only the moderator queue exposes proof URLs. The moderation summary has a separate pending request count.

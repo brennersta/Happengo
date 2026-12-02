@@ -1,3 +1,4 @@
+import { demoPendingRequests, demoVerificationResponse } from "./verificationRequests";
 import { fileDemoReport } from "./demoReports";
 import { demoRole, demoWriteProblem } from "./demoRole";
 import { demoAdminStats } from "./adminStats";
@@ -50,6 +51,10 @@ export async function enableFetchMocks(): Promise<void> {
     const path = url.pathname;
     const denied = demoWriteProblem(request.method, path);
     if (denied) return Response.json(denied, { status: denied.status });
+    if (path.includes("/verification-requests")) {
+      const verification = await demoVerificationResponse(request, path);
+      if (verification) return verification;
+    }
     const profileId = path.match(/^\/v1\/users\/([^/]+)$/)?.[1];
     if (request.method === "GET" && profileId) {
       const item = getDemoPublicProfile(decodeURIComponent(profileId));
@@ -92,7 +97,7 @@ export async function enableFetchMocks(): Promise<void> {
       return getDemoProfile().isModerator ? Response.json(demoAdminStats()) : problem(404);
     }
     if (request.method === "GET" && path === "/v1/moderation/queue") return Response.json(demoModerationQueue(url.searchParams));
-    if (request.method === "GET" && path === "/v1/moderation/summary") return Response.json(demoModerationSummary());
+    if (request.method === "GET" && path === "/v1/moderation/summary") return Response.json({ ...demoModerationSummary(), pendingVerificationRequests: demoPendingRequests() });
     const moderation = path.match(/\/v1\/moderation\/(events|incidents|comments|photos|users)\/([^/]+)\/(close|hide|dismiss|suspend|unsuspend)$/);
     if (request.method === "POST" && moderation) {
       const body = await request.json() as { reason?: string; until?: string | null };
