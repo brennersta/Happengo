@@ -125,25 +125,26 @@ export function EventComments({ eventId, shareToken, signedIn, participating, ca
     {items.map((item) => {
       const name = item.authorDisplayName || t("comments.guest");
       const canReport = enabled && signedIn && profile.data?.id != null && item.authorUserId !== profile.data.id;
+      const author = <>
+        <ProfileAvatar url={item.authorPhotoUrl} name={name} />
+        <View style={styles.authorInfo}>
+          <Text style={styles.name}>{name}</Text>
+          <VerificationBadge verification={item.authorVerification} />
+          <Text style={styles.meta}>{dateFormat.format(new Date(item.createdAt))}</Text>
+        </View>
+      </>;
       return <View key={item.id} style={styles.item}>
         <View style={styles.header}>
-          <ProfileAvatar url={item.authorPhotoUrl} name={name} />
-          <View style={styles.authorInfo}>
-            {(signedIn || item.authorVerification) ? <Pressable accessibilityRole="link"
-              style={{ minHeight: 44, justifyContent: "center" }}
-              onPress={() => router.push({ pathname: "/users/[id]" as never, params: { id: item.authorUserId, fromEvent: eventId, ...(shareToken ? { shareToken } : {}) } })}>
-              <Text style={styles.name}>{name}</Text>
-              <VerificationBadge verification={item.authorVerification} />
-            </Pressable> : <Text style={styles.name}>{name}</Text>}
-            <Text style={styles.meta}>{dateFormat.format(new Date(item.createdAt))}</Text>
-          </View>
+          {(item.authorUserId && (signedIn || item.authorVerification)) ? <Pressable accessibilityRole="link"
+            style={{ minHeight: 44, flex: 1, flexDirection: "row", gap: 8, alignItems: "center" }}
+            onPress={() => router.push({ pathname: "/users/[id]" as never, params: { id: item.authorUserId, fromEvent: eventId, ...(shareToken ? { shareToken } : {}) } })}>
+            {author}
+          </Pressable> : <View style={{ flex: 1, flexDirection: "row", gap: 8, alignItems: "center" }}>{author}</View>}
           <Chip label={t(commentPhaseLabel(item.phase))} />
         </View>
         <Text style={styles.body}>{item.body}</Text>
         {item.moderationState !== "none" && item.moderationState ? <Chip label={t(`moderation.itemState.${item.moderationState}`)} /> : null}
         {canReport ? <ReportAction targetType="comment" targetId={item.id} shareToken={shareToken} signedIn variant="link" /> : null}
-        {canReport ? <ReportAction targetType="user" targetId={item.authorUserId}
-          contextEventId={eventId} shareToken={shareToken} signedIn variant="link" /> : null}
         {item.canDelete && (confirmId === item.id ? <View style={styles.composer}>
           <Text style={styles.meta}>{t("comments.confirm")}</Text>
           {remove.isError && <Text accessibilityRole="alert" style={styles.error}>{t("comments.deleteError")}</Text>}

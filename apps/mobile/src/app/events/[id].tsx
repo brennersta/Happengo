@@ -324,12 +324,16 @@ export default function EventDetailScreen() {
                 );
               })}
             </View>
-            {event.hostUserId ? <View style={{ gap: 4 }}>
-              <Text style={{ color: theme.muted, fontSize: 14 }}>{t("eventDetail.host")}</Text>
-              <Pressable accessibilityRole="link" style={{ minHeight: 44, flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 }}
+            {event.hostUserId && (signedIn || isDemo || event.hostVerification) ? <View
+              style={{ flexDirection: "row", alignItems: "flex-start", flexWrap: "wrap", gap: 8 }}>
+              <Pressable accessibilityRole="link" style={{ minHeight: 44, flexGrow: 1, flexShrink: 1, flexDirection: "row",
+                alignItems: "center", flexWrap: "wrap", gap: 8 }}
                 onPress={() => router.push({ pathname: "/users/[id]" as never, params: { id: event.hostUserId!, fromEvent: id, ...(shareToken ? { shareToken } : {}) } })}>
                 <ProfileAvatar name={event.hostDisplayName} url={event.hostAvatarUrl} />
-                <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "700" }}>{event.hostDisplayName ?? t("comments.guest")}</Text>
+                <View style={{ flexShrink: 1 }}>
+                  <Text style={{ color: theme.muted, fontSize: 14 }}>{t("eventDetail.host")}</Text>
+                  <Text style={{ color: theme.ink, fontSize: 16, fontWeight: "700" }}>{event.hostDisplayName ?? t("comments.guest")}</Text>
+                </View>
                 <VerificationBadge verification={event.hostVerification} />
               </Pressable>
               {!event.isOwner && <ReportAction targetType="user" targetId={event.hostUserId} contextEventId={id}

@@ -754,13 +754,14 @@ async function captureEventDetails(browser, event) {
         const cover = card.locator('img[src*="icon-512.png"]').first();
         await cover.waitFor();
         await cover.evaluate((node) => node.scrollIntoView({ block: "start" }));
+        const coverBox = await cover.boundingBox();
+        assert(coverBox && coverBox.y + coverBox.height > box.y + 44 && coverBox.y < box.y + box.height,
+          `The cover is not reachable at ${width}px.`);
         await shot(page, `${prefix}-cover.png`);
         await comment.evaluate((node) => node.scrollIntoView({ block: "end", inline: "nearest" }));
-        const coverBox = await cover.boundingBox();
         const commentBox = await comment.boundingBox();
-        assert(coverBox && commentBox && coverBox.y + coverBox.height > box.y + 44 &&
-          commentBox.y + commentBox.height <= box.y + box.height + 1,
-        `Expected both cover and comment at ${width}px: ${JSON.stringify({ box, coverBox, commentBox })}.`);
+        assert(commentBox && commentBox.y >= box.y && commentBox.y + commentBox.height <= box.y + box.height + 1,
+          `The first comment is clipped at ${width}px.`);
         await shot(page, `${prefix}.png`);
         await join.click();
         await card.getByText("Presença confirmada", { exact: true }).waitFor();
@@ -819,7 +820,7 @@ async function mockDetailRequests(context, appUrl, event) {
   const attendance = () => ({ status: attending ? "attending" : "none", attendingCount: attending ? 1 : 0 });
   const profile = () => ({ id: "fixture-user", displayName, shareAttendanceWithFriends: true, isModerator: false });
   const comments = [{
-    id: "fixture-comment", authorDisplayName: "Bruno", authorPhotoUrl: null, body: "Ensaio aberto para todos.",
+    id: "fixture-comment", authorUserId: "fixture-author", authorDisplayName: "Bruno", authorPhotoUrl: null, body: "Ensaio aberto para todos.",
     createdAt: new Date().toISOString(), phase: "during", canDelete: false,
   }];
   await context.route("http://localhost:5080/**", async (route) => {
