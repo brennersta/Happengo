@@ -20,6 +20,7 @@ public sealed class AdminStatsTests(ApiFactory factory) : IntegrationTest
         using var stranger = await client.SendAsync(ApiJson.Get("/v1/admin/stats", "private-user"));
         Assert.Equal(HttpStatusCode.NotFound, stranger.StatusCode);
         using var empty = await client.SendAsync(ApiJson.Get("/v1/admin/stats", "moderator"));
+        Assert.Equal(HttpStatusCode.OK, empty.StatusCode);
         var emptyStats = (await empty.Content.Read<AdminStatsResponse>())!;
         Assert.Equal(0, emptyStats.Events.Total);
         Assert.Equal(30, emptyStats.Events.CreatedPerDay.Count);

@@ -11,6 +11,7 @@ public sealed record ModerationReportGroup(
     int ReportCount,
     int TotalReportCount,
     Instant LatestReportedAt,
+    Instant? LatestResolvedAt,
     Guid? ContextEventId,
     IReadOnlyList<ReportReason> Reasons);
 
@@ -42,17 +43,17 @@ public static class ReportAccess
                 FROM valid_reports WHERE resolved_at IS NULL AND hidden_source <> 'moderator' AND closed_at IS NULL
                 GROUP BY target_type, target_id
             )
-            SELECT COUNT(*)::int AS "Open", COUNT(*) FILTER (WHERE open_count >= {PriorityThreshold})::int AS "Priority",
-                COUNT(*) FILTER (WHERE target_type = 'event')::int AS "Events",
-                COUNT(*) FILTER (WHERE target_type = 'incident')::int AS "Incidents",
-                COUNT(*) FILTER (WHERE target_type = 'comment')::int AS "Comments",
-                COUNT(*) FILTER (WHERE target_type = 'photo')::int AS "Photos",
-                COUNT(*) FILTER (WHERE target_type = 'user')::int AS "Users",
-                (SELECT COUNT(*)::int FROM events WHERE hide_source = 'auto_reports') AS "HiddenEvents",
-                (SELECT COUNT(*)::int FROM comments WHERE hide_source = 'auto_reports') AS "HiddenComments",
-                (SELECT COUNT(*)::int FROM event_photos WHERE hide_source = 'auto_reports') AS "HiddenPhotos",
-                (SELECT COUNT(*)::int FROM valid_reports WHERE resolved_at >= {cutoff}) AS "Resolved",
-                (SELECT COUNT(*)::int FROM valid_reports WHERE created_at >= {day}) AS "Filed"
+            SELECT COUNT(*)::int open, COUNT(*) FILTER (WHERE open_count >= {PriorityThreshold})::int priority,
+                COUNT(*) FILTER (WHERE target_type = 'event')::int events,
+                COUNT(*) FILTER (WHERE target_type = 'incident')::int incidents,
+                COUNT(*) FILTER (WHERE target_type = 'comment')::int comments,
+                COUNT(*) FILTER (WHERE target_type = 'photo')::int photos,
+                COUNT(*) FILTER (WHERE target_type = 'user')::int users,
+                (SELECT COUNT(*)::int FROM events WHERE hide_source = 'auto_reports') hidden_events,
+                (SELECT COUNT(*)::int FROM comments WHERE hide_source = 'auto_reports') hidden_comments,
+                (SELECT COUNT(*)::int FROM event_photos WHERE hide_source = 'auto_reports') hidden_photos,
+                (SELECT COUNT(*)::int FROM valid_reports WHERE resolved_at >= {cutoff}) resolved,
+                (SELECT COUNT(*)::int FROM valid_reports WHERE created_at >= {day}) filed
             FROM open_items
             """).SingleAsync(ct);
         return new ReportStats(totals.Open, totals.Priority,
@@ -96,6 +97,7 @@ public static class ReportAccess
                 ReportCount = rows.Count(row => row.ResolvedAt == null),
                 TotalReportCount = rows.Count(),
                 LatestReportedAt = rows.Max(row => row.CreatedAt),
+                LatestResolvedAt = rows.Max(row => row.ResolvedAt),
                 ContextEventId = rows.OrderBy(row => row.ResolvedAt != null).ThenBy(row => row.CreatedAt).ThenBy(row => row.Id)
                     .Select(row => row.ContextEventId).FirstOrDefault()
             })
@@ -106,7 +108,7 @@ public static class ReportAccess
         var reasonGroups = reasons.GroupBy(row => (row.TargetType, row.TargetId))
             .ToDictionary(group => group.Key, group => (IReadOnlyList<ReportReason>)group.Select(row => row.Reason).Distinct().ToArray());
         return groups.Select(row => new ModerationReportGroup(
-                row.TargetType, row.TargetId, row.ReportCount, row.TotalReportCount, row.LatestReportedAt, row.ContextEventId,
+                row.TargetType, row.TargetId, row.ReportCount, row.TotalReportCount, row.LatestReportedAt, row.LatestResolvedAt, row.ContextEventId,
                 reasonGroups.GetValueOrDefault((row.TargetType, row.TargetId), [])))
             .ToArray();
     }

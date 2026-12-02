@@ -51,7 +51,7 @@ export function EventPhotoPicker({ remote, removed, onRemove, uploads, disabled 
         </Pressable>
       </View> : null}
     </View>
-    {full ? <Text style={styles.meta}>{t("photos.full")}</Text> : null}
+    {full ? <GradientButton label={t("photos.full")} accessibilityLabel={t("photos.add")} disabled onPress={() => undefined} /> : null}
     <PhotoUploadProgress uploads={uploads} />
   </View>;
 }

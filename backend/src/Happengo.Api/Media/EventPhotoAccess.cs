@@ -22,9 +22,9 @@ public static class EventPhotoAccess
 
     public static Task<PhotoStats> StatsAsync(HappengoDbContext db, CancellationToken ct) =>
         db.Database.SqlQueryRaw<PhotoStats>("""
-            SELECT COUNT(DISTINCT p.event_id)::int AS "WithPhotos", COUNT(*)::int AS "Total",
-                COUNT(*) FILTER (WHERE p.hide_source = 'auto_reports')::int AS "Hidden",
-                COUNT(*) FILTER (WHERE p.uploaded_by <> e.owner_id)::int AS "ByAttendees"
+            SELECT COUNT(DISTINCT p.event_id)::int with_photos, COUNT(*)::int total,
+                COUNT(*) FILTER (WHERE p.hide_source = 'auto_reports')::int hidden,
+                COUNT(*) FILTER (WHERE p.uploaded_by <> e.owner_id)::int by_attendees
             FROM event_photos p JOIN events e ON e.id = p.event_id
             """).SingleAsync(ct);
 

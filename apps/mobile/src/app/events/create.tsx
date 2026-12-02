@@ -277,6 +277,8 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
         // At capacity, free only the slots needed for staged replacements first.
         await removePhotos(toRemove.slice(0, replacements));
         photoFailures += await uploads.upload(data.id);
+        // Let the navigation guard observe that the batch finished before replacing the form.
+        if (uploads.photos.length) await new Promise<void>((complete) => requestAnimationFrame(() => complete()));
         await removePhotos(toRemove.slice(replacements));
       }
       void queryClient.invalidateQueries({ queryKey: ["discover-events"] });

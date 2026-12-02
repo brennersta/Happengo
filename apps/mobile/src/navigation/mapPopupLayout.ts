@@ -7,7 +7,7 @@ export const mapPopupTabClearance = 96;
 export const mapPopupPanelWidth = 480;
 
 export const desktopFormWidth = 1024;
-export const mapPopupDialogWidths = { tour: 600, form: 920, detail: 720 } as const;
+export const mapPopupDialogWidths = { tour: 600, form: 920, detail: 720, admin: 800 } as const;
 export type MapPopupDialog = keyof typeof mapPopupDialogWidths;
 export type MapPopupPlacement = "sheet" | "panel" | "dialog";
 

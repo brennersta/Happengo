@@ -119,7 +119,7 @@ public static class HappengoServices
         }
 
         services.AddCors(options => options.AddDefaultPolicy(policy =>
-            policy.WithOrigins(webOrigins).AllowAnyMethod().AllowAnyHeader()));
+            policy.WithOrigins(webOrigins).AllowAnyMethod().AllowAnyHeader().WithExposedHeaders("Retry-After")));
 
         services.AddAuthorization(options =>
         {
@@ -203,6 +203,14 @@ public static class HappengoServices
                     {
                         foreach (var parameter in operation.Parameters ?? [])
                         {
+                            if (operation.OperationId == "GetMyEvents" && parameter is OpenApiParameter { Name: "scope" } scope)
+                            {
+                                scope.Schema = new OpenApiSchema
+                                {
+                                    Type = JsonSchemaType.String,
+                                    Enum = [System.Text.Json.Nodes.JsonValue.Create("hosting"), System.Text.Json.Nodes.JsonValue.Create("participated")],
+                                };
+                            }
                             if (parameter is OpenApiParameter { Name: "bbox" } openApiParameter)
                             {
                                 openApiParameter.Required = true;

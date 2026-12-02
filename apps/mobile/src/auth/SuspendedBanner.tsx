@@ -9,7 +9,7 @@ import { useSignedIn } from "./useSignedIn";
 export function useSuspension() {
   const signedIn = useSignedIn().data === true;
   const profile = useQuery({ ...myProfileQuery, enabled: signedIn });
-  return profile.data?.isSuspended ? { until: profile.data.suspendedUntil } : null;
+  return signedIn && profile.data?.isSuspended ? { until: profile.data.suspendedUntil } : null;
 }
 
 export function SuspendedBanner({ suspension }: { suspension: { until: string | null } | null }) {

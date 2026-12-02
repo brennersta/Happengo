@@ -31,6 +31,7 @@ internal sealed record ModerationQueueItem(
     string? HiddenSource,
     int TotalReportCount,
     bool IsHidden,
+    bool IsClosed,
     string Status,
     ModerationSubject Subject,
     Guid? EventId,
@@ -41,7 +42,10 @@ internal sealed record ModerationQueueItem(
     string? ContextEventTitle,
     IReadOnlyList<EventPhotoResponse> Photos,
     EventPhotoResponse? Photo,
-    string? HostDisplayName);
+    string? HostDisplayName)
+{
+    public int OpenReportCount => ReportCount;
+}
 internal sealed record ModerationSummaryResponse(int OpenItems, int PriorityItems);
 internal sealed record ModerationQueueResponse(IReadOnlyList<ModerationQueueItem> Items);
 public sealed record ModerationActionResponse(ReportTargetType TargetType, Guid TargetId, string Action, string Reason, DateTimeOffset At);
@@ -132,7 +136,7 @@ internal static class ModerationRoutes
         var matches = type is null ? groups : groups.Where(row => row.TargetType.ToString().Equals(type, StringComparison.OrdinalIgnoreCase));
         var ordered = matches
             .OrderByDescending(row => row.ReportCount >= ReportAccess.PriorityThreshold)
-            .ThenByDescending(row => row.LatestReportedAt).ToArray();
+            .ThenByDescending(row => status == "resolved" ? row.LatestResolvedAt ?? row.LatestReportedAt : row.LatestReportedAt).ToArray();
         if (ordered.Length == 0) return [];
 
         Guid[] Ids(ReportTargetType type) => ordered.Where(row => row.TargetType == type).Select(row => row.TargetId).ToArray();
@@ -167,7 +171,7 @@ internal static class ModerationRoutes
                 eventSummary?.Title, incident?.Category, eventSummary?.Description ?? incident?.Description,
                 eventSummary?.Address ?? incident?.Address, row.ReportCount,
                 !resolved && row.ReportCount >= ReportAccess.PriorityThreshold, row.LatestReportedAt.ToDateTimeOffset(),
-                row.Reasons, resolved, source, row.TotalReportCount, source is not null, resolved ? "resolved" : "open",
+                row.Reasons, resolved, source, row.TotalReportCount, source is not null, incident?.IsClosed == true, resolved ? "resolved" : "open",
                 subject, comment?.EventId ?? photo?.EventId,
                 (comment?.EventId ?? photo?.EventId) is Guid parentId ? events.GetValueOrDefault(parentId)?.Title : null,
                 comment?.Body, comment?.CreatedAt.ToDateTimeOffset(), row.ContextEventId,

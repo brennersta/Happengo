@@ -53,7 +53,7 @@ export default function AdminStatsScreen() {
       </View>)}
     </View>;
   };
-  return <MapPopup reserveTabSpace={false}><ScrollView contentContainerStyle={styles.content}>
+  return <MapPopup reserveTabSpace={false} dialog="admin"><ScrollView contentContainerStyle={styles.content}>
     {sheet ? null : <Pressable accessibilityRole="button" onPress={() => router.back()}><Text style={styles.link}>‹ {t("eventDetail.back")}</Text></Pressable>}
     <Text accessibilityRole="header" style={styles.title}>{t("adminStats.title")}</Text>
     {profile.isLoading ? <ActivityIndicator /> : !allowed ? <Text style={styles.text}>{t("moderation.signIn")}</Text>

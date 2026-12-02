@@ -1,6 +1,7 @@
+import { FullscreenDialog } from "@/navigation/FullscreenDialog";
 import { moderationSummaryQuery } from "@/reports/moderationSummaryQuery";
 import { useState } from "react";
-import { ActivityIndicator, Image, Modal, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useScreenActive } from "@/navigation/useScreenActive";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -87,7 +88,7 @@ export default function ModerationScreen() {
     },
   });
   if (!active) return null;
-  return <MapPopup reserveTabSpace={false}><KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}><ScrollView contentContainerStyle={styles.content} style={styles.screen}>
+  return <MapPopup reserveTabSpace={false} dialog="admin"><KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}><ScrollView contentContainerStyle={styles.content} style={styles.screen}>
     {sheet ? null : <Pressable accessibilityRole="button" onPress={() => router.back()}><Text style={styles.back}>‹ {t("eventDetail.back")}</Text></Pressable>}
     <Text style={styles.title}>{t("moderation.title")}</Text>
     {isModerator ? <>
@@ -108,7 +109,7 @@ export default function ModerationScreen() {
         {item.commentBody ? <Text style={styles.description}>{item.commentBody}</Text> : null}
         {item.eventTitle ? <Text style={styles.meta}>{t("moderation.onEvent", { title: item.eventTitle })}</Text> : null}
         {item.contextEventTitle ? <Text style={styles.meta}>{t("moderation.reportedFrom", { title: item.contextEventTitle })}</Text> : null}
-        {item.targetType === "user" && item.subject.isModerator ? <Text style={styles.meta}>{t("moderation.moderatorRestriction")}</Text> : null}
+        {item.subject.isModerator ? <Text style={styles.meta}>{t("moderation.moderatorRestriction")}</Text> : null}
         {item.photo ? <>
           <Text style={styles.meta}>{t("moderation.uploadedBy", { name: item.subject.displayName ?? t("comments.guest") })}</Text>
           {item.hostDisplayName ? <Text style={styles.meta}>{t("moderation.onEvent", { title: `${item.eventTitle ?? ""} (${item.hostDisplayName})` })}</Text> : null}
@@ -116,7 +117,7 @@ export default function ModerationScreen() {
             <Image source={{ uri: item.photo.thumbUrl }} style={styles.preview} />
           </Pressable>
         </> : null}
-        {item.photos.map((photo) => <View key={photo.id} style={styles.controls}>
+        {(item.subject.isModerator ? [] : item.photos).map((photo) => <View key={photo.id} style={styles.controls}>
           <Pressable accessibilityRole="button" accessibilityLabel={t("photos.open")} onPress={() => setImage(photo.url)}>
             <Image source={{ uri: photo.thumbUrl }} style={styles.preview} />
           </Pressable>
@@ -130,7 +131,9 @@ export default function ModerationScreen() {
         {item.address ? <Text style={styles.meta}>{item.address}</Text> : null}
         <Text style={styles.meta}>{item.reasons.map((reason) => t(`reports.reasons.${reason}`)).join(" · ")}</Text>
         {item.hiddenSource === "auto_reports" ? <Text style={styles.priority}>{t("moderation.autoHidden")}</Text> : null}
-        {item.resolved ? <Text style={styles.resolved}>{t("moderation.resolved")}</Text> : null}
+        {item.hiddenSource === "moderator" ? <Text style={styles.priority}>{t("moderation.itemState.hidden")}</Text> : null}
+        {item.isClosed ? <Text style={styles.resolved}>{t("moderation.closed")}</Text>
+          : item.resolved ? <Text style={styles.resolved}>{t("moderation.resolved")}</Text> : null}
         {availableActions(item).map((kind) => {
           const target = kind === "suspend" ? "user" : item.targetType;
           const id = kind === "suspend" ? item.subject.userId : item.targetId;
@@ -172,17 +175,18 @@ export default function ModerationScreen() {
     </View> : null}
     {action.isError ? <Text accessibilityRole="alert" style={styles.error}>{t("moderation.actionError")}</Text> : null}
   </ScrollView>
-    <Modal visible={Boolean(image)} onRequestClose={() => setImage(undefined)}>
+    <FullscreenDialog visible={Boolean(image)} onClose={() => setImage(undefined)} label={t("photos.open")}>
       <View style={styles.modal}>
         {image ? <Image source={{ uri: image }} resizeMode="contain" style={styles.full} /> : null}
         <GradientButton label={t("photos.close")} onPress={() => setImage(undefined)} />
       </View>
-    </Modal>
+    </FullscreenDialog>
   </KeyboardAvoidingView></MapPopup>;
 }
 
 function availableActions(item: { resolved: boolean; hiddenSource: string | null; targetType: Target; subject: { isModerator: boolean; isSuspended: boolean } }): ActionKind[] {
   if (item.resolved) return item.hiddenSource ? ["dismiss"] : [];
+  if (item.subject.isModerator) return ["dismiss"];
   const actions: ActionKind[] = ["dismiss"];
   if (item.targetType === "incident") actions.push("close");
   if (item.targetType === "photo") actions.push("remove");

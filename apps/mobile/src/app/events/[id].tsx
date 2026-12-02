@@ -261,9 +261,9 @@ export default function EventDetailScreen() {
               <Text style={styles.cancelledBannerText}>{t("photos.batchFailed", { count: Number(coverError) })}</Text>
             </View>
           ) : null}
-          <EventPhotoGallery key={event.id} event={event} signedIn={signedIn || isDemo}
+          <EventPhotoGallery key={`gallery:${event.id}`} event={event} signedIn={signedIn || isDemo}
             shareToken={shareToken} onExpired={() => void eventQuery.refetch()} />
-          <EventPhotoUploader key={event.id} event={event} shareToken={shareToken} suspended={Boolean(suspension)} />
+          <EventPhotoUploader key={`uploader:${event.id}`} event={event} shareToken={shareToken} suspended={Boolean(suspension)} />
           <View style={[styles.card, sheet && styles.cardSheet]}>
             <View style={styles.titleRow}>
               <Text style={styles.title}>{event.title}</Text>

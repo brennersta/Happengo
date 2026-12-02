@@ -72,7 +72,7 @@ export default function MyEventsScreen() {
         <SuspendedBanner suspension={suspension} />
         <View style={styles.tabs}>
           {(["hosting", "participated"] as const).map((value) => <Pressable key={value} accessibilityRole="tab"
-            accessibilityState={{ selected: scope === value }} onPress={() => setScope(value)} style={[styles.tab, scope === value && styles.tabOn]}>
+            accessibilityState={{ selected: scope === value }} aria-selected={scope === value} onPress={() => setScope(value)} style={[styles.tab, scope === value && styles.tabOn]}>
             <Text numberOfLines={1} style={[styles.tabText, scope === value && styles.tabTextOn]}>{t(`myEvents.scope.${value}`)}</Text>
           </Pressable>)}
         </View>

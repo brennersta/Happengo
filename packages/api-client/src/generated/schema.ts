@@ -665,7 +665,8 @@ export interface paths {
         put?: never;
         /** Join an event or request to attend. */
         post: operations["RequestEventAttendance"];
-        delete?: never;
+        /** Cancel the caller's own attendance. */
+        delete: operations["DeleteMyEventAttendance"];
         options?: never;
         head?: never;
         patch?: never;
@@ -838,7 +839,7 @@ export interface components {
             attendingCount: number;
         };
         /** @enum {string} */
-        AttendanceStatus: "attending" | "requested" | "rejected" | "cancelled";
+        AttendanceStatus: "attending" | "requested" | "rejected" | "cancelled" | null;
         AutoHiddenStats: {
             /** Format: int32 */
             events: number;
@@ -1021,6 +1022,7 @@ export interface components {
             canUploadPhotos: boolean;
             /** Format: date-time */
             photoUploadsClosesAt: null | string;
+            myAttendanceStatus: null | components["schemas"]["AttendanceStatus"];
         };
         /** @enum {string} */
         EventTag: "Music" | "Sports" | "Food" | "Art" | "Family" | "Tech" | "Nightlife" | "Outdoor" | "Culture" | "Education";
@@ -1132,6 +1134,7 @@ export interface components {
             /** Format: int32 */
             totalReportCount: number;
             isHidden: boolean;
+            isClosed: boolean;
             status: string;
             subject: components["schemas"]["ModerationSubject"];
             /** Format: uuid */
@@ -1146,6 +1149,8 @@ export interface components {
             photos: components["schemas"]["EventPhotoResponse"][];
             photo: null | components["schemas"]["EventPhotoResponse"];
             hostDisplayName: null | string;
+            /** Format: int32 */
+            openReportCount?: number;
         };
         ModerationQueueResponse: {
             items: components["schemas"]["ModerationQueueItem"][];
@@ -1172,8 +1177,6 @@ export interface components {
             eventId: string;
             status: null | components["schemas"]["AttendanceStatus"];
         };
-        /** @enum {string} */
-        MyEventsScope: "hosting" | "participated" | null;
         PendingAttendanceRequest: {
             /** Format: uuid */
             userId: string;
@@ -1268,7 +1271,10 @@ export interface components {
         SuspendUserRequest: {
             reason: null | string;
             /** Format: date-time */
-            until: null | string;
+            until?: null | string;
+            contextTargetType?: null | components["schemas"]["ReportTargetType"];
+            /** Format: uuid */
+            contextTargetId?: null | string;
         };
         UpdateAttendanceSharingRequest: {
             shareAttendanceWithFriends: boolean;
@@ -1856,7 +1862,7 @@ export interface operations {
     GetMyEvents: {
         parameters: {
             query?: {
-                scope?: components["schemas"]["MyEventsScope"];
+                scope?: "hosting" | "participated";
             };
             header?: never;
             path?: never;
@@ -3188,6 +3194,55 @@ export interface operations {
                 "application/json": components["schemas"]["JoinEventRequest"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteMyEventAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {

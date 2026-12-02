@@ -115,6 +115,7 @@
     "moderatorRestriction": "Moderator access is managed through MODERATOR_USER_IDS.",
     "suspend": "Suspend user",
     "unsuspend": "Lift suspension",
+    "closed": "Closed",
     "suspendedUsers": "Suspended users",
     "noSuspendedUsers": "No users are currently suspended.",
     "totalReports": "{count} reports filed",
@@ -354,38 +355,7 @@
     }
   },
   "eventDetail": {
-    "suspension": {
-      "writeError": "Your account is suspended."
-    },
     "moderation": {
-      "itemState": {
-        "under_review": "Under review",
-        "hidden": "Hidden"
-      },
-      "moderator": "Moderator",
-      "onEvent": "On: {title}",
-      "reportedFrom": "Reported from: {title}",
-      "moderatorRestriction": "Moderator access is managed through MODERATOR_USER_IDS.",
-      "suspend": "Suspend user",
-      "unsuspend": "Lift suspension",
-      "suspendedUsers": "Suspended users",
-      "noSuspendedUsers": "No users are currently suspended.",
-      "totalReports": "{count} reports filed",
-      "priorityLabel": "Moderation, {count, plural, one {# item needs} other {# items need}} priority review",
-      "summary": "{openItems} open, {priorityItems} priority",
-      "status": {
-        "open": "Open",
-        "resolved": "Resolved"
-      },
-      "filter": {
-        "all": "All",
-        "event": "Events",
-        "incident": "Incidents"
-      },
-      "autoHidden": "Auto-hidden",
-      "dismiss": "Dismiss reports",
-      "restore": "Restore",
-      "confirmHide": "Confirm hide",
       "under_review": "This event is hidden while moderators review reports",
       "hidden": "This event was hidden by moderators"
     },

@@ -11,8 +11,8 @@ const image: NonNullable<QueueItem["photo"]> = {
 };
 function item(targetType: QueueItem["targetType"], targetId: string, count: number, patch: Partial<QueueItem>): QueueItem {
   return {
-    targetType, targetId, reportCount: count, totalReportCount: count, priorityReview: count >= 3, subject,
-    isHidden: false, status: "open", eventId: null, eventTitle: null, commentBody: null, commentCreatedAt: null,
+    targetType, targetId, reportCount: count, openReportCount: count, totalReportCount: count, priorityReview: count >= 3, subject,
+    isHidden: false, isClosed: false, status: "open", eventId: null, eventTitle: null, commentBody: null, commentCreatedAt: null,
     contextEventId: null, contextEventTitle: null, photos: [], photo: null, hostDisplayName: null,
     title: null, category: null, description: null, address: null, latestReportedAt: "2026-12-01T10:00:00Z",
     reasons: ["spam_scam"], resolved: false, hiddenSource: null, ...patch,
@@ -70,8 +70,10 @@ export function demoModerationAction(id: string, action: string, reason: string 
   row.status = "resolved";
   row.priorityReview = false;
   row.reportCount = 0;
+  row.openReportCount = 0;
   row.hiddenSource = action === "hide" ? "moderator" : null;
   row.isHidden = row.hiddenSource !== null;
+  if (action === "close") row.isClosed = true;
   if (action === "remove") {
     items = items.filter((item) => item.targetId !== id);
     for (const item of items) item.photos = item.photos.filter((photo) => photo.id !== id);

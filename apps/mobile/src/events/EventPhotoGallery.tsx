@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
+import { FullscreenDialog } from "@/navigation/FullscreenDialog";
+import { useEffect, useState } from "react";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useThemedStyles } from "@/theme/ThemeProvider";
 import { GradientButton } from "@/theme/ui";
@@ -18,7 +19,6 @@ export function EventPhotoGallery({ event, shareToken, signedIn, onExpired }: {
   const styles = useThemedStyles(createStyles);
   const { width } = useWindowDimensions();
   const uploads = useEventPhotoUploads(shareToken);
-  const pager = useRef<ComponentRef<typeof ScrollView>>(null);
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState(0);
   const [lightbox, setLightbox] = useState(false);
@@ -34,17 +34,22 @@ export function EventPhotoGallery({ event, shareToken, signedIn, onExpired }: {
   useEffect(() => {
     if (!lightbox || Platform.OS !== "web") return;
     function keys(event: KeyboardEvent) {
-      if (event.key === "Escape") setLightbox(false);
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        setLightbox(false);
+      }
       if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
         event.preventDefault();
+        event.stopImmediatePropagation();
         const step = event.key === "ArrowLeft" ? -1 : 1;
         setSelected((value) => Math.min(photos.length - 1, Math.max(0, value + step)));
         setConfirm(false);
         setAuthorOpen(false);
       }
     }
-    window.addEventListener("keydown", keys);
-    return () => window.removeEventListener("keydown", keys);
+    window.addEventListener("keydown", keys, true);
+    return () => window.removeEventListener("keydown", keys, true);
   }, [lightbox, photos.length]);
 
   const open = (next: number) => {
@@ -58,7 +63,6 @@ export function EventPhotoGallery({ event, shareToken, signedIn, onExpired }: {
     setSelected(next);
     setConfirm(false);
     setAuthorOpen(false);
-    if (!wide && !lightbox) pager.current?.scrollTo({ x: next * offset, animated: true });
   };
   function measure(layout: LayoutChangeEvent) {
     setOffset(layout.nativeEvent.layout.width);
@@ -92,7 +96,7 @@ export function EventPhotoGallery({ event, shareToken, signedIn, onExpired }: {
     <View style={styles.hero} onLayout={measure}>
       {wide ? <Pressable accessibilityRole="button" accessibilityLabel={t("photos.open")} onPress={() => open(index)} style={styles.image}>
         <EventCoverImage uri={photo.url} tag={event.tags[0]} onExpired={onExpired} />
-      </Pressable> : <ScrollView ref={pager} horizontal pagingEnabled showsHorizontalScrollIndicator
+      </Pressable> : <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator
         onScroll={(native) => { if (offset > 0) setSelected(Math.round(native.nativeEvent.contentOffset.x / offset)); }}
         scrollEventThrottle={32}>
         {photos.map((item, position) => <Pressable key={item.id} accessibilityRole="button"
@@ -107,7 +111,7 @@ export function EventPhotoGallery({ event, shareToken, signedIn, onExpired }: {
     {wide ? thumbnails(false) : <View style={styles.dots}>
       {photos.map((item, position) => <View key={item.id} style={[styles.dot, index === position && styles.dotOn]} />)}
     </View>}
-    <Modal visible={lightbox} onRequestClose={() => setLightbox(false)} animationType="fade">
+    <FullscreenDialog visible={lightbox} onClose={() => setLightbox(false)} label={t("photos.open")}>
       <View accessibilityViewIsModal style={styles.dialog} testID="event-photo-lightbox">
         <ScrollView contentContainerStyle={styles.dialogContent}>
           <View style={styles.nav}>
@@ -117,13 +121,14 @@ export function EventPhotoGallery({ event, shareToken, signedIn, onExpired }: {
             <Pressable accessibilityRole="button" accessibilityLabel={t("photos.close")} onPress={() => setLightbox(false)} style={styles.close}><Text style={styles.closeText}>×</Text></Pressable>
           </View>
           <View style={styles.full} accessible accessibilityLabel={t("photos.alt", { title: event.title, current: index + 1, total: photos.length })}>
-            <EventCoverImage uri={photo.url} tag={event.tags[0]} onExpired={onExpired} />
+            <EventCoverImage uri={photo.url} tag={event.tags[0]} onExpired={onExpired} resizeMode="contain" />
           </View>
           {thumbnails(true)}
-          {photo.uploadedByDisplayName ? <Pressable accessibilityRole="button" disabled={!signedIn || (photo.canDelete && !event.isOwner)}
-            onPress={() => setAuthorOpen(!authorOpen)} style={styles.close}>
-            <Text style={styles.copy}>{t("photos.uploadedBy", { name: photo.uploadedByDisplayName })}</Text>
-          </Pressable> : null}
+          {photo.uploadedByDisplayName ? (signedIn && event.photosEnabled !== false
+            && (!photo.canDelete || (event.isOwner && photo.uploadedByUserId !== event.hostUserId))
+            ? <Pressable accessibilityRole="button" onPress={() => setAuthorOpen(!authorOpen)} style={styles.close}>
+              <Text style={styles.copy}>{t("photos.uploadedBy", { name: photo.uploadedByDisplayName })}</Text>
+            </Pressable> : <Text style={styles.copy}>{t("photos.uploadedBy", { name: photo.uploadedByDisplayName })}</Text>) : null}
           {authorOpen ? <ReportAction key={photo.uploadedByUserId} targetType="user" targetId={photo.uploadedByUserId}
             contextEventId={event.id} shareToken={shareToken} isOwn={event.isOwner && photo.uploadedByUserId === event.hostUserId}
             signedIn={signedIn} variant="link" /> : null}
@@ -135,7 +140,7 @@ export function EventPhotoGallery({ event, shareToken, signedIn, onExpired }: {
           {error ? <Text accessibilityRole="alert" style={styles.copy}>{t(problemMessageKey(error, "photos.removeError"))}</Text> : null}
         </ScrollView>
       </View>
-    </Modal>
+    </FullscreenDialog>
   </View>;
 }
 
@@ -146,7 +151,8 @@ export function EventPhotoUploader({ event, shareToken, suspended }: { event: Ma
   const pending = uploads.photos.filter((item) => item.state === "failed");
   const capacity = photoLimit - (event.photoCount ?? 0);
   const eligible = event.canUploadPhotos && !suspended;
-  const full = capacity <= 0;
+  const full = capacity <= 0 && !suspended && event.photosEnabled
+    && (event.isOwner || event.myAttendanceStatus === "attending");
   if (!eligible && !full && !uploads.progress) return null;
   const date = event.photoUploadsClosesAt ? new Intl.DateTimeFormat(i18n.language, {
     dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Tallinn",

@@ -1,3 +1,4 @@
+import { fileDemoReport } from "./demoReports";
 import { demoRole, demoWriteProblem } from "./demoRole";
 import { demoAdminStats } from "./adminStats";
 import { addDemoPhoto, changeDemoSettings, removeDemoPhoto } from "./contract";
@@ -54,8 +55,8 @@ export const handlers = [
   http.delete("/v1/events/:eventId/comments/:commentId", ({ params, request }) =>
     commentResponse(request, String(params.eventId), String(params.commentId))),
   http.post("/v1/reports", async ({ request }) => {
-    const body = await request.json() as { targetType: string; targetId: string; reason: string };
-    return HttpResponse.json({ ...body, createdAt: new Date().toISOString(), reportCount: 1, priorityReview: false }, { status: 201 });
+    const report = fileDemoReport(await request.json() as Parameters<typeof fileDemoReport>[0]);
+    return HttpResponse.json(report.data, { status: report.status });
   }),
   http.get("/v1/admin/stats", () => getDemoProfile().isModerator ? HttpResponse.json(demoAdminStats()) : HttpResponse.json({}, { status: 404 })),
   http.get("/v1/moderation/queue", ({ request }) => HttpResponse.json(demoModerationQueue(new URL(request.url).searchParams))),

@@ -1,3 +1,4 @@
+import { fileDemoReport } from "./demoReports";
 import { demoRole, demoWriteProblem } from "./demoRole";
 import { demoAdminStats } from "./adminStats";
 import { addDemoPhoto, changeDemoSettings, removeDemoPhoto } from "./contract";
@@ -56,8 +57,8 @@ export async function enableFetchMocks(): Promise<void> {
     }
 
     if (request.method === "POST" && path === "/v1/reports") {
-      const body = await request.json() as { targetType?: string; targetId?: string; reason?: string };
-      return Response.json({ targetType: body.targetType, targetId: body.targetId, reason: body.reason, createdAt: new Date().toISOString(), reportCount: 1, priorityReview: false }, { status: 201 });
+      const report = fileDemoReport(await request.json() as Parameters<typeof fileDemoReport>[0]);
+      return Response.json(report.data, { status: report.status });
     }
     if (request.method === "GET" && path === "/v1/admin/stats") {
       return getDemoProfile().isModerator ? Response.json(demoAdminStats()) : problem(404);

@@ -1,3 +1,6 @@
+using Happengo.Api.Moderation;
+using Happengo.Api.Reports;
+using Microsoft.AspNetCore.Hosting;
 using System.Net;
 using Happengo.Api.Events;
 using Happengo.Api.Events.CreateEvent;
@@ -39,6 +42,7 @@ public sealed class EventPhotoTests(ApiFactory factory) : IntegrationTest
             Assert.Equal(HttpStatusCode.Conflict, overflow.StatusCode);
 
             using var list = await client.SendAsync(ApiJson.Get("/v1/events/mine?scope=hosting", "owner"));
+            Assert.Equal(HttpStatusCode.OK, list.StatusCode);
             var item = Assert.Single((await list.Content.Read<EventMapResponse>())!.Items);
             Assert.Equal(10, item.PhotoCount);
             Assert.Single(item.Photos);
@@ -92,6 +96,51 @@ public sealed class EventPhotoTests(ApiFactory factory) : IntegrationTest
         Assert.Contains("photos_disabled", await disabled.Content.ReadAsStringAsync(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Photo_reports_hide_the_cover_and_dismissal_restores_it()
+    {
+        await factory.ResetAsync();
+        using var moderatorHost = factory.WithWebHostBuilder(builder => builder.UseSetting("Moderation:ModeratorUserIds:0", "moderator"));
+        using var client = moderatorHost.CreateClient();
+        var id = await CreateEvent(client);
+        using var upload = Upload(id, Image(SKEncodedImageFormat.Jpeg), "owner");
+        using var uploaded = await client.SendAsync(upload);
+        Assert.Equal(HttpStatusCode.Created, uploaded.StatusCode);
+        var photo = Assert.Single((await uploaded.Content.Read<EventResponse>())!.Photos);
+
+        using var own = await client.SendAsync(ApiJson.Post("/v1/reports",
+            new CreateReportRequest(ReportTargetType.Photo, photo.Id, ReportReason.SpamScam), "owner"));
+        Assert.Equal(HttpStatusCode.Forbidden, own.StatusCode);
+        for (var index = 0; index < 3; index++)
+        {
+            using var report = await client.SendAsync(ApiJson.Post("/v1/reports",
+                new CreateReportRequest(ReportTargetType.Photo, photo.Id, ReportReason.SpamScam), $"photo-reporter-{index}"));
+            Assert.Equal(HttpStatusCode.Created, report.StatusCode);
+        }
+
+        using var stranger = await client.SendAsync(ApiJson.Get($"/v1/events/{id}", "stranger"));
+        var publicEvent = (await stranger.Content.Read<EventResponse>())!;
+        Assert.Empty(publicEvent.Photos);
+        Assert.Equal(0, publicEvent.PhotoCount);
+        Assert.Null(publicEvent.CoverPhotoUrl);
+        using var owner = await client.SendAsync(ApiJson.Get($"/v1/events/{id}", "owner"));
+        Assert.Equal(ModerationState.UnderReview, Assert.Single((await owner.Content.Read<EventResponse>())!.Photos).ModerationState);
+
+        using var queue = await client.SendAsync(ApiJson.Get("/v1/moderation/queue?type=photo", "moderator"));
+        var row = Assert.Single((await queue.Content.Read<ModerationQueueResponse>())!.Items);
+        Assert.Equal(photo.UploadedByUserId, row.Subject.UserId);
+        Assert.NotNull(row.Photo?.Url);
+        Assert.DoesNotContain("photo-reporter-", await queue.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        using var summary = await client.SendAsync(ApiJson.Get("/v1/moderation/summary", "moderator"));
+        Assert.Equal(new ModerationSummaryResponse(1, 1), await summary.Content.Read<ModerationSummaryResponse>());
+        using var dismiss = await client.SendAsync(ApiJson.Post($"/v1/moderation/photos/{photo.Id}/dismiss",
+            new ModerationActionRequest("Photo reviewed"), "moderator"));
+        Assert.Equal(HttpStatusCode.OK, dismiss.StatusCode);
+        using var restored = await client.SendAsync(ApiJson.Get($"/v1/events/{id}", "stranger"));
+        Assert.Equal(photo.Id, Assert.Single((await restored.Content.Read<EventResponse>())!.Photos).Id);
+    }
+
     private static async Task<Guid> CreateEvent(HttpClient client)
     {
         using var response = await client.SendAsync(ApiJson.Post("/v1/events", new CreateEventRequest
@@ -132,6 +181,27 @@ public sealed class EventPhotoTests(ApiFactory factory) : IntegrationTest
 
 public sealed class PhotoEncoderTests
 {
+    [Fact]
+    public void Jpeg_orientation_is_applied_and_metadata_is_removed()
+    {
+        using var original = new SKBitmap(800, 400);
+        original.Erase(SKColors.Red);
+        using var jpeg = original.Encode(SKEncodedImageFormat.Jpeg, 82);
+        var source = jpeg.ToArray();
+        // Little-endian TIFF IFD with orientation 6 and a GPS IFD pointer.
+        var exif = Convert.FromHexString("45786966000049492A0008000000020012010300010000000600000025880400010000002600000000000000000000000000");
+        byte[] withExif = [.. source[..2], 0xff, 0xe1, 0, (byte)(exif.Length + 2), .. exif, .. source[2..]];
+
+        var result = PhotoEncoder.Encode(withExif);
+        Assert.NotNull(result);
+        Assert.Equal(400, result.Width);
+        Assert.Equal(800, result.Height);
+        Assert.Equal(-1, result.Full.AsSpan().IndexOf("Exif"u8));
+        using var thumb = SKBitmap.Decode(result.Thumbnail);
+        Assert.Equal(240, thumb.Width);
+        Assert.Equal(480, thumb.Height);
+    }
+
     [Fact]
     public void Read_url_expiry_is_stable_inside_a_fifteen_minute_slot()
     {

@@ -60,7 +60,7 @@ export function EventComments({ eventId, shareToken, signedIn, participating, ca
         void client.invalidateQueries({ queryKey: ["event-comments"] });
       }
       const { data, error } = await fetchClient.POST(path, { params: { path: { eventId }, query: { shareToken } }, body: { body } });
-      if (!data) throw new Error("comment-post");
+      if (!data) throw new Error(problemCode(error, "comment-post"));
       return data;
     },
     onSuccess: async (comment) => {
@@ -122,7 +122,7 @@ export function EventComments({ eventId, shareToken, signedIn, participating, ca
     {comments.isSuccess && items.length === 0 && <Text style={styles.meta}>{t("comments.empty")}</Text>}
     {items.map((item) => {
       const name = item.authorDisplayName || t("comments.guest");
-      const canReport = signedIn && profile.data?.id != null && item.authorUserId !== profile.data.id;
+      const canReport = enabled && signedIn && profile.data?.id != null && item.authorUserId !== profile.data.id;
       return <View key={item.id} style={styles.item}>
         <View style={styles.header}>
           <CommentAvatar photo={item.authorPhotoUrl} name={name} />

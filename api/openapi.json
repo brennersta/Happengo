@@ -682,7 +682,11 @@
             "name": "scope",
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/MyEventsScope"
+              "enum": [
+                "hosting",
+                "participated"
+              ],
+              "type": "string"
             }
           }
         ],
@@ -4353,6 +4357,7 @@
           "hiddenSource",
           "totalReportCount",
           "isHidden",
+          "isClosed",
           "status",
           "subject",
           "eventId",
@@ -4435,6 +4440,9 @@
           "isHidden": {
             "type": "boolean"
           },
+          "isClosed": {
+            "type": "boolean"
+          },
           "status": {
             "type": "string"
           },
@@ -4501,6 +4509,10 @@
               "null",
               "string"
             ]
+          },
+          "openReportCount": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -4600,14 +4612,6 @@
             ]
           }
         }
-      },
-      "MyEventsScope": {
-        "enum": [
-          "hosting",
-          "participated",
-          null
-        ],
-        "type": "string"
       },
       "PendingAttendanceRequest": {
         "required": [
@@ -4941,8 +4945,7 @@
       },
       "SuspendUserRequest": {
         "required": [
-          "reason",
-          "until"
+          "reason"
         ],
         "type": "object",
         "properties": {
@@ -4958,6 +4961,23 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "contextTargetType": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReportTargetType"
+              }
+            ]
+          },
+          "contextTargetId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
