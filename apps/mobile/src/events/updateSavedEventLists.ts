@@ -4,14 +4,22 @@ import { isHappeningNow } from "./liveState";
 import type { EventMapResponse, MapEvent } from "./mapEvents";
 
 export function updateSavedEventLists(client: QueryClient, saved: MapEvent, now = new Date()) {
-  client.setQueriesData<MapEvent[]>({ queryKey: ["my-events"] }, (items) =>
-    replace(items ?? [], saved));
-  if (!client.getQueryData(["my-events"])) client.setQueryData(["my-events"], [saved]);
+  const listItem = { ...saved, photos: (saved.photos ?? []).slice(0, 1) };
+  for (const [key, items] of client.getQueriesData<MapEvent[]>({ queryKey: ["my-events"] })) {
+    if (key[1] === "participated" || !saved.isOwner) {
+      if (items?.some((item) => item.id === saved.id)) client.setQueryData(key, replace(items, listItem));
+    } else {
+      client.setQueryData(key, replace(items ?? [], listItem));
+    }
+  }
+  if (saved.isOwner && !client.getQueryData(["my-events", "hosting"])) {
+    client.setQueryData(["my-events", "hosting"], [listItem]);
+  }
 
   for (const [key, data] of client.getQueriesData<EventMapResponse>({ queryKey: ["discover-events"] })) {
     if (!data) continue;
     if (matches(key, saved, now)) {
-      const updated = replace(data.items, saved).sort((a, b) =>
+      const updated = replace(data.items, listItem).sort((a, b) =>
         Number(Date.parse(a.startAt) > now.getTime()) - Number(Date.parse(b.startAt) > now.getTime())
         || Date.parse(a.startAt) - Date.parse(b.startAt)
         || a.id.localeCompare(b.id));
@@ -37,7 +45,7 @@ function matches(key: QueryKey, event: MapEvent, now: Date) {
   if (typeof bbox !== "string" || typeof zone !== "string" || typeof tags !== "string"
     || (when !== "now" && when !== "today" && when !== "weekend" && when !== "next7days")) return false;
   if (event.visibility !== "public" && (event.visibility !== "friends_only" || !event.isOwner)) return false;
-  if (event.cancelledAt || Date.parse(event.endAt) <= now.getTime()) return false;
+  if ((event.moderationState && event.moderationState !== "none") || event.cancelledAt || Date.parse(event.endAt) <= now.getTime()) return false;
   if (tags && !event.tags.some((tag) => tags.split(",").includes(tag))) return false;
   if (happeningNow && !isHappeningNow(event.startAt, event.endAt, now)) return false;
   const [west, south, east, north] = bbox.split(",").map(Number);

@@ -84,6 +84,8 @@ internal static class EditEvent
         e.StartAt = validated.StartAt;
         e.EndAt = validated.EndAt;
         e.TimeZoneId = validated.TimeZoneId;
+        e.PhotosEnabled = request.PhotosEnabled ?? e.PhotosEnabled;
+        e.CommentsEnabled = request.CommentsEnabled ?? e.CommentsEnabled;
         e.Address = validated.Address;
         e.Location = GeoPoint.FromLngLat(validated.Longitude, validated.Latitude);
         e.Tags = validated.Tags;

@@ -1,127 +1,205 @@
+using Happengo.Api.Attendance;
 using Happengo.Api.Events;
 using Happengo.Api.Infrastructure;
 using Happengo.Api.Infrastructure.Auth;
 using Happengo.Api.Infrastructure.Persistence;
-using Microsoft.AspNetCore.Http.HttpResults;
+using Happengo.Api.Moderation;
+using Happengo.Api.Reports;
+using Happengo.Api.Identity;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.EntityFrameworkCore;
 using NodaTime;
 
 namespace Happengo.Api.Media;
 
-public sealed record CoverUploadRequest(string ContentType);
-public sealed record CoverConfirmRequest(string BlobName);
-public sealed record CoverUploadResponse(Uri UploadUrl, string BlobName, DateTimeOffset ExpiresAt, IReadOnlyDictionary<string, string> Headers);
-
 internal static class MediaModule
 {
-    private const int MaxBytes = 5 * 1024 * 1024;
+    private static readonly SemaphoreSlim ImageJobs = new(2, 2);
+    private const string JpegCache = "public, max-age=31536000, immutable";
 
     public static void Map(RouteGroupBuilder group)
     {
-        var covers = group.MapGroup("/events/{eventId:guid}/cover").WithTags("Media");
-        Describe(covers.MapPost("/upload-url", Upload).WithName("RequestEventCoverUpload")).Produces<CoverUploadResponse>();
-        Describe(covers.MapPost("/confirm", Confirm).WithName("ConfirmEventCoverUpload")).Produces<EventResponse>();
-        Describe(covers.MapDelete("", Remove).WithName("RemoveEventCover")).Produces<EventResponse>();
+        group.MapPost("/events/{eventId:guid}/photos", Upload)
+            .AllowAnonymous().DisableAntiforgery().RequireRateLimiting(RateLimitPolicies.Uploads)
+            .WithName("UploadEventPhoto").WithTags("Media")
+            .Produces<EventResponse>(201)
+            .ProducesProblem(400).ProducesProblem(401).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409).ProducesProblem(503);
+        group.MapDelete("/events/{eventId:guid}/photos/{photoId:guid}", Remove)
+            .AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Uploads)
+            .WithName("DeleteEventPhoto").WithTags("Media").Produces<EventResponse>()
+            .Produces(204).ProducesProblem(401).ProducesProblem(404);
+        group.MapPost("/moderation/events/{eventId:guid}/photos/{photoId:guid}/remove", RemoveByModerator)
+            .RequireRateLimiting(RateLimitPolicies.Writes).WithName("ModerateRemoveEventPhoto").WithTags("Moderation")
+            .Produces<ModerationActionResponse>().ProducesProblem(400).ProducesProblem(401).ProducesProblem(404);
     }
 
-    private static RouteHandlerBuilder Describe(RouteHandlerBuilder route) => route.AllowAnonymous()
-        .ProducesProblem(400).ProducesProblem(401).ProducesProblem(404).ProducesProblem(409);
-
-    private static async Task<IResult> Upload(
-        Guid eventId, CoverUploadRequest request, ViewerContext viewer, HappengoDbContext db,
-        IClock clock, IEventPhotoStorage storage, CancellationToken cancellationToken)
+    private static async Task<IResult> Upload(Guid eventId, string? shareToken, HttpContext http, ViewerContext viewer,
+        HappengoDbContext db, IClock clock, IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken ct)
     {
-        var (_, error) = await CheckAsync(db, eventId, viewer, clock, cancellationToken);
-        if (error is not null) return error;
-        var extension = Extension(request.ContentType);
-        if (extension is null) return Problems.InvalidEvent("Choose a JPEG, PNG, or WebP cover.");
+        if (viewer.Viewer.UserId is not Guid userId) return Problems.Unauthorized("Sign in to upload a photo.");
+        var now = clock.GetCurrentInstant();
+        var context = await EventAccess.FindReadableAsync(db, eventId, viewer.Viewer, now, shareToken, ct);
+        if (context is null) return Problems.NotFoundEvent();
+        var initial = await CheckAsync(context, now);
+        if (initial is not null) return initial;
+        if (await db.EventPhotos.CountAsync(row => row.EventId == eventId, ct) >= EventPhotoAccess.Limit)
+            return PhotoProblem(409, "photo-limit", "The event gallery is full");
 
-        var name = $"{eventId:D}/{Guid.NewGuid():N}.{extension}";
-        var expiresAt = DateTimeOffset.UtcNow.AddMinutes(10);
-        var url = await storage.CreateUploadUrlAsync(name, expiresAt, cancellationToken);
-        return TypedResults.Ok(new CoverUploadResponse(url, name, expiresAt, new Dictionary<string, string>
+        if (http.Request.ContentLength > PhotoEncoder.MaxBytes || !http.Request.HasFormContentType)
+            return InvalidPhoto();
+        if (!await ImageJobs.WaitAsync(TimeSpan.FromSeconds(10), ct))
         {
-            ["x-ms-blob-type"] = "BlockBlob",
-            ["Content-Type"] = request.ContentType,
-        }));
-    }
-
-    private static async Task<IResult> Confirm(
-        Guid eventId, CoverConfirmRequest request, ViewerContext viewer, HappengoDbContext db,
-        IClock clock, IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken cancellationToken)
-    {
-        var (state, error) = await CheckAsync(db, eventId, viewer, clock, cancellationToken);
-        if (error is not null) return error;
-        var name = request.BlobName;
-        var prefix = $"{eventId:D}/";
-        if (string.IsNullOrEmpty(name) || !name.StartsWith(prefix, StringComparison.Ordinal))
-            return Problems.InvalidEvent("The upload does not belong to this event.");
-
-        var file = name[prefix.Length..];
-        if (file.Length < 36 || file[32] != '.' || !Guid.TryParseExact(file[..32], "N", out _)
-            || file[33..] is not ("jpg" or "png" or "webp"))
-            return Problems.InvalidEvent("The upload name is invalid.");
-
-        var properties = await storage.GetPropertiesAsync(name, cancellationToken);
-        if (properties is null) return Problems.InvalidEvent("The uploaded cover was not found.");
-        if (properties.Length is <= 0 or > MaxBytes || Extension(properties.ContentType) != file[33..])
-        {
-            await DeleteBestEffortAsync(storage, name, loggerFactory);
-            return Problems.InvalidEvent("The cover must be a JPEG, PNG, or WebP image up to 5 MB.");
+            http.Response.Headers.RetryAfter = "5";
+            return PhotoProblem(503, "image-busy", "Photo processing is busy");
         }
 
-        return await SaveAsync(db, eventId, viewer, state!, name, clock, storage, loggerFactory, cancellationToken);
-    }
-
-    private static async Task<IResult> Remove(
-        Guid eventId, ViewerContext viewer, HappengoDbContext db, IClock clock,
-        IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken cancellationToken)
-    {
-        var (state, error) = await CheckAsync(db, eventId, viewer, clock, cancellationToken);
-        if (error is not null) return error;
-        return await SaveAsync(db, eventId, viewer, state!, null, clock, storage, loggerFactory, cancellationToken);
-    }
-
-    private static async Task<IResult> SaveAsync(
-        HappengoDbContext db, Guid id, ViewerContext viewer, EventCoverState state, string? name,
-        IClock clock, IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken cancellationToken)
-    {
-        var response = await EventCoverAccess.SetAsync(db, id, viewer.Viewer.UserId!.Value,
-            state.BlobName, name, clock.GetCurrentInstant(), storage, loggerFactory, cancellationToken);
-        if (response is null) return Problems.EventConflict("The event changed while saving the cover.");
-        if (state.BlobName is { } previous && previous != name)
-            await DeleteBestEffortAsync(storage, previous, loggerFactory);
-        return TypedResults.Ok(response);
-    }
-
-    private static async Task<(EventCoverState?, ProblemHttpResult?)> CheckAsync(
-        HappengoDbContext db, Guid id, ViewerContext viewer, IClock clock, CancellationToken cancellationToken)
-    {
-        if (viewer.Viewer.UserId is not Guid owner) return (null, Problems.Unauthorized("Sign in to manage event covers."));
-        var state = await EventCoverAccess.FindAsync(db, id, owner, cancellationToken);
-        if (state is null) return (null, Problems.NotFoundEvent());
-        if (state.Cancelled || state.EndAt <= clock.GetCurrentInstant())
-            return (null, Problems.EventConflict("A cancelled or ended event cannot change its cover."));
-        return (state, null);
-    }
-
-    private static string? Extension(string? type) => type switch
-    {
-        "image/jpeg" => "jpg",
-        "image/png" => "png",
-        "image/webp" => "webp",
-        _ => null,
-    };
-
-    private static async Task DeleteBestEffortAsync(IEventPhotoStorage storage, string name, ILoggerFactory loggerFactory)
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        EncodedPhoto? image;
         try
         {
-            await storage.DeleteAsync(name, timeout.Token);
+            var limit = http.Features.Get<IHttpMaxRequestBodySizeFeature>();
+            if (limit is { IsReadOnly: false }) limit.MaxRequestBodySize = PhotoEncoder.MaxBytes;
+            http.Features.Set<IFormFeature>(new FormFeature(http.Request, new FormOptions { MultipartBodyLengthLimit = PhotoEncoder.MaxBytes }));
+            var form = await http.Request.ReadFormAsync(ct);
+            var file = form.Files.GetFile("file");
+            if (form.Files.Count != 1 || file is null || file.Length is <= 0 or > PhotoEncoder.MaxBytes)
+                return InvalidPhoto();
+            using var bytes = new MemoryStream((int)file.Length);
+            await file.CopyToAsync(bytes, ct);
+            image = PhotoEncoder.Encode(bytes.ToArray());
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is BadHttpRequestException or InvalidDataException)
         {
-            loggerFactory.CreateLogger(nameof(MediaModule)).LogWarning(exception, "Could not delete cover blob {BlobName}.", name);
+            return InvalidPhoto();
+        }
+        finally
+        {
+            ImageJobs.Release();
+        }
+        if (image is null) return InvalidPhoto();
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await EventAccess.LockForUpdateAsync(db, eventId, ct);
+        now = clock.GetCurrentInstant();
+        context = await EventAccess.FindReadableAsync(db, eventId, viewer.Viewer, now, shareToken, ct);
+        if (context is null) return Problems.NotFoundEvent();
+        var state = await CheckAsync(context, now);
+        if (state is not null) return state;
+        var count = await db.EventPhotos.CountAsync(row => row.EventId == eventId, ct);
+        if (count >= EventPhotoAccess.Limit) return PhotoProblem(409, "photo-limit", "The event gallery is full");
+
+        var id = Guid.CreateVersion7();
+        var name = $"{eventId:D}/{id:N}.jpg";
+        var thumbnail = $"{eventId:D}/{id:N}_t.jpg";
+        try
+        {
+            using var fullStream = new MemoryStream(image.Full, writable: false);
+            using var thumbnailStream = new MemoryStream(image.Thumbnail, writable: false);
+            await storage.UploadAsync(name, fullStream, "image/jpeg", JpegCache, ct);
+            await storage.UploadAsync(thumbnail, thumbnailStream, "image/jpeg", JpegCache, ct);
+            db.EventPhotos.Add(new EventPhoto
+            {
+                Id = id,
+                EventId = eventId,
+                Position = (short)count,
+                BlobName = name,
+                ThumbBlobName = thumbnail,
+                Width = image.Width,
+                Height = image.Height,
+                Bytes = image.Full.Length,
+                UploadedBy = userId,
+                CreatedAt = now,
+            });
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        }
+        catch
+        {
+            await DeleteBlobsAsync(storage, name, thumbnail, loggerFactory);
+            throw;
+        }
+
+        var response = await EventAccess.PhotoMutationResponseAsync(db, eventId, userId, now, storage, loggerFactory, ct);
+        return TypedResults.Created($"/v1/events/{eventId}/photos/{id}", response);
+
+        async Task<IResult?> CheckAsync(ReadableEventContext row, Instant at)
+        {
+            if (row.OwnerId != userId && !await AttendanceAccess.IsAttendingAsync(db, eventId, userId, ct))
+                return PhotoProblem(403, "not-participant", "Only participants can add photos");
+            if (!row.PhotosEnabled) return Problems.ContentDisabled("photos");
+            if (row.CancelledAt is not null) return PhotoProblem(409, "event-cancelled", "The event is cancelled");
+            if (at > row.EndAt + Duration.FromHours(EventPhotoAccess.PhotoUploadGraceHours))
+                return PhotoProblem(409, "upload-window-closed", "The photo upload window has closed");
+            return null;
         }
     }
+
+    private static async Task<IResult> Remove(Guid eventId, Guid photoId, string? shareToken, ViewerContext viewer,
+        HappengoDbContext db, IClock clock, IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken ct)
+    {
+        if (viewer.Viewer.UserId is not Guid userId) return Problems.Unauthorized("Sign in to delete a photo.");
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await ReportAccess.LockTargetAsync(db, ReportTargetType.Photo, photoId, ct);
+        await EventAccess.LockForUpdateAsync(db, eventId, ct);
+        var owner = await EventAccess.FindOwnerAsync(db, eventId, ct);
+        var photo = await db.EventPhotos.SingleOrDefaultAsync(row => row.EventId == eventId && row.Id == photoId, ct);
+        if (photo is null || (photo.UploadedBy != userId && owner != userId)) return Problems.NotFoundReportTarget();
+
+        await RemoveRowAsync(db, photo, ct);
+        await tx.CommitAsync(ct);
+        await DeleteBlobsAsync(storage, photo.BlobName, photo.ThumbBlobName, loggerFactory);
+
+        var now = clock.GetCurrentInstant();
+        var readable = await EventAccess.FindReadableAsync(db, eventId, viewer.Viewer, now, shareToken, ct);
+        if (readable is null) return TypedResults.NoContent();
+        return TypedResults.Ok(await EventAccess.PhotoMutationResponseAsync(db, eventId, userId, now, storage, loggerFactory, ct));
+    }
+
+    private static async Task<IResult> RemoveByModerator(Guid eventId, Guid photoId, ModerationActionRequest request,
+        ViewerContext viewer, HappengoDbContext db, IClock clock, IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken ct)
+    {
+        if (viewer.Viewer.UserId is not Guid userId) return Problems.Unauthorized("A signed-in moderator is required.");
+        if (!await UserDirectory.IsModeratorAsync(db, userId, ct)) return Problems.NotFoundModeration();
+        var reason = request.Reason?.Trim();
+        if (string.IsNullOrWhiteSpace(reason) || reason.Length > 500) return Problems.InvalidModerationAction("A reason of 1 to 500 characters is required.");
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await ReportAccess.LockTargetAsync(db, ReportTargetType.Photo, photoId, ct);
+        await EventAccess.LockForUpdateAsync(db, eventId, ct);
+        var photo = await db.EventPhotos.SingleOrDefaultAsync(row => row.EventId == eventId && row.Id == photoId, ct);
+        if (photo is null) return Problems.NotFoundReportTarget();
+        var now = clock.GetCurrentInstant();
+        await ReportAccess.ResolveAsync(db, ReportTargetType.Photo, photoId, userId, "actioned", now, ct);
+        ModerationAudit.Record(db, userId, "photo", photoId, "remove_photo", reason, now);
+        await RemoveRowAsync(db, photo, ct);
+        await tx.CommitAsync(ct);
+        await DeleteBlobsAsync(storage, photo.BlobName, photo.ThumbBlobName, loggerFactory);
+        return TypedResults.Ok(new ModerationActionResponse(ReportTargetType.Photo, photoId, "remove_photo", reason, now.ToDateTimeOffset()));
+    }
+
+    private static async Task RemoveRowAsync(HappengoDbContext db, EventPhoto photo, CancellationToken ct)
+    {
+        db.EventPhotos.Remove(photo);
+        await db.SaveChangesAsync(ct);
+        var remaining = await db.EventPhotos.Where(row => row.EventId == photo.EventId && row.Position > photo.Position)
+            .OrderBy(row => row.Position).Select(row => new { row.Id, row.Position }).ToListAsync(ct);
+        foreach (var row in remaining)
+        {
+            await db.EventPhotos.Where(item => item.Id == row.Id)
+                .ExecuteUpdateAsync(update => update.SetProperty(item => item.Position, (short)(row.Position - 1)), ct);
+        }
+    }
+
+    private static async Task DeleteBlobsAsync(IEventPhotoStorage storage, string name, string? thumbnail, ILoggerFactory loggerFactory)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        foreach (var key in new[] { name, thumbnail }.OfType<string>())
+        {
+            try { await storage.DeleteAsync(key, timeout.Token); }
+            catch (Exception error) { loggerFactory.CreateLogger("Happengo.Api.Media").LogWarning(error, "Could not delete photo blob {BlobName}.", key); }
+        }
+    }
+
+    private static IResult InvalidPhoto() => PhotoProblem(400, "invalid-photo", "Choose a valid JPEG, PNG, or WebP up to 5 MB");
+
+    private static IResult PhotoProblem(int status, string type, string title) => TypedResults.Problem(statusCode: status,
+        title: title, type: $"https://happengo.app/problems/{type}", extensions: new Dictionary<string, object?> { ["code"] = type.Replace('-', '_') });
 }

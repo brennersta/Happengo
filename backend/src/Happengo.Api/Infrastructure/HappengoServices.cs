@@ -1,3 +1,5 @@
+using Happengo.Api.Admin;
+using Happengo.Api.Events;
 using System.Text.Json.Serialization;
 using Happengo.Api.Events.GetEvent;
 using Happengo.Api.Events.GetEventsInBounds;
@@ -117,7 +119,7 @@ public static class HappengoServices
         }
 
         services.AddCors(options => options.AddDefaultPolicy(policy =>
-            policy.WithOrigins(webOrigins).AllowAnyMethod().AllowAnyHeader()));
+            policy.WithOrigins(webOrigins).AllowAnyMethod().AllowAnyHeader().WithExposedHeaders("Retry-After")));
 
         services.AddAuthorization(options =>
         {
@@ -199,8 +201,40 @@ public static class HappengoServices
 
                     foreach (var operation in path.Operations.Values)
                     {
+                        if (operation.OperationId == "UploadEventPhoto")
+                        {
+                            // Document multipart without content-type routing so authorization runs before form validation.
+                            operation.RequestBody = new OpenApiRequestBody
+                            {
+                                Required = true,
+                                Content = new Dictionary<string, OpenApiMediaType>
+                                {
+                                    ["multipart/form-data"] = new()
+                                    {
+                                        Schema = new OpenApiSchema
+                                        {
+                                            Type = JsonSchemaType.Object,
+                                            Required = new HashSet<string>(StringComparer.Ordinal) { "file" },
+                                            Properties = new Dictionary<string, IOpenApiSchema>
+                                            {
+                                                ["file"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" },
+                                            },
+                                        },
+                                    },
+                                },
+                            };
+                        }
+
                         foreach (var parameter in operation.Parameters ?? [])
                         {
+                            if (operation.OperationId == "GetMyEvents" && parameter is OpenApiParameter { Name: "scope" } scope)
+                            {
+                                scope.Schema = new OpenApiSchema
+                                {
+                                    Type = JsonSchemaType.String,
+                                    Enum = [System.Text.Json.Nodes.JsonValue.Create("hosting"), System.Text.Json.Nodes.JsonValue.Create("participated")],
+                                };
+                            }
                             if (parameter is OpenApiParameter { Name: "bbox" } openApiParameter)
                             {
                                 openApiParameter.Required = true;
@@ -277,6 +311,7 @@ public static class HappengoServices
         RotateShareLink.Map(v1);
         RevealShareLink.Map(v1);
         EditEvent.Map(v1);
+        EventSettings.Map(v1);
         CancelEvent.Map(v1);
         CreateEvent.Map(v1);
         AttendanceRoutes.Map(v1);
@@ -286,12 +321,13 @@ public static class HappengoServices
         GetEvent.Map(v1);
         IncidentRoutes.Map(v1);
         ReportRoutes.Map(v1);
+        AdminRoutes.Map(v1);
         ModerationRoutes.Map(v1);
 
         // Map reads and the share-link read carry their own per-IP policies.
         // Create and attendance attach the writes policy on the route. Auth and upload groups wait for those slices.
         v1.MapGroup("/auth").RequireRateLimiting(RateLimitPolicies.Auth);
-        MediaModule.Map(v1.MapGroup("/media").RequireRateLimiting(RateLimitPolicies.Uploads));
+        MediaModule.Map(v1);
         v1.MapGroup(string.Empty).RequireRateLimiting(RateLimitPolicies.Writes);
 
         return app;

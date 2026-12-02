@@ -1,3 +1,8 @@
+import { fileDemoReport } from "./demoReports";
+import { demoRole, demoWriteProblem } from "./demoRole";
+import { demoAdminStats } from "./adminStats";
+import { addDemoPhoto, changeDemoSettings, removeDemoPhoto } from "./contract";
+import { demoModerationAction, demoModerationQueue, demoModerationSummary, demoSuspendedUsers } from "./moderation";
 import {
   acceptDemoInvite,
   createDemoInvite,
@@ -41,6 +46,8 @@ export async function enableFetchMocks(): Promise<void> {
     const request = new Request(input, init);
     const url = new URL(request.url);
     const path = url.pathname;
+    const denied = demoWriteProblem(request.method, path);
+    if (denied) return Response.json(denied, { status: denied.status });
     const comment = path.match(/^\/v1\/events\/([^/]+)\/comments(?:\/([^/]+))?$/);
     if (comment?.[1] && ["GET", "POST", "DELETE"].includes(request.method)) {
       const body = request.method === "POST" ? (await request.json() as { body?: unknown }).body : undefined;
@@ -50,17 +57,20 @@ export async function enableFetchMocks(): Promise<void> {
     }
 
     if (request.method === "POST" && path === "/v1/reports") {
-      const body = await request.json() as { targetType?: string; targetId?: string; reason?: string };
-      return Response.json({ targetType: body.targetType, targetId: body.targetId, reason: body.reason, createdAt: new Date().toISOString(), reportCount: 1, priorityReview: false }, { status: 201 });
+      const report = fileDemoReport(await request.json() as Parameters<typeof fileDemoReport>[0]);
+      return Response.json(report.data, { status: report.status });
     }
-    if (request.method === "GET" && path === "/v1/moderation/queue") return Response.json({ items: [
-      { targetType: "event", targetId: "demo-event-1", title: "Harbour choir", category: null, description: "A short harbour rehearsal, open to anyone nearby.", address: "Tallinn, Estonia", reportCount: 3, priorityReview: true, latestReportedAt: new Date().toISOString(), reasons: ["spam_scam", "fake_misleading"], resolved: false },
-      { targetType: "incident", targetId: "demo-incident-1", title: null, category: "fire", description: "Smoke visible above the industrial area.", address: "Tallinn, Estonia", reportCount: 1, priorityReview: false, latestReportedAt: new Date().toISOString(), reasons: ["inappropriate_content"], resolved: false },
-    ] });
-    const modIncident = path.match(/\/v1\/moderation\/incidents\/([^/]+)\/close$/);
-    if (request.method === "POST" && modIncident?.[1]) return Response.json({ targetType: "incident", targetId: modIncident[1], action: "close_incident", reason: "Demo action", at: new Date().toISOString() });
-    const modEvent = path.match(/\/v1\/moderation\/events\/([^/]+)\/hide$/);
-    if (request.method === "POST" && modEvent?.[1]) return Response.json({ targetType: "event", targetId: modEvent[1], action: "hide_event", reason: "Demo action", at: new Date().toISOString() });
+    if (request.method === "GET" && path === "/v1/admin/stats") {
+      return getDemoProfile().isModerator ? Response.json(demoAdminStats()) : problem(404);
+    }
+    if (request.method === "GET" && path === "/v1/moderation/queue") return Response.json(demoModerationQueue(url.searchParams));
+    if (request.method === "GET" && path === "/v1/moderation/summary") return Response.json(demoModerationSummary());
+    const moderation = path.match(/\/v1\/moderation\/(events|incidents|comments|photos|users)\/([^/]+)\/(close|hide|dismiss|suspend|unsuspend)$/);
+    if (request.method === "POST" && moderation) {
+      const body = await request.json() as { reason?: string; until?: string | null };
+      const data = demoModerationAction(moderation[2]!, moderation[3]!, body.reason, body.until);
+      return data ? Response.json(data) : problem(409);
+    }
 
     const incidentVote = path.match(/\/v1\/incidents\/([^/]+)\/vote$/);
     if (request.method === "POST" && incidentVote?.[1]) {
@@ -88,7 +98,7 @@ export async function enableFetchMocks(): Promise<void> {
     }
 
     if (request.method === "GET" && path.endsWith("/v1/me")) {
-      return Response.json(getDemoProfile());
+      return demoRole() === "signed-out" ? problem(401) : Response.json(getDemoProfile());
     }
     if (request.method === "PUT" && path.endsWith("/v1/me/display-name")) {
       const body = await request.json() as { displayName?: unknown };
@@ -181,6 +191,17 @@ export async function enableFetchMocks(): Promise<void> {
       const response = cancelDemoAttendance(cancel[1]);
       return response ? Response.json(response) : new Response(null, { status: 409 });
     }
+    const attendanceDelete = path.match(/\/v1\/events\/([^/]+)\/attendance$/);
+    if (request.method === "DELETE" && attendanceDelete?.[1]) {
+      const result = cancelDemoAttendance(attendanceDelete[1]);
+      return result ? Response.json(result) : problem(409);
+    }
+    const removeModeratedPhoto = path.match(/\/v1\/moderation\/events\/[^/]+\/photos\/([^/]+)\/remove$/);
+    if (request.method === "POST" && removeModeratedPhoto?.[1]) {
+      const body = await request.json() as { reason?: string };
+      const result = demoModerationAction(removeModeratedPhoto[1], "remove", body.reason);
+      return result ? Response.json(result) : problem(409);
+    }
     const cancelEvent = path.match(/\/v1\/events\/([^/]+)\/cancel$/);
     if (request.method === "POST" && cancelEvent?.[1]) {
       const event = cancelDemoEvent(cancelEvent[1]);
@@ -193,8 +214,26 @@ export async function enableFetchMocks(): Promise<void> {
       return response ? Response.json(response) : new Response(null, { status: 409 });
     }
     if (request.method === "GET" && path.endsWith("/v1/events/mine")) {
-      return Response.json(listMyEvents());
+      return Response.json(listMyEvents(new Date(), url.searchParams.get("scope")));
     }
+    const photoPath = path.match(/\/v1\/events\/([^/]+)\/photos(?:\/([^/]+))?$/);
+    if (photoPath?.[1] && request.method === "POST") {
+      const file = (await request.formData() as unknown as { get(name: string): unknown }).get("file");
+      const result = addDemoPhoto(photoPath[1], file instanceof Blob ? file : null, url.searchParams.get("shareToken") ?? undefined);
+      return Response.json(result.data ?? { code: result.code }, { status: result.status });
+    }
+    if (photoPath?.[1] && photoPath[2] && request.method === "DELETE") {
+      const event = removeDemoPhoto(photoPath[1], photoPath[2]);
+      return event ? Response.json(event) : problem(404);
+    }
+    const settings = path.match(/\/v1\/events\/([^/]+)\/settings$/);
+    if (settings?.[1] && request.method === "PUT") {
+      const value = await request.json() as { photosEnabled: boolean; commentsEnabled: boolean };
+      const event = changeDemoSettings(settings[1], value);
+      return event ? Response.json(event) : problem(404);
+    }
+    if (path === "/v1/moderation/suspended-users" && request.method === "GET") return Response.json(demoSuspendedUsers());
+
     const eventEdit = path.match(/\/v1\/events\/([^/]+)$/);
     if (request.method === "PATCH" && eventEdit?.[1]) {
       const body = await request.json() as import("./contract").EditEventRequest;

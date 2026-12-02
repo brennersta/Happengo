@@ -30,6 +30,8 @@ public sealed class HappengoDbContext(DbContextOptions<HappengoDbContext> option
     internal DbSet<Moderation.ModerationAction> ModerationActions => Set<Moderation.ModerationAction>();
 
     internal DbSet<Comments.Comment> Comments => Set<Comments.Comment>();
+    internal DbSet<Media.EventPhoto> EventPhotos => Set<Media.EventPhoto>();
+
 
     internal DbSet<Interest.EventInterest> EventInterests => Set<Interest.EventInterest>();
 

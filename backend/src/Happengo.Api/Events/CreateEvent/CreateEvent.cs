@@ -60,6 +60,8 @@ internal static class CreateEvent
             StartAt = validated.StartAt,
             EndAt = validated.EndAt,
             TimeZoneId = validated.TimeZoneId,
+            PhotosEnabled = request.PhotosEnabled ?? true,
+            CommentsEnabled = request.CommentsEnabled ?? true,
             Location = GeoPoint.FromLngLat(validated.Longitude, validated.Latitude),
             Address = validated.Address,
             Visibility = validated.Visibility,

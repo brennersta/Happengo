@@ -26,6 +26,9 @@ internal sealed class Comment
     public Guid AuthorUserId { get; init; }
     public required string Body { get; init; }
     public Instant CreatedAt { get; init; }
+    public Instant? HiddenAt { get; set; }
+    public string? HideReason { get; set; }
+    public string? HideSource { get; set; }
     public CommentPhase Phase { get; init; }
 }
 
@@ -41,9 +44,12 @@ internal sealed class CommentConfiguration : IEntityTypeConfiguration<Comment>
     {
         builder.ToTable("comments", table =>
         {
+            table.HasCheckConstraint("ck_comments_hide_source", "(hidden_at IS NULL AND hide_source IS NULL) OR (hidden_at IS NOT NULL AND hide_source IS NOT NULL AND hide_source IN ('moderator', 'auto_reports'))");
             table.HasCheckConstraint("ck_comments_phase", "phase IN ('before', 'during', 'after')");
             table.HasCheckConstraint("ck_comments_body", "body = btrim(body) AND char_length(body) BETWEEN 1 AND 1000 AND body ~ '[^[:space:]]'");
         });
+        builder.Property(row => row.HideSource).HasMaxLength(16);
+        builder.Property(row => row.HideReason).HasMaxLength(500);
         builder.Property(row => row.Body).IsRequired().HasMaxLength(1000);
         builder.Property(row => row.Phase)
             .HasConversion(value => StoredCommentPhase.Write(value), value => StoredCommentPhase.Read(value))

@@ -39,8 +39,10 @@ Changes to this policy need the identity owner's CLEAR.
 - The owner-only share-link GET reveals the current unlisted token from `events.owner_share_token`. Map and direct-read visibility rules stay the same. Presented tokens are matched by SHA-256 in `share_token_hash`.
 - Unlisted events are absent from the map for every caller, including the owner. The owner reaches them from My Events.
 - Album bytes follow the same people as the past and album rules ([ADR 0008](0008-image-storage.md)).
-- Soft-hide is not part of `VisibleTo` while its audience is open ([ADR 0003](0003-data-model.md)).
+- Moderation visibility is part of `VisibleTo` and the token path. An owner may read a hidden event from My Events or detail, but it stays off Discover.
+- Suspended users' public and unlisted events are visible only to their owners. Their friends-only events retain their existing audience. A suspended author's comments remain visible only to the author. A suspended uploader's photos remain accessible to the uploader and host, with a hidden state. These checks occur at read time.
+- The host's `photosEnabled` and `commentsEnabled` switches are read-time visibility rules. Other readers receive no URLs for disabled photos and an empty comment list when comments are disabled. The host retains access. Moderation queue access follows [ADR 0014](0014-moderation-auto-hide-dismiss-suspension.md).
 
-## Open
+## Past events
 
-Ended events on the owner's Discover map. The inventory says past events never appear in discovery, and also that the owner always sees their own events on the map. Those clash for an ended event the owner created. `VisibleTo` still lets the owner read it. Whether the map query includes it is open.
+Ended events stay off Discover. My Events retains past events for the host and for attendees whose current attendance is `attending`, subject to moderation visibility.

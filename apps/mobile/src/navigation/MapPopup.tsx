@@ -50,7 +50,7 @@ export function MapPopup({ children, onClose, dialog, reserveTabSpace = true }: 
   useEffect(() => {
     if (Platform.OS !== "web") return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || document.querySelector("dialog:modal")) return;
       event.preventDefault();
       close();
     };

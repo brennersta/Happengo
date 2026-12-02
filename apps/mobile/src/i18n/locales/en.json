@@ -17,7 +17,22 @@
     "pastCount": "Past ({count})",
     "ongoing": "Ongoing",
     "ended": "Ended",
-    "cancelled": "Cancelled"
+    "cancelled": "Cancelled",
+    "scope": {
+      "hosting": "Created",
+      "participated": "Participated"
+    },
+    "scopeEmpty": {
+      "hosting": {
+        "upcoming": "You have not created any upcoming events yet.",
+        "past": "Events you hosted appear here after they end."
+      },
+      "participated": {
+        "upcoming": "Events you are attending appear here.",
+        "past": "Events you went to appear here so you can look back at the photos."
+      }
+    },
+    "requested": "Requested"
   },
   "friends": {
     "empty": "Invite friends to create private events and share photos.",
@@ -57,7 +72,10 @@
     "shareAttendanceHelp": "Friends can see when you are going to an event.",
     "shareAttendanceError": "Could not update attendance sharing. Try again.",
     "language": "Language",
-    "languageShort": { "en": "EN", "pt-BR": "PT" },
+    "languageShort": {
+      "en": "EN",
+      "pt-BR": "PT"
+    },
     "languageError": "Could not save your language preference.",
     "languages": {
       "en": "English",
@@ -65,6 +83,10 @@
     }
   },
   "reports": {
+    "reportUser": "Report user",
+    "duplicate": "You already reported this.",
+    "ownContent": "You cannot report your own content.",
+    "rateLimited": "You reached the daily report limit.",
     "report": "Report",
     "signIn": "Sign in to report this",
     "submitted": "Thanks. Your report was sent to moderators.",
@@ -74,9 +96,47 @@
       "spam_scam": "Spam or scam",
       "fake_misleading": "Fake or misleading",
       "harassment_unsafe": "Harassment or unsafe"
-    }
+    },
+    "reportPhoto": "Report photo"
+  },
+  "suspension": {
+    "writeError": "Your account is suspended.",
+    "until": "Your account is suspended until {date}. You can still browse.",
+    "indefinite": "Your account is suspended until further notice. You can still browse."
   },
   "moderation": {
+    "itemState": {
+      "under_review": "Under review",
+      "hidden": "Hidden"
+    },
+    "moderator": "Moderator",
+    "onEvent": "On: {title}",
+    "reportedFrom": "Reported from: {title}",
+    "moderatorRestriction": "Moderator access is managed through MODERATOR_USER_IDS.",
+    "suspend": "Suspend user",
+    "unsuspend": "Lift suspension",
+    "closed": "Closed",
+    "suspendedUsers": "Suspended users",
+    "noSuspendedUsers": "No users are currently suspended.",
+    "totalReports": "{count} reports filed",
+    "priorityLabel": "Moderation, {count, plural, one {# item needs} other {# items need}} priority review",
+    "summary": "{openItems} open, {priorityItems} priority",
+    "status": {
+      "open": "Open",
+      "resolved": "Resolved"
+    },
+    "filter": {
+      "comment": "Comments",
+      "user": "Users",
+      "all": "All",
+      "event": "Events",
+      "incident": "Incidents",
+      "photo": "Photos"
+    },
+    "autoHidden": "Auto-hidden",
+    "dismiss": "Dismiss reports",
+    "restore": "Restore",
+    "confirmHide": "Confirm hide",
     "title": "Moderation",
     "loading": "Loading review queue…",
     "error": "Could not load the review queue.",
@@ -89,7 +149,10 @@
     "hide": "Hide event",
     "resolved": "Resolved",
     "actionError": "Could not save this moderation action.",
-    "signIn": "Sign in with a moderator account to open this screen."
+    "signIn": "Sign in with a moderator account to open this screen.",
+    "removePhoto": "Remove photo",
+    "uploadedBy": "Uploaded by {name}",
+    "suspendUntil": "Suspension end (optional, ISO date and time)"
   },
   "dates": {
     "today": "Today"
@@ -141,7 +204,11 @@
     "searchError": "Address search is unavailable. Try again.",
     "searchAttribution": "Search by Photon, data © OpenStreetMap contributors",
     "addressUnavailable": "Address unavailable",
-    "kind": { "events": "Events", "incidents": "Incidents", "all": "All" },
+    "kind": {
+      "events": "Events",
+      "incidents": "Incidents",
+      "all": "All"
+    },
     "cluster": {
       "events": "{count, plural, one {# event} other {# events}}",
       "incidents": "{count, plural, one {# incident} other {# incidents}}",
@@ -153,7 +220,11 @@
     "title": "Incidents",
     "createTitle": "Report an incident",
     "category": "What happened?",
-    "categories": { "fire": "Fire", "traffic_collision": "Traffic collision", "other": "Other" },
+    "categories": {
+      "fire": "Fire",
+      "traffic_collision": "Traffic collision",
+      "other": "Other"
+    },
     "description": "What can people nearby see?",
     "descriptionPlaceholder": "Describe what is happening. Do not include personal information.",
     "descriptionCount": "{count}/500",
@@ -284,6 +355,10 @@
     }
   },
   "eventDetail": {
+    "moderation": {
+      "under_review": "This event is hidden while moderators review reports",
+      "hidden": "This event was hidden by moderators"
+    },
     "title": "Event details",
     "back": "Back",
     "share": "Share",
@@ -400,7 +475,6 @@
   "demo": {
     "notice": "Demo: sample data, nothing is saved"
   },
-
   "comments": {
     "signIn": "Sign in to comment.",
     "listError": "Could not load comments.",
@@ -421,6 +495,105 @@
     "retry": "Try again",
     "empty": "No comments yet.",
     "participate": "Join or request to join this event to comment.",
-    "delete": "Delete comment"
+    "delete": "Delete comment",
+    "disabled": "The host turned off comments.",
+    "hiddenFromOthers": "Comments are hidden from others."
+  },
+  "photos": {
+    "title": "Photos",
+    "number": "{current} of {total}",
+    "alt": "{title}, photo {current} of {total}",
+    "add": "Add photo",
+    "addMany": "Add photos",
+    "remove": "Delete photo",
+    "removeConfirm": "Delete this photo from the event?",
+    "confirmRemove": "Confirm deletion",
+    "removeError": "The photo could not be deleted.",
+    "full": "Gallery full (10/10)",
+    "retry": "Retry photos",
+    "cover": "Cover",
+    "open": "Open photo gallery",
+    "close": "Close photo gallery",
+    "previous": "Previous",
+    "next": "Next",
+    "uploadedBy": "Uploaded by {name}",
+    "until": "You can add photos until {date}",
+    "progress": "Uploading photo {current} of {total}",
+    "stop": "Stop after this photo",
+    "uploadError": "The photo could not be uploaded.",
+    "batchFailed": "{count, plural, one {# photo could} other {# photos could}} not be saved. Edit the event to try again.",
+    "leaveWarning": "Wait for the current photo or stop the upload before leaving.",
+    "invalid": "Choose a valid photo under 5 MB.",
+    "notParticipant": "Only the host and attendees can add photos.",
+    "disabled": "Photos are turned off for this event.",
+    "cancelled": "A cancelled event cannot accept photos.",
+    "closed": "The photo upload window has closed."
+  },
+  "eventSettings": {
+    "title": "Event settings",
+    "photosEnabled": "Allow photos",
+    "commentsEnabled": "Allow comments",
+    "photosEnabledHelp": "Attendees and you can add photos",
+    "commentsEnabledHelp": "People who can see the event can read the comments",
+    "photosEnabledConfirm": "This hides existing photos from everyone but you. You can turn photos back on anytime.",
+    "commentsEnabledConfirm": "This hides existing comments from everyone but you. You can turn comments back on anytime.",
+    "hide": "Hide",
+    "keep": "Keep enabled",
+    "photosHidden": "Photos are hidden from others."
+  },
+  "adminStats": {
+    "title": "Admin stats",
+    "error": "Stats could not be loaded.",
+    "refresh": "Refresh",
+    "updated": "Updated {time}",
+    "users": "Users",
+    "events": "Events and photos",
+    "daily": "Events created per day",
+    "dailyBar": "{date}: {count, plural, one {# event} other {# events}}",
+    "max": "Maximum: {count}",
+    "tags": "Events by tag",
+    "visibility": "Visibility",
+    "duration": "Duration",
+    "median": "Median: {minutes} min",
+    "engagement": "Engagement",
+    "incidents": "Incidents by category",
+    "reports": "Reports",
+    "byTarget": "Open reports by target type",
+    "noEvents": "No events yet.",
+    "metric": {
+      "totalUsers": "Total users",
+      "online": "Online now",
+      "active24h": "Active in the last 24h",
+      "active7d": "Active in the last 7 days",
+      "activeEvents": "Events active now",
+      "openItems": "Open reports",
+      "last5m": "Active in the last 5 minutes (approx.)",
+      "new7d": "New in the last 7 days",
+      "new30d": "New in the last 30 days",
+      "suspendedNow": "Currently suspended",
+      "moderators": "Moderators",
+      "totalEvents": "Total events",
+      "cancelled": "Cancelled events",
+      "hidden": "Hidden events",
+      "withPhotos": "Events with photos",
+      "photosTotal": "Total photos",
+      "photosHidden": "Photos hidden by reports",
+      "photosByAttendees": "Photos from attendees",
+      "photosDisabled": "Events with photos turned off",
+      "commentsDisabled": "Events with comments turned off",
+      "attendances": "Attendances",
+      "interests": "Interests",
+      "comments": "Comments",
+      "avgAttendancePerEvent": "Average attendance per event",
+      "avgInterestPerEvent": "Average interest per event",
+      "incidentsTotal": "Total incidents",
+      "incidentsActive": "Active incidents",
+      "priorityItems": "Priority reports",
+      "resolved30d": "Reports resolved in 30 days",
+      "reportsFiled24h": "Reports filed in 24h",
+      "autoHiddenEvents": "Events auto-hidden",
+      "autoHiddenComments": "Comments auto-hidden",
+      "autoHiddenPhotos": "Photos auto-hidden"
+    }
   }
 }

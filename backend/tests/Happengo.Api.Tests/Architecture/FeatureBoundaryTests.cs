@@ -47,6 +47,7 @@ internal static class FeatureBoundaries
         "Happengo.Api.Incidents",
         "Happengo.Api.Reports",
         "Happengo.Api.Moderation",
+        "Happengo.Api.Admin",
     ];
 
     public static IReadOnlyList<string> FindViolations(System.Reflection.Assembly assembly)

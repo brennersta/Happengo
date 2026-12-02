@@ -8,24 +8,63 @@ public sealed record UserName(Guid Id, string? DisplayName);
 
 public sealed record CommentAuthorProfile(Guid Id, string? DisplayName, string? PhotoUrl);
 
+public sealed record AuthenticatedUser(Guid Id, bool IsModerator, bool IsSuspended, Instant? SuspendedUntil);
+
+public sealed record SuspendedUserResponse(Guid UserId, string? DisplayName, DateTimeOffset SuspendedAt, DateTimeOffset? SuspendedUntil, string? Reason);
+
+public sealed record ModerationSubject(Guid UserId, string? DisplayName, bool IsSuspended, DateTimeOffset? SuspendedUntil, bool IsModerator);
+
+public enum SuspensionResult { Missing, Conflict, Changed }
+
+public sealed record UserStats(int Total, int New7d, int New30d, int SuspendedNow, int Moderators);
+public sealed record UserActivityStats(int Last5m, int Last15m, int Last24h, int Last7d);
+
 public static class UserDirectory
 {
+    public static async Task<(UserStats Users, UserActivityStats Activity)> StatsAsync(HappengoDbContext db, Instant now, CancellationToken ct)
+    {
+        var week = now - Duration.FromDays(7);
+        var month = now - Duration.FromDays(30);
+        var day = now - Duration.FromDays(1);
+        var quarter = now - Duration.FromMinutes(15);
+        var recent = now - Duration.FromMinutes(5);
+        var result = await db.Users.GroupBy(_ => 1).Select(users => new
+        {
+            Users = new UserStats(users.Count(), users.Count(row => row.CreatedAt >= week), users.Count(row => row.CreatedAt >= month),
+                users.Count(row => row.SuspendedAt != null && (row.SuspendedUntil == null || row.SuspendedUntil > now)),
+                users.Count(row => row.IsModerator)),
+            Activity = new UserActivityStats(users.Count(row => row.LastSeenAt >= recent), users.Count(row => row.LastSeenAt >= quarter),
+                users.Count(row => row.LastSeenAt >= day), users.Count(row => row.LastSeenAt >= week)),
+        }).SingleOrDefaultAsync(ct);
+        return (result?.Users ?? new UserStats(0, 0, 0, 0, 0), result?.Activity ?? new UserActivityStats(0, 0, 0, 0));
+    }
+
     public static Task<bool> IsModeratorAsync(HappengoDbContext db, Guid userId, CancellationToken cancellationToken) =>
         db.Users.AsNoTracking().AnyAsync(user => user.Id == userId && user.IsModerator, cancellationToken);
 
-    public static async Task<Guid> GetOrCreateAsync(
+    internal static IQueryable<User> CurrentlySuspended(HappengoDbContext db, Instant now) =>
+        db.Users.Where(user => user.SuspendedAt != null && (user.SuspendedUntil == null || user.SuspendedUntil > now));
+
+    public static IQueryable<Guid> SuspendedUserIds(HappengoDbContext db, Instant now) =>
+        CurrentlySuspended(db, now).Select(user => user.Id);
+
+    public static Task<bool> IsSuspendedForWritesAsync(HappengoDbContext db, Guid id, Instant now, CancellationToken ct) =>
+        CurrentlySuspended(db, now).AnyAsync(user => user.Id == id && !user.IsModerator, ct);
+
+    public static async Task<AuthenticatedUser> GetOrCreateAsync(
         HappengoDbContext db,
         string issuer,
         string subject,
         string? email,
         string? displayName,
         IReadOnlySet<string> moderatorUserIds,
-        Instant createdAt,
+        Instant now,
+        ILogger logger,
         CancellationToken cancellationToken)
     {
         var existing = await db.Users
             .Where(user => user.Issuer == issuer && user.Subject == subject)
-            .Select(user => new { user.Id, user.IsModerator })
+            .Select(user => new { user.Id, user.IsModerator, user.LastSeenAt, user.SuspendedAt, user.SuspendedUntil })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (existing is not null)
@@ -36,7 +75,23 @@ public static class UserDirectory
                 await db.Users.Where(user => user.Id == existing.Id)
                     .ExecuteUpdateAsync(update => update.SetProperty(user => user.IsModerator, isModerator), cancellationToken);
             }
-            return existing.Id;
+            var cutoff = now - Duration.FromMinutes(5);
+            if (existing.LastSeenAt is null || existing.LastSeenAt < cutoff)
+            {
+                try
+                {
+                    await db.Users.Where(user => user.Id == existing.Id
+                            && (user.LastSeenAt == null || user.LastSeenAt < cutoff))
+                        .ExecuteUpdateAsync(update => update.SetProperty(user => user.LastSeenAt, now), cancellationToken);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    logger.LogWarning(exception, "Could not update authenticated activity.");
+                }
+            }
+
+            var suspended = existing.SuspendedAt != null && (existing.SuspendedUntil == null || existing.SuspendedUntil > now);
+            return new AuthenticatedUser(existing.Id, isModerator, suspended, existing.SuspendedUntil);
         }
 
         var user = new User
@@ -47,27 +102,65 @@ public static class UserDirectory
             Email = Fit(email, 320),
             DisplayName = Fit(displayName, 200),
             IsModerator = moderatorUserIds.Contains(subject),
-            CreatedAt = createdAt,
+            CreatedAt = now,
+            LastSeenAt = now,
         };
 
         db.Users.Add(user);
         try
         {
             await db.SaveChangesAsync(cancellationToken);
-            return user.Id;
+            return new AuthenticatedUser(user.Id, user.IsModerator, false, null);
         }
         catch (DbUpdateException)
         {
             db.Entry(user).State = EntityState.Detached;
-            var racedUserId = await db.Users
+            var raced = await db.Users
                 .Where(row => row.Issuer == issuer && row.Subject == subject)
-                .Select(row => row.Id)
+                .Select(row => new { row.Id, row.SuspendedAt, row.SuspendedUntil })
                 .SingleAsync(cancellationToken);
             var isModerator = moderatorUserIds.Contains(subject);
-            await db.Users.Where(row => row.Id == racedUserId)
+            await db.Users.Where(row => row.Id == raced.Id)
                 .ExecuteUpdateAsync(update => update.SetProperty(row => row.IsModerator, isModerator), cancellationToken);
-            return racedUserId;
+            var suspended = raced.SuspendedAt != null && (raced.SuspendedUntil == null || raced.SuspendedUntil > now);
+            return new AuthenticatedUser(raced.Id, isModerator, suspended, raced.SuspendedUntil);
         }
+    }
+
+    public static async Task<IReadOnlyList<ModerationSubject>> ModerationSubjectsAsync(HappengoDbContext db, Guid[] ids, Instant now, CancellationToken ct)
+    {
+        var users = await db.Users.AsNoTracking().Where(user => ids.Contains(user.Id))
+            .Select(user => new { user.Id, user.DisplayName, user.SuspendedAt, user.SuspendedUntil, user.IsModerator }).ToListAsync(ct);
+        return users.Select(user => new ModerationSubject(user.Id, user.DisplayName,
+            user.SuspendedAt is not null && (user.SuspendedUntil is null || user.SuspendedUntil > now),
+            user.SuspendedUntil?.ToDateTimeOffset(), user.IsModerator)).ToArray();
+    }
+
+    public static Task<bool> ExistsAsync(HappengoDbContext db, Guid id, CancellationToken ct) =>
+        db.Users.AnyAsync(user => user.Id == id, ct);
+
+    public static async Task<IReadOnlyList<SuspendedUserResponse>> SuspendedUsersAsync(HappengoDbContext db, Instant now, CancellationToken ct)
+    {
+        var users = await CurrentlySuspended(db, now).AsNoTracking().OrderByDescending(user => user.SuspendedAt)
+            .Select(user => new { user.Id, user.DisplayName, user.SuspendedAt, user.SuspendedUntil, user.SuspensionReason })
+            .ToListAsync(ct);
+        return users.Select(user => new SuspendedUserResponse(user.Id, user.DisplayName, user.SuspendedAt!.Value.ToDateTimeOffset(),
+            user.SuspendedUntil?.ToDateTimeOffset(), user.SuspensionReason)).ToArray();
+    }
+
+    public static async Task<SuspensionResult> ChangeSuspensionAsync(HappengoDbContext db, Guid id, Guid actor, Instant now,
+        bool suspend, Instant? until, string reason, CancellationToken ct)
+    {
+        await db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM users WHERE id = {id} FOR UPDATE", ct);
+        var user = await db.Users.SingleOrDefaultAsync(row => row.Id == id, ct);
+        if (user is null) return SuspensionResult.Missing;
+        var active = user.SuspendedAt is not null && (user.SuspendedUntil is null || user.SuspendedUntil > now);
+        if (active == suspend || (suspend && (id == actor || user.IsModerator))) return SuspensionResult.Conflict;
+
+        user.SuspendedAt = suspend ? now : null;
+        user.SuspendedUntil = suspend ? until : null;
+        user.SuspensionReason = suspend ? reason : null;
+        return SuspensionResult.Changed;
     }
 
     public static async Task<IReadOnlyList<UserName>> DisplayNamesAsync(

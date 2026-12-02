@@ -43,7 +43,7 @@ internal static class GetSharedEvent
         var now = clock.GetCurrentInstant();
         var e = await db.Events
             .AsNoTracking()
-            .VisibleByShareToken(canonical, now)
+            .VisibleByShareToken(db, canonical, now)
             .FirstOrDefaultAsync(cancellationToken);
 
         if (e is null)

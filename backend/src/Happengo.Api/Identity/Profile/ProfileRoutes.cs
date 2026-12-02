@@ -1,3 +1,4 @@
+using NodaTime;
 using Happengo.Api.Infrastructure;
 using Happengo.Api.Infrastructure.Auth;
 using Happengo.Api.Infrastructure.Persistence;
@@ -47,6 +48,7 @@ internal static class ProfileRoutes
     private static async Task<Results<Ok<ProfileResponse>, ProblemHttpResult>> GetMe(
         HappengoDbContext db,
         ViewerContext viewerContext,
+        IClock clock,
         CancellationToken cancellationToken)
     {
         if (viewerContext.Viewer.UserId is not Guid userId)
@@ -54,17 +56,21 @@ internal static class ProfileRoutes
             return Problems.Unauthorized("A valid user identity is required to read the profile.");
         }
 
+        var now = clock.GetCurrentInstant();
         var profile = await db.Users.AsNoTracking()
             .Where(user => user.Id == userId)
-            .Select(user => new ProfileResponse(user.Id, user.DisplayName, user.ShareAttendanceWithFriends, user.IsModerator))
+            .Select(user => new { user.Id, user.DisplayName, user.ShareAttendanceWithFriends, user.IsModerator, user.SuspendedAt, user.SuspendedUntil })
             .FirstOrDefaultAsync(cancellationToken);
-        return profile is null ? Problems.NotFoundProfile() : TypedResults.Ok(profile);
+        return profile is null ? Problems.NotFoundProfile() : TypedResults.Ok(new ProfileResponse(profile.Id, profile.DisplayName, profile.ShareAttendanceWithFriends, profile.IsModerator,
+            profile.SuspendedAt is not null && (profile.SuspendedUntil is null || profile.SuspendedUntil > now),
+            profile.SuspendedUntil?.ToDateTimeOffset()));
     }
 
     private static async Task<Results<Ok<ProfileResponse>, ProblemHttpResult>> UpdateDisplayName(
         UpdateDisplayNameRequest request,
         HappengoDbContext db,
         ViewerContext viewerContext,
+        IClock clock,
         CancellationToken cancellationToken)
     {
         if (viewerContext.Viewer.UserId is not Guid userId)
@@ -86,13 +92,16 @@ internal static class ProfileRoutes
 
         user.DisplayName = displayName;
         await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok(new ProfileResponse(user.Id, user.DisplayName, user.ShareAttendanceWithFriends, user.IsModerator));
+        return TypedResults.Ok(new ProfileResponse(user.Id, user.DisplayName, user.ShareAttendanceWithFriends, user.IsModerator,
+            user.SuspendedAt is not null && (user.SuspendedUntil is null || user.SuspendedUntil > clock.GetCurrentInstant()),
+            user.SuspendedUntil?.ToDateTimeOffset()));
     }
 
     private static async Task<Results<Ok<ProfileResponse>, ProblemHttpResult>> UpdateAttendanceSharing(
         UpdateAttendanceSharingRequest request,
         HappengoDbContext db,
         ViewerContext viewerContext,
+        IClock clock,
         CancellationToken cancellationToken)
     {
         if (viewerContext.Viewer.UserId is not Guid userId)
@@ -108,6 +117,8 @@ internal static class ProfileRoutes
 
         user.ShareAttendanceWithFriends = request.ShareAttendanceWithFriends;
         await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok(new ProfileResponse(user.Id, user.DisplayName, user.ShareAttendanceWithFriends, user.IsModerator));
+        return TypedResults.Ok(new ProfileResponse(user.Id, user.DisplayName, user.ShareAttendanceWithFriends, user.IsModerator,
+            user.SuspendedAt is not null && (user.SuspendedUntil is null || user.SuspendedUntil > clock.GetCurrentInstant()),
+            user.SuspendedUntil?.ToDateTimeOffset()));
     }
 }

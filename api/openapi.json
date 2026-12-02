@@ -677,6 +677,19 @@
         "summary": "List events the caller owns or attends, including past events.",
         "description": "Requires authentication. Returns events the caller owns, events they are attending (including after the event ends), and events with an active request. Rejected and cancelled attendance is omitted, and other users\u0027 events are omitted.",
         "operationId": "GetMyEvents",
+        "parameters": [
+          {
+            "name": "scope",
+            "in": "query",
+            "schema": {
+              "enum": [
+                "hosting",
+                "participated"
+              ],
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -690,6 +703,16 @@
           },
           "401": {
             "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
             "content": {
               "application/problem\u002Bjson": {
                 "schema": {
@@ -881,6 +904,47 @@
               "application/problem\u002Bjson": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events/{eventId}/settings": {
+      "put": {
+        "tags": [
+          "Events"
+        ],
+        "operationId": "UpdateEventSettings",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEventSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventResponse"
                 }
               }
             }
@@ -1460,7 +1524,7 @@
         "tags": [
           "Reports"
         ],
-        "summary": "Report an event or incident for moderator review.",
+        "summary": "Report visible content or a user in an event context for moderator review.",
         "operationId": "CreateReport",
         "requestBody": {
           "content": {
@@ -1503,6 +1567,16 @@
               }
             }
           },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Not Found",
             "content": {
@@ -1522,6 +1596,66 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/stats": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "GetAdminStats",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStatsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }
@@ -1533,6 +1667,32 @@
         ],
         "summary": "Get the moderator report queue, with priority targets first.",
         "operationId": "GetModerationQueue",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "open"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -1540,6 +1700,46 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ModerationQueueResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/moderation/summary": {
+      "get": {
+        "tags": [
+          "Moderation"
+        ],
+        "operationId": "GetModerationSummary",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationSummaryResponse"
                 }
               }
             }
@@ -1729,6 +1929,508 @@
         }
       }
     },
+    "/v1/moderation/{target}/{id}/dismiss": {
+      "post": {
+        "tags": [
+          "Moderation"
+        ],
+        "operationId": "ModerateDismissReports",
+        "parameters": [
+          {
+            "name": "target",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModerationActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationActionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/moderation/comments/{id}/hide": {
+      "post": {
+        "tags": [
+          "Moderation"
+        ],
+        "operationId": "ModerateHideComment",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModerationActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationActionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/moderation/suspended-users": {
+      "get": {
+        "tags": [
+          "Moderation"
+        ],
+        "operationId": "GetSuspendedUsers",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SuspendedUserResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/moderation/users/{id}/suspend": {
+      "post": {
+        "tags": [
+          "Moderation"
+        ],
+        "operationId": "SuspendUser",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuspendUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationActionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/moderation/users/{id}/unsuspend": {
+      "post": {
+        "tags": [
+          "Moderation"
+        ],
+        "operationId": "UnsuspendUser",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModerationActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationActionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events/{eventId}/photos": {
+      "post": {
+        "tags": [
+          "Media"
+        ],
+        "operationId": "UploadEventPhoto",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "shareToken",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "file"
+                ],
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/events/{eventId}/photos/{photoId}": {
+      "delete": {
+        "tags": [
+          "Media"
+        ],
+        "operationId": "DeleteEventPhoto",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "photoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "shareToken",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventResponse"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/moderation/events/{eventId}/photos/{photoId}/remove": {
+      "post": {
+        "tags": [
+          "Moderation"
+        ],
+        "operationId": "ModerateRemoveEventPhoto",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "photoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModerationActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationActionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/events/{eventId}/attendance": {
       "post": {
         "tags": [
@@ -1757,6 +2459,66 @@
           },
           "required": true
         },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Attendance"
+        ],
+        "summary": "Cancel the caller\u0027s own attendance.",
+        "operationId": "DeleteMyEventAttendance",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -2354,243 +3116,125 @@
           }
         }
       }
-    },
-    "/v1/media/events/{eventId}/cover/upload-url": {
-      "post": {
-        "tags": [
-          "Media"
-        ],
-        "operationId": "RequestEventCoverUpload",
-        "parameters": [
-          {
-            "name": "eventId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CoverUploadRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem\u002Bjson": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem\u002Bjson": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem\u002Bjson": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem\u002Bjson": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CoverUploadResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/media/events/{eventId}/cover/confirm": {
-      "post": {
-        "tags": [
-          "Media"
-        ],
-        "operationId": "ConfirmEventCoverUpload",
-        "parameters": [
-          {
-            "name": "eventId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CoverConfirmRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem\u002Bjson": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem\u002Bjson": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem\u002Bjson": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem\u002Bjson": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EventResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/media/events/{eventId}/cover": {
-      "delete": {
-        "tags": [
-          "Media"
-        ],
-        "operationId": "RemoveEventCover",
-        "parameters": [
-          {
-            "name": "eventId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem\u002Bjson": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem\u002Bjson": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem\u002Bjson": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/problem\u002Bjson": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EventResponse"
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "components": {
     "schemas": {
+      "AdminEventStats": {
+        "required": [
+          "total",
+          "activeNow",
+          "cancelled",
+          "hidden",
+          "createdPerDay",
+          "byTag",
+          "byVisibility",
+          "duration",
+          "withPhotos",
+          "photosTotal",
+          "photosHidden",
+          "photosByAttendees",
+          "photosDisabled",
+          "commentsDisabled"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "activeNow": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "cancelled": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hidden": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdPerDay": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventDayCount"
+            }
+          },
+          "byTag": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventTagCount"
+            }
+          },
+          "byVisibility": {
+            "$ref": "#/components/schemas/VisibilityStats"
+          },
+          "duration": {
+            "$ref": "#/components/schemas/DurationStats"
+          },
+          "withPhotos": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "photosTotal": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "photosHidden": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "photosByAttendees": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "photosDisabled": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "commentsDisabled": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "AdminStatsResponse": {
+        "required": [
+          "generatedAt",
+          "users",
+          "activeUsers",
+          "events",
+          "engagement",
+          "incidents",
+          "reports"
+        ],
+        "type": "object",
+        "properties": {
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "users": {
+            "$ref": "#/components/schemas/UserStats"
+          },
+          "activeUsers": {
+            "$ref": "#/components/schemas/UserActivityStats"
+          },
+          "events": {
+            "$ref": "#/components/schemas/AdminEventStats"
+          },
+          "engagement": {
+            "$ref": "#/components/schemas/EngagementStats"
+          },
+          "incidents": {
+            "$ref": "#/components/schemas/IncidentStats"
+          },
+          "reports": {
+            "$ref": "#/components/schemas/ReportStats"
+          }
+        }
+      },
       "ApprovalMode": {
         "enum": [
           "open",
@@ -2624,9 +3268,32 @@
           "attending",
           "requested",
           "rejected",
-          "cancelled"
+          "cancelled",
+          null
         ],
         "type": "string"
+      },
+      "AutoHiddenStats": {
+        "required": [
+          "events",
+          "comments",
+          "photos"
+        ],
+        "type": "object",
+        "properties": {
+          "events": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "comments": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "photos": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "CommentPage": {
         "required": [
@@ -2667,7 +3334,8 @@
           "body",
           "createdAt",
           "phase",
-          "canDelete"
+          "canDelete",
+          "moderationState"
         ],
         "type": "object",
         "properties": {
@@ -2707,56 +3375,9 @@
           },
           "canDelete": {
             "type": "boolean"
-          }
-        }
-      },
-      "CoverConfirmRequest": {
-        "required": [
-          "blobName"
-        ],
-        "type": "object",
-        "properties": {
-          "blobName": {
-            "type": "string"
-          }
-        }
-      },
-      "CoverUploadRequest": {
-        "required": [
-          "contentType"
-        ],
-        "type": "object",
-        "properties": {
-          "contentType": {
-            "type": "string"
-          }
-        }
-      },
-      "CoverUploadResponse": {
-        "required": [
-          "uploadUrl",
-          "blobName",
-          "expiresAt",
-          "headers"
-        ],
-        "type": "object",
-        "properties": {
-          "uploadUrl": {
-            "type": "string",
-            "format": "uri"
           },
-          "blobName": {
-            "type": "string"
-          },
-          "expiresAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "headers": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            }
+          "moderationState": {
+            "$ref": "#/components/schemas/ModerationState"
           }
         }
       },
@@ -2805,6 +3426,18 @@
           "endAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "photosEnabled": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "commentsEnabled": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           },
           "timeZoneId": {
             "type": "string"
@@ -2898,6 +3531,57 @@
           },
           "reason": {
             "$ref": "#/components/schemas/ReportReason"
+          },
+          "shareToken": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contextEventId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "DurationBucket": {
+        "required": [
+          "key",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "DurationStats": {
+        "required": [
+          "buckets",
+          "medianMinutes"
+        ],
+        "type": "object",
+        "properties": {
+          "buckets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DurationBucket"
+            }
+          },
+          "medianMinutes": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
           }
         }
       },
@@ -2939,6 +3623,18 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "photosEnabled": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "commentsEnabled": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           },
           "timeZoneId": {
             "type": [
@@ -2987,6 +3683,54 @@
           }
         }
       },
+      "EngagementStats": {
+        "required": [
+          "attendances",
+          "interests",
+          "comments",
+          "avgAttendancePerEvent",
+          "avgInterestPerEvent"
+        ],
+        "type": "object",
+        "properties": {
+          "attendances": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "interests": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "comments": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "avgAttendancePerEvent": {
+            "type": "number",
+            "format": "double"
+          },
+          "avgInterestPerEvent": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "EventDayCount": {
+        "required": [
+          "date",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "EventMapResponse": {
         "required": [
           "items",
@@ -3007,6 +3751,67 @@
           },
           "truncated": {
             "type": "boolean"
+          }
+        }
+      },
+      "EventPhotoResponse": {
+        "required": [
+          "id",
+          "url",
+          "thumbUrl",
+          "width",
+          "height",
+          "moderationState",
+          "uploadedByUserId",
+          "uploadedByDisplayName",
+          "canDelete",
+          "uploadedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string"
+          },
+          "thumbUrl": {
+            "type": "string"
+          },
+          "width": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "height": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "moderationState": {
+            "$ref": "#/components/schemas/ModerationState"
+          },
+          "uploadedByUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "uploadedByDisplayName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canDelete": {
+            "type": "boolean"
+          },
+          "uploadedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -3032,7 +3837,17 @@
           "invitedFriendTags",
           "cancelledAt",
           "friendsGoing",
-          "coverPhotoUrl"
+          "coverPhotoUrl",
+          "moderationState",
+          "photosEnabled",
+          "commentsEnabled",
+          "hostUserId",
+          "hostDisplayName",
+          "photos",
+          "photoCount",
+          "canUploadPhotos",
+          "photoUploadsClosesAt",
+          "myAttendanceStatus"
         ],
         "type": "object",
         "properties": {
@@ -3137,6 +3952,58 @@
               "null",
               "string"
             ]
+          },
+          "moderationState": {
+            "$ref": "#/components/schemas/ModerationState"
+          },
+          "photosEnabled": {
+            "type": "boolean"
+          },
+          "commentsEnabled": {
+            "type": "boolean"
+          },
+          "hostUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "hostDisplayName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventPhotoResponse"
+            }
+          },
+          "photoCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "canUploadPhotos": {
+            "type": "boolean"
+          },
+          "photoUploadsClosesAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "myAttendanceStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AttendanceStatus"
+              }
+            ]
           }
         }
       },
@@ -3154,6 +4021,22 @@
           "Education"
         ],
         "type": "string"
+      },
+      "EventTagCount": {
+        "required": [
+          "tag",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "tag": {
+            "$ref": "#/components/schemas/EventTag"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "EventVisibility": {
         "enum": [
@@ -3255,6 +4138,22 @@
           "other"
         ],
         "type": "string"
+      },
+      "IncidentCategoryCount": {
+        "required": [
+          "category",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/IncidentCategory"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
       },
       "IncidentResponse": {
         "required": [
@@ -3358,6 +4257,30 @@
           }
         }
       },
+      "IncidentStats": {
+        "required": [
+          "total",
+          "activeNow",
+          "byCategory"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "activeNow": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "byCategory": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IncidentCategoryCount"
+            }
+          }
+        }
+      },
       "IncidentVoteValue": {
         "enum": [
           "still_there",
@@ -3435,7 +4358,22 @@
           "priorityReview",
           "latestReportedAt",
           "reasons",
-          "resolved"
+          "resolved",
+          "hiddenSource",
+          "totalReportCount",
+          "isHidden",
+          "isClosed",
+          "status",
+          "subject",
+          "eventId",
+          "eventTitle",
+          "commentBody",
+          "commentCreatedAt",
+          "contextEventId",
+          "contextEventTitle",
+          "photos",
+          "photo",
+          "hostDisplayName"
         ],
         "type": "object",
         "properties": {
@@ -3493,6 +4431,93 @@
           },
           "resolved": {
             "type": "boolean"
+          },
+          "hiddenSource": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "totalReportCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isHidden": {
+            "type": "boolean"
+          },
+          "isClosed": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "subject": {
+            "$ref": "#/components/schemas/ModerationSubject"
+          },
+          "eventId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "eventTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "commentBody": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "commentCreatedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "contextEventId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "contextEventTitle": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventPhotoResponse"
+            }
+          },
+          "photo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EventPhotoResponse"
+              }
+            ]
+          },
+          "hostDisplayName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "openReportCount": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -3507,6 +4532,66 @@
             "items": {
               "$ref": "#/components/schemas/ModerationQueueItem"
             }
+          }
+        }
+      },
+      "ModerationState": {
+        "enum": [
+          "none",
+          "under_review",
+          "hidden"
+        ],
+        "type": "string"
+      },
+      "ModerationSubject": {
+        "required": [
+          "userId",
+          "displayName",
+          "isSuspended",
+          "suspendedUntil",
+          "isModerator"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isSuspended": {
+            "type": "boolean"
+          },
+          "suspendedUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "isModerator": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ModerationSummaryResponse": {
+        "required": [
+          "openItems",
+          "priorityItems"
+        ],
+        "type": "object",
+        "properties": {
+          "openItems": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "priorityItems": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -3612,7 +4697,9 @@
           "id",
           "displayName",
           "shareAttendanceWithFriends",
-          "isModerator"
+          "isModerator",
+          "isSuspended",
+          "suspendedUntil"
         ],
         "type": "object",
         "properties": {
@@ -3631,6 +4718,16 @@
           },
           "isModerator": {
             "type": "boolean"
+          },
+          "isSuspended": {
+            "type": "boolean"
+          },
+          "suspendedUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -3694,10 +4791,80 @@
           }
         }
       },
+      "ReportsByTarget": {
+        "required": [
+          "event",
+          "incident",
+          "comment",
+          "photo",
+          "user"
+        ],
+        "type": "object",
+        "properties": {
+          "event": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "incident": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "comment": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "photo": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "user": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ReportStats": {
+        "required": [
+          "openItems",
+          "priorityItems",
+          "openByTargetType",
+          "autoHiddenNow",
+          "resolved30d",
+          "reportsFiled24h"
+        ],
+        "type": "object",
+        "properties": {
+          "openItems": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "priorityItems": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "openByTargetType": {
+            "$ref": "#/components/schemas/ReportsByTarget"
+          },
+          "autoHiddenNow": {
+            "$ref": "#/components/schemas/AutoHiddenStats"
+          },
+          "resolved30d": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reportsFiled24h": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "ReportTargetType": {
         "enum": [
           "event",
-          "incident"
+          "incident",
+          "comment",
+          "photo",
+          "user"
         ],
         "type": "string"
       },
@@ -3731,6 +4898,83 @@
           }
         }
       },
+      "SuspendedUserResponse": {
+        "required": [
+          "userId",
+          "displayName",
+          "suspendedAt",
+          "suspendedUntil",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "suspendedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "suspendedUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SuspendUserRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "until": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "contextTargetType": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ReportTargetType"
+              }
+            ]
+          },
+          "contextTargetId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "UpdateAttendanceSharingRequest": {
         "required": [
           "shareAttendanceWithFriends"
@@ -3753,6 +4997,102 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "UpdateEventSettingsRequest": {
+        "required": [
+          "photosEnabled",
+          "commentsEnabled"
+        ],
+        "type": "object",
+        "properties": {
+          "photosEnabled": {
+            "type": "boolean"
+          },
+          "commentsEnabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UserActivityStats": {
+        "required": [
+          "last5m",
+          "last15m",
+          "last24h",
+          "last7d"
+        ],
+        "type": "object",
+        "properties": {
+          "last5m": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "last15m": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "last24h": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "last7d": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "UserStats": {
+        "required": [
+          "total",
+          "new7d",
+          "new30d",
+          "suspendedNow",
+          "moderators"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "new7d": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "new30d": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "suspendedNow": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "moderators": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "VisibilityStats": {
+        "required": [
+          "public",
+          "unlisted",
+          "friendsOnly"
+        ],
+        "type": "object",
+        "properties": {
+          "public": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unlisted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "friendsOnly": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -3786,16 +5126,19 @@
       "name": "Reports"
     },
     {
+      "name": "Admin"
+    },
+    {
       "name": "Moderation"
+    },
+    {
+      "name": "Media"
     },
     {
       "name": "Attendance"
     },
     {
       "name": "Comments"
-    },
-    {
-      "name": "Media"
     }
   ]
 }

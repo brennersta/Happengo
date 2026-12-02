@@ -1,3 +1,8 @@
+import { fileDemoReport } from "./demoReports";
+import { demoRole, demoWriteProblem } from "./demoRole";
+import { demoAdminStats } from "./adminStats";
+import { addDemoPhoto, changeDemoSettings, removeDemoPhoto } from "./contract";
+import { demoModerationAction, demoModerationQueue, demoModerationSummary, demoSuspendedUsers } from "./moderation";
 import { http, HttpResponse } from "msw";
 import { getDemoProfile, updateDemoAttendanceSharing, updateDemoDisplayName } from "./profile";
 import {
@@ -38,6 +43,10 @@ function commentResponse(request: Request, eventId: string, commentId?: string, 
 }
 
 export const handlers = [
+  http.all("/v1/*", ({ request }) => {
+    const denied = demoWriteProblem(request.method, new URL(request.url).pathname);
+    if (denied) return HttpResponse.json(denied, { status: denied.status });
+  }),
   http.get("/v1/events/:eventId/comments", ({ params, request }) => commentResponse(request, String(params.eventId))),
   http.post("/v1/events/:eventId/comments", async ({ params, request }) => {
     const { body } = await request.json() as { body?: unknown };
@@ -46,15 +55,17 @@ export const handlers = [
   http.delete("/v1/events/:eventId/comments/:commentId", ({ params, request }) =>
     commentResponse(request, String(params.eventId), String(params.commentId))),
   http.post("/v1/reports", async ({ request }) => {
-    const body = await request.json() as { targetType: string; targetId: string; reason: string };
-    return HttpResponse.json({ ...body, createdAt: new Date().toISOString(), reportCount: 1, priorityReview: false }, { status: 201 });
+    const report = fileDemoReport(await request.json() as Parameters<typeof fileDemoReport>[0]);
+    return HttpResponse.json(report.data, { status: report.status });
   }),
-  http.get("/v1/moderation/queue", () => HttpResponse.json({ items: [
-    { targetType: "event", targetId: "demo-event-1", title: "Harbour choir", category: null, description: "A short harbour rehearsal, open to anyone nearby.", address: "Tallinn, Estonia", reportCount: 3, priorityReview: true, latestReportedAt: new Date().toISOString(), reasons: ["spam_scam", "fake_misleading"], resolved: false },
-    { targetType: "incident", targetId: "demo-incident-1", title: null, category: "fire", description: "Smoke visible above the industrial area.", address: "Tallinn, Estonia", reportCount: 1, priorityReview: false, latestReportedAt: new Date().toISOString(), reasons: ["inappropriate_content"], resolved: false },
-  ] })),
-  http.post("/v1/moderation/incidents/:id/close", ({ params }) => HttpResponse.json({ targetType: "incident", targetId: params.id, action: "close_incident", reason: "Demo action", at: new Date().toISOString() })),
-  http.post("/v1/moderation/events/:id/hide", ({ params }) => HttpResponse.json({ targetType: "event", targetId: params.id, action: "hide_event", reason: "Demo action", at: new Date().toISOString() })),
+  http.get("/v1/admin/stats", () => getDemoProfile().isModerator ? HttpResponse.json(demoAdminStats()) : HttpResponse.json({}, { status: 404 })),
+  http.get("/v1/moderation/queue", ({ request }) => HttpResponse.json(demoModerationQueue(new URL(request.url).searchParams))),
+  http.get("/v1/moderation/summary", () => HttpResponse.json(demoModerationSummary())),
+  http.post("/v1/moderation/:target/:id/:action", async ({ params, request }) => {
+    const body = await request.json() as { reason?: string; until?: string | null };
+    const data = demoModerationAction(String(params.id), String(params.action), body.reason, body.until);
+    return data ? HttpResponse.json(data) : HttpResponse.json({}, { status: 409 });
+  }),
   http.get("/v1/incidents", ({ request }) => HttpResponse.json({ items: listDemoIncidents(new URL(request.url).searchParams.get("bbox")) })),
   http.post("/v1/incidents", async ({ request }) => {
     const result = createDemoIncident(await request.json() as CreateIncident);
@@ -73,7 +84,7 @@ export const handlers = [
     const result = closeDemoIncident(String(params.id));
     return result ? HttpResponse.json(result) : new HttpResponse(null, { status: 404 });
   }),
-  http.get("/v1/me", () => HttpResponse.json(getDemoProfile())),
+  http.get("/v1/me", () => demoRole() === "signed-out" ? HttpResponse.json({}, { status: 401 }) : HttpResponse.json(getDemoProfile())),
   http.put("/v1/me/display-name", async ({ request }) => {
     const body = await request.json() as { displayName?: unknown };
     const profile = updateDemoDisplayName(body.displayName);
@@ -153,7 +164,30 @@ export const handlers = [
     const response = decideDemoAttendance(String(params.id), String(params.userId), "rejected");
     return response ? HttpResponse.json(response) : new HttpResponse(null, { status: 409 });
   }),
-  http.get("/v1/events/mine", () => HttpResponse.json(listMyEvents())),
+  http.delete("/v1/events/:id/attendance", ({ params }) => {
+    const result = cancelDemoAttendance(String(params.id));
+    return result ? HttpResponse.json(result) : HttpResponse.json({}, { status: 409 });
+  }),
+  http.post("/v1/moderation/events/:eventId/photos/:photoId/remove", async ({ params, request }) => {
+    const body = await request.json() as { reason?: string };
+    const result = demoModerationAction(String(params.photoId), "remove", body.reason);
+    return result ? HttpResponse.json(result) : HttpResponse.json({}, { status: 409 });
+  }),
+  http.get("/v1/events/mine", ({ request }) => HttpResponse.json(listMyEvents(new Date(), new URL(request.url).searchParams.get("scope")))),
+  http.get("/v1/moderation/suspended-users", () => HttpResponse.json(demoSuspendedUsers())),
+  http.post("/v1/events/:id/photos", async ({ params, request }) => {
+    const file = (await request.formData() as unknown as { get(name: string): unknown }).get("file");
+    const result = addDemoPhoto(String(params.id), file instanceof Blob ? file : null, new URL(request.url).searchParams.get("shareToken") ?? undefined);
+    return HttpResponse.json(result.data ?? { code: result.code }, { status: result.status });
+  }),
+  http.delete("/v1/events/:id/photos/:photoId", ({ params }) => {
+    const event = removeDemoPhoto(String(params.id), String(params.photoId));
+    return event ? HttpResponse.json(event) : HttpResponse.json({}, { status: 404 });
+  }),
+  http.put("/v1/events/:id/settings", async ({ params, request }) => {
+    const event = changeDemoSettings(String(params.id), await request.json() as { photosEnabled: boolean; commentsEnabled: boolean });
+    return event ? HttpResponse.json(event) : HttpResponse.json({}, { status: 404 });
+  }),
   http.patch("/v1/events/:id", async ({ params, request }) => {
     const body = await request.json() as import("./contract").EditEventRequest;
     const event = editDemoEvent(String(params.id), body);

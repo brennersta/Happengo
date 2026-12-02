@@ -1,3 +1,4 @@
+import { SuspendedBanner, useSuspension } from "@/auth/SuspendedBanner";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
@@ -17,7 +18,7 @@ import { MapPopup } from "@/navigation/MapPopup";
 import { Chip, GradientButton } from "@/theme/ui";
 import { EventCoverImage } from "@/events/EventCoverImage";
 
-type EventPeriod = "upcoming" | "past";
+type EventScope = "hosting" | "participated";
 
 export default function MyEventsScreen() {
   const { t } = useTranslation();
@@ -29,7 +30,8 @@ export default function MyEventsScreen() {
   const columns = eventGridColumns(width);
   const cardWidth = columns === 1 ? "100%" : columns === 2 ? "48.5%" : "32%";
   const [signedIn, setSignedIn] = useState(false);
-  const [period, setPeriod] = useState<EventPeriod>("upcoming");
+  const [scope, setScope] = useState<EventScope>("hosting");
+  const suspension = useSuspension();
   const isDemo = mocksEnabled();
 
   useFocusEffect(useCallback(() => {
@@ -45,10 +47,10 @@ export default function MyEventsScreen() {
     return () => clearInterval(timer);
   }, []);
   const eventsQuery = useQuery({
-    queryKey: ["my-events"],
+    queryKey: ["my-events", scope],
     enabled: signedIn || isDemo,
     queryFn: async () => {
-      const { data, error, response } = await fetchClient.GET("/v1/events/mine");
+      const { data, error, response } = await fetchClient.GET("/v1/events/mine", { params: { query: { scope } } });
       if (error || !data) throw new Error(response.statusText || t("myEvents.loadError"));
       return data.items;
     },
@@ -61,20 +63,18 @@ export default function MyEventsScreen() {
       .sort((a, b) => Date.parse(b.endAt) - Date.parse(a.endAt));
     return { upcoming, past };
   }, [eventsQuery.data, now]);
-  const filtered = groups[period];
 
   if (!active) return null;
   return (
     <MapPopup>
       <ScrollView contentContainerStyle={styles.content} style={styles.screen}>
         <Text style={styles.title}>{t("tabs.myEvents")}</Text>
+        <SuspendedBanner suspension={suspension} />
         <View style={styles.tabs}>
-          <Pressable accessibilityRole="tab" accessibilityState={{ selected: period === "upcoming" }} onPress={() => setPeriod("upcoming")} style={[styles.tab, period === "upcoming" && styles.tabOn]}>
-            <Text style={[styles.tabText, period === "upcoming" && styles.tabTextOn]}>{t("myEvents.upcomingCount", { count: groups.upcoming.length })}</Text>
-          </Pressable>
-          <Pressable accessibilityRole="tab" accessibilityState={{ selected: period === "past" }} onPress={() => setPeriod("past")} style={[styles.tab, period === "past" && styles.tabOn]}>
-            <Text style={[styles.tabText, period === "past" && styles.tabTextOn]}>{t("myEvents.pastCount", { count: groups.past.length })}</Text>
-          </Pressable>
+          {(["hosting", "participated"] as const).map((value) => <Pressable key={value} accessibilityRole="tab"
+            accessibilityState={{ selected: scope === value }} aria-selected={scope === value} onPress={() => setScope(value)} style={[styles.tab, scope === value && styles.tabOn]}>
+            <Text numberOfLines={1} style={[styles.tabText, scope === value && styles.tabTextOn]}>{t(`myEvents.scope.${value}`)}</Text>
+          </Pressable>)}
         </View>
         {!signedIn && !isDemo ? (
           <View style={styles.message}>
@@ -88,13 +88,10 @@ export default function MyEventsScreen() {
             <Text style={styles.body}>{t("myEvents.loadError")}</Text>
             <GradientButton label={t("discover.retry")} onPress={() => void eventsQuery.refetch()} />
           </View>
-        ) : filtered.length === 0 ? (
-          <View style={styles.message}>
-            <Text style={styles.body}>{t(period === "past" ? "myEvents.emptyPast" : "myEvents.emptyUpcoming")}</Text>
-          </View>
-        ) : (
-          <View style={styles.grid}>
-            {filtered.map((item) => {
+        ) : (["upcoming", "past"] as const).map((period) => <View key={period} style={styles.section}>
+          <Text accessibilityRole="header" style={styles.sectionTitle}>{t(`myEvents.${period}Count`, { count: groups[period].length })}</Text>
+          {groups[period].length === 0 ? <Text style={styles.body}>{t(`myEvents.scopeEmpty.${scope}.${period}`)}</Text> : <View style={styles.grid}>
+            {groups[period].map((item) => {
               const live = !item.cancelledAt && isHappeningNow(item.startAt, item.endAt, new Date(now));
               const ended = hasEnded(item.endAt, new Date(now));
               const cancelled = Boolean(item.cancelledAt);
@@ -107,10 +104,14 @@ export default function MyEventsScreen() {
                   <View style={styles.cardBody}>
                     <View style={styles.heading}>
                       <Text style={[styles.eventTitle, ended && styles.pastTitle]}>{item.title}</Text>
+                      {item.myAttendanceStatus === "requested" ? <Text style={styles.ended}>{t("myEvents.requested")}</Text> : null}
                       {live ? <Text style={styles.badge}>{t("myEvents.ongoing")}</Text> : null}
                       {cancelled ? <Text style={styles.cancelledBadge}>{t("myEvents.cancelled")}</Text> : null}
                       {ended ? <Text style={styles.ended}>{t("myEvents.ended")}</Text> : null}
                     </View>
+                    {item.moderationState === "under_review" || item.moderationState === "hidden" ? (
+                      <Text style={styles.cancelledBadge}>{t(`eventDetail.moderation.${item.moderationState}`)}</Text>
+                    ) : null}
                     {item.description ? <Text numberOfLines={2} style={styles.description}>{item.description}</Text> : null}
                     <Text style={styles.meta}>{address ?? t("discover.addressUnavailable")}</Text>
                     <Text style={styles.meta}>{formatEventTime(item, t("localeCode"))}</Text>
@@ -122,8 +123,8 @@ export default function MyEventsScreen() {
                 </Pressable>
               );
             })}
-          </View>
-        )}
+          </View>}
+        </View>)}
       </ScrollView>
     </MapPopup>
   );
@@ -136,7 +137,9 @@ function createStyles(theme: Palette) {
     grid: { flexDirection: "row", flexWrap: "wrap", gap: 14 },
     title: { color: theme.primaryText, fontSize: 32, fontWeight: "800" },
     tabs: { flexDirection: "row", gap: 8 },
-    tab: { borderRadius: 12, backgroundColor: theme.surface, paddingHorizontal: 14, paddingVertical: 8 },
+    section: { gap: 12 },
+    sectionTitle: { color: theme.ink, fontSize: 18, fontWeight: "700" },
+    tab: { minHeight: 44, flexShrink: 1, justifyContent: "center", borderRadius: 12, backgroundColor: theme.surface, paddingHorizontal: 14, paddingVertical: 8 },
     tabOn: { backgroundColor: theme.primary },
     tabText: { color: theme.muted, fontWeight: "700" },
     tabTextOn: { color: theme.onPrimary },

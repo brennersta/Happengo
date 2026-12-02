@@ -1,3 +1,4 @@
+import { demoRole } from "@/mocks/demoRole";
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
@@ -20,7 +21,12 @@ import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
 import { MapPopup, usePopupSheet } from "@/navigation/MapPopup";
 import { Chip, GradientButton } from "@/theme/ui";
-import { EventCoverImage } from "@/events/EventCoverImage";
+import { EventPhotoGallery } from "@/events/EventPhotoGallery";
+import { EventPhotoUploader } from "@/events/EventPhotoUploader";
+import { EventContentSwitches, type ContentSettings } from "@/events/EventContentSwitches";
+import { updateSavedEventLists } from "@/events/updateSavedEventLists";
+import { SuspendedBanner, useSuspension } from "@/auth/SuspendedBanner";
+import { problemCode, problemMessageKey } from "@/api/problemCopy";
 import { eventShareUrl } from "@/events/eventShareUrl";
 import { getSessionVersion } from "@/auth/auth0";
 import { Toast, useToast } from "@/theme/Toast";
@@ -41,7 +47,7 @@ export default function EventDetailScreen() {
   const shareTokens = useRef(new Map<string, string>());
   const [sharing, setSharing] = useState(false);
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
-  const isDemo = mocksEnabled();
+  const isDemo = mocksEnabled() && demoRole() !== "signed-out";
   const eventQuery = useQuery({
     queryKey: shareToken ? ["event", id, shareToken] : ["event", id],
     enabled: Boolean(id),
@@ -56,6 +62,7 @@ export default function EventDetailScreen() {
     },
   });
   const event = eventQuery.data;
+  const suspension = useSuspension();
   const attendanceQuery = useQuery({
     queryKey: ["event-attendance", id, shareToken],
     enabled: Boolean(event && !event.isOwner && (signedIn || isDemo)),
@@ -63,7 +70,7 @@ export default function EventDetailScreen() {
       const { data, error, response } = await fetchClient.GET("/v1/events/{eventId}/attendance/me", {
         params: { path: { eventId: id }, query: { shareToken } },
       });
-      if (error || !data) throw new Error(response.statusText);
+      if (error || !data) throw new Error(problemCode(error, response.statusText));
       return data;
     },
   });
@@ -74,7 +81,7 @@ export default function EventDetailScreen() {
       const { data, error, response } = await fetchClient.GET("/v1/events/{eventId}/attendance/requests", {
         params: { path: { eventId: id } },
       });
-      if (error || !data) throw new Error(response.statusText);
+      if (error || !data) throw new Error(problemCode(error, response.statusText));
       return data;
     },
   });
@@ -83,17 +90,17 @@ export default function EventDetailScreen() {
       queryClient.invalidateQueries({ queryKey: ["event", id] }),
       queryClient.invalidateQueries({ queryKey: ["event-attendance", id] }),
       queryClient.invalidateQueries({ queryKey: ["discover-events"] }),
-      queryClient.invalidateQueries({ queryKey: ["my-events"] }),
+      queryClient.invalidateQueries({ queryKey: ["my-events", "participated"] }),
     ]);
   }
 
   const interestMutation = useMutation({
     mutationFn: async (marked: boolean) => {
       const options = { params: { path: { eventId: id }, query: { shareToken } } };
-      const { response } = await (marked
+      const { response, error } = await (marked
         ? fetchClient.PUT("/v1/events/{eventId}/interest", options)
         : fetchClient.DELETE("/v1/events/{eventId}/interest", options));
-      if (!response.ok) throw new Error(response.statusText);
+      if (!response.ok) throw new Error(problemCode(error, "eventDetail.actionError"));
     },
     onSuccess: async (_, marked) => {
       showToast(t(marked ? "eventDetail.interestMarked" : "eventDetail.interestRemoved"));
@@ -109,14 +116,14 @@ export default function EventDetailScreen() {
             ...(shareToken ? { shareToken } : {}),
           } as { shareToken: string | null },
         });
-        if (error || !data) throw new Error(response.statusText);
+        if (error || !data) throw new Error(problemCode(error, response.statusText));
         return data;
       }
       if (action.type === "cancel") {
-        const { data, error, response } = await fetchClient.POST("/v1/events/{eventId}/attendance/cancel", {
+        const { data, error, response } = await fetchClient.DELETE("/v1/events/{eventId}/attendance", {
           params: { path: { eventId: id } },
         });
-        if (error || !data) throw new Error(response.statusText);
+        if (error || !data) throw new Error(problemCode(error, response.statusText));
         return data;
       }
       const path = action.type === "approve"
@@ -125,7 +132,7 @@ export default function EventDetailScreen() {
       const { data, error, response } = await fetchClient.POST(path, {
         params: { path: { eventId: id, userId: action.userId } },
       });
-      if (error || !data) throw new Error(response.statusText);
+      if (error || !data) throw new Error(problemCode(error, response.statusText));
       return data;
     },
     onSuccess: async (result, action) => {
@@ -137,12 +144,24 @@ export default function EventDetailScreen() {
       ]);
     },
   });
+  const settingsMutation = useMutation({
+    mutationFn: async (body: ContentSettings) => {
+      const { data, error } = await fetchClient.PUT("/v1/events/{eventId}/settings", { params: { path: { eventId: id } }, body });
+      if (!data) throw new Error(problemCode(error, "eventDetail.actionError"));
+      return data;
+    },
+    onSuccess: async (data) => {
+      queryClient.setQueryData(["event", id], data);
+      updateSavedEventLists(queryClient, data);
+      await queryClient.invalidateQueries({ queryKey: ["event-comments", id] });
+    },
+  });
   const cancelEventMutation = useMutation({
     mutationFn: async () => {
       const { data, error, response } = await fetchClient.POST("/v1/events/{eventId}/cancel", {
         params: { path: { eventId: id } },
       });
-      if (error || !data) throw new Error(response.statusText);
+      if (error || !data) throw new Error(problemCode(error, response.statusText));
       return data;
     },
     onSuccess: async () => {
@@ -228,17 +247,24 @@ export default function EventDetailScreen() {
               <Text style={styles.backText}>‹ {t("eventDetail.back")}</Text>
             </Pressable>
           )}
+          {event.moderationState === "under_review" || event.moderationState === "hidden" ? (
+            <View accessibilityRole="alert" style={styles.cancelledBanner}>
+              <Text style={styles.cancelledBannerText}>{t(`eventDetail.moderation.${event.moderationState}`)}</Text>
+            </View>
+          ) : null}
           {event.cancelledAt ? (
             <View accessibilityRole="alert" style={styles.cancelledBanner}>
               <Text style={styles.cancelledBannerText}>{t("eventDetail.cancelledBanner")}</Text>
             </View>
           ) : null}
-          {coverError === "1" && event.isOwner ? (
+          {Number(coverError) > 0 && event.isOwner ? (
             <View accessibilityRole="alert" style={styles.cancelledBanner}>
-              <Text style={styles.cancelledBannerText}>{t("coverPhoto.saveError")}</Text>
+              <Text style={styles.cancelledBannerText}>{t("photos.batchFailed", { count: Number(coverError) })}</Text>
             </View>
           ) : null}
-          <View style={styles.banner}><EventCoverImage uri={event.coverPhotoUrl} tag={event.tags[0]} onExpired={() => void eventQuery.refetch()} /></View>
+          <EventPhotoGallery key={`gallery:${event.id}`} event={event} signedIn={signedIn || isDemo}
+            shareToken={shareToken} onExpired={() => void eventQuery.refetch()} />
+          <EventPhotoUploader key={`uploader:${event.id}`} event={event} shareToken={shareToken} suspended={Boolean(suspension)} />
           <View style={[styles.card, sheet && styles.cardSheet]}>
             <View style={styles.titleRow}>
               <Text style={styles.title}>{event.title}</Text>
@@ -297,6 +323,19 @@ export default function EventDetailScreen() {
                 );
               })}
             </View>
+            {event.hostUserId && !event.isOwner && (signedIn || isDemo) ? <FactRow icon="person-outline" label={t("eventDetail.host")} value={event.hostDisplayName ?? t("comments.guest")}>
+              <ReportAction targetType="user" targetId={event.hostUserId} contextEventId={id} shareToken={shareToken} signedIn variant="link" />
+            </FactRow> : null}
+            {event.isOwner && event.photosEnabled !== undefined ? <View style={styles.requests}>
+              <Text style={styles.title}>{t("eventSettings.title")}</Text>
+              {event.photosEnabled === false ? <Text style={styles.meta}>{t("eventSettings.photosHidden")}</Text> : null}
+              <EventContentSwitches value={event} onChange={(next) => settingsMutation.mutate(next)}
+                confirm disabled={Boolean(suspension) || settingsMutation.isPending || Boolean(event.cancelledAt)} />
+              {settingsMutation.isError ? <Text accessibilityRole="alert" style={styles.error}>
+                {t(problemMessageKey(settingsMutation.error.message, "eventDetail.actionError"))}
+              </Text> : null}
+            </View> : null}
+            <SuspendedBanner suspension={suspension} />
             {friendsLine ? (
               <View accessibilityRole="text" style={styles.friendsGoing}>
                 <Ionicons name="people-outline" size={18} color={theme.primaryText} />
@@ -326,7 +365,7 @@ export default function EventDetailScreen() {
             ) : event.cancelledAt ? null : (signedIn || isDemo) ? (
               <View style={styles.attendance}>
                 {attendanceQuery.isLoading ? <ActivityIndicator /> : null}
-                {attendanceQuery.isError || attendanceMutation.isError || interestMutation.isError ? <Text accessibilityRole="alert" style={styles.error}>{t("eventDetail.actionError")}</Text> : null}
+                {attendanceQuery.isError || attendanceMutation.isError || interestMutation.isError ? <Text accessibilityRole="alert" style={styles.error}>{t(problemMessageKey(attendanceMutation.error?.message ?? interestMutation.error?.message, "eventDetail.actionError"))}</Text> : null}
                 <View style={styles.participationActions}>
                   {attendanceQuery.data?.status === "attending" ? (
                     <>
@@ -340,13 +379,13 @@ export default function EventDetailScreen() {
                   ) : attendanceQuery.data?.status === "rejected" || attendanceQuery.data?.status === "cancelled" ? (
                     <Text style={styles.meta}>{t(`eventDetail.attendance.${attendanceQuery.data.status}`)}</Text>
                   ) : (
-                    <GradientButton label={t(event.approvalMode === "open" ? "eventDetail.join" : "eventDetail.requestToJoin")} onPress={() => attendanceMutation.mutate({ type: "join" })} disabled={attendanceMutation.isPending || interestMutation.isPending} />
+                    <GradientButton label={t(event.approvalMode === "open" ? "eventDetail.join" : "eventDetail.requestToJoin")} onPress={() => attendanceMutation.mutate({ type: "join" })} disabled={attendanceMutation.isPending || interestMutation.isPending || Boolean(suspension)} />
                   )}
                   {!event.isOwner && !hasEnded(event.endAt, new Date()) && attendanceQuery.isSuccess
                     && attendanceQuery.data.status !== "attending" ? (
                     <Pressable accessibilityRole="button" accessibilityLabel={t(event.isInterested ? "eventDetail.unmarkInterest" : "eventDetail.markInterest")}
                       accessibilityState={{ selected: event.isInterested }} style={styles.interestAction}
-                      disabled={interestMutation.isPending || attendanceMutation.isPending}
+                      disabled={interestMutation.isPending || attendanceMutation.isPending || Boolean(suspension && !event.isInterested)}
                       onPress={() => interestMutation.mutate(!event.isInterested)}>
                       <Text style={styles.link}>{t(event.isInterested ? "eventDetail.unmarkInterest" : "eventDetail.markInterest")}</Text>
                     </Pressable>
@@ -356,10 +395,10 @@ export default function EventDetailScreen() {
             ) : (
               <InlineSignIn message={t("auth.joinAndComment")} queryKeys={[["event", id], ["event-attendance", id], ["event-attendance-requests", id], ["event-comments", id]]} />
             )}
-            {event.isOwner ? null : <ReportAction hideWhenSignedOut targetType="event" targetId={event.id} signedIn={signedIn || isDemo} />}
+            {event.isOwner ? null : <ReportAction hideWhenSignedOut targetType="event" targetId={event.id} shareToken={shareToken} signedIn={signedIn || isDemo} />}
             <EventComments key={event.id} eventId={event.id} shareToken={shareToken}
               signedIn={signedIn || isDemo} participating={event.isOwner || attendanceQuery.data?.status === "attending"}
-              cancelled={Boolean(event.cancelledAt)} />
+              cancelled={Boolean(event.cancelledAt)} enabled={event.commentsEnabled !== false} isHost={event.isOwner} suspended={Boolean(suspension)} />
           </View>
         </ScrollView>
       )}
@@ -416,7 +455,6 @@ function createStyles(theme: Palette) {
     content: { padding: 20, gap: 14, width: "100%", maxWidth: 904, alignSelf: "center", paddingBottom: 40 },
     back: { alignSelf: "flex-start" },
     backText: { color: theme.primaryText, fontWeight: "700", fontSize: 15 },
-    banner: { height: 180, maxHeight: 280, borderRadius: 18, overflow: "hidden" },
     card: { backgroundColor: theme.surface, borderRadius: 18, padding: 24, gap: 12, ...theme.shadow },
     cardSheet: { paddingHorizontal: 16, paddingTop: 16, gap: 10 },
     titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },

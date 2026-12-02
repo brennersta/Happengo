@@ -1,4 +1,3 @@
-using Azure;
 using Azure.Storage.Blobs;
 using Azure.Storage.Blobs.Models;
 using Azure.Storage.Sas;
@@ -11,23 +10,13 @@ internal sealed class AzureEventPhotoStorage(BlobServiceClient service, string c
     private readonly SemaphoreSlim keyLock = new(1, 1);
     private UserDelegationKey? key;
 
-    public Task<Uri> CreateUploadUrlAsync(string name, DateTimeOffset expiresAt, CancellationToken cancellationToken) =>
-        SignAsync(name, expiresAt, BlobSasPermissions.Create, cancellationToken);
-
-    public Task<Uri> CreateReadUrlAsync(string name, DateTimeOffset expiresAt, CancellationToken cancellationToken) =>
-        SignAsync(name, expiresAt, BlobSasPermissions.Read, cancellationToken);
-
-    public async Task<EventPhotoProperties?> GetPropertiesAsync(string name, CancellationToken cancellationToken)
+    public async Task UploadAsync(string name, Stream content, string contentType, string cacheControl, CancellationToken cancellationToken)
     {
-        try
+        await container.GetBlobClient(name).UploadAsync(content, new BlobUploadOptions
         {
-            var properties = (await container.GetBlobClient(name).GetPropertiesAsync(cancellationToken: cancellationToken)).Value;
-            return new EventPhotoProperties(properties.ContentLength, properties.ContentType);
-        }
-        catch (RequestFailedException exception) when (exception.Status == 404)
-        {
-            return null;
-        }
+            HttpHeaders = new BlobHttpHeaders { ContentType = contentType, CacheControl = cacheControl },
+            Conditions = new BlobRequestConditions { IfNoneMatch = Azure.ETag.All },
+        }, cancellationToken);
     }
 
     public async Task DeleteAsync(string name, CancellationToken cancellationToken)
@@ -35,7 +24,7 @@ internal sealed class AzureEventPhotoStorage(BlobServiceClient service, string c
         await container.GetBlobClient(name).DeleteIfExistsAsync(cancellationToken: cancellationToken);
     }
 
-    private async Task<Uri> SignAsync(string name, DateTimeOffset expiresAt, BlobSasPermissions permissions, CancellationToken cancellationToken)
+    public async Task<Uri> CreateReadUrlAsync(string name, DateTimeOffset expiresAt, CancellationToken cancellationToken)
     {
         UserDelegationKey signingKey;
         await keyLock.WaitAsync(cancellationToken);
@@ -44,7 +33,7 @@ internal sealed class AzureEventPhotoStorage(BlobServiceClient service, string c
             var now = DateTimeOffset.UtcNow;
             if (key is null || key.SignedExpiresOn < expiresAt.AddMinutes(5))
             {
-                key = (await service.GetUserDelegationKeyAsync(now.AddMinutes(-5), now.AddHours(6), cancellationToken)).Value;
+                key = (await service.GetUserDelegationKeyAsync(expiresAt.AddMinutes(-35), now.AddHours(6), cancellationToken)).Value;
             }
 
             signingKey = key;
@@ -60,9 +49,10 @@ internal sealed class AzureEventPhotoStorage(BlobServiceClient service, string c
             BlobName = name,
             Resource = "b",
             Protocol = SasProtocol.Https,
+            StartsOn = expiresAt.AddMinutes(-35),
             ExpiresOn = expiresAt,
         };
-        sas.SetPermissions(permissions);
+        sas.SetPermissions(BlobSasPermissions.Read);
         var uri = new BlobUriBuilder(container.GetBlobClient(name).Uri)
         {
             Sas = sas.ToSasQueryParameters(signingKey, service.AccountName),

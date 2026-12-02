@@ -17,7 +17,22 @@
     "pastCount": "Passados ({count})",
     "ongoing": "Em andamento",
     "ended": "Encerrado",
-    "cancelled": "Cancelado"
+    "cancelled": "Cancelado",
+    "scope": {
+      "hosting": "Criados",
+      "participated": "Participei"
+    },
+    "scopeEmpty": {
+      "hosting": {
+        "upcoming": "Você ainda não criou eventos futuros.",
+        "past": "Seus eventos aparecem aqui depois que terminam."
+      },
+      "participated": {
+        "upcoming": "Os eventos dos quais você participa aparecem aqui.",
+        "past": "Os eventos dos quais você participou aparecem aqui para você rever as fotos."
+      }
+    },
+    "requested": "Solicitado"
   },
   "friends": {
     "empty": "Convide amigos para criar eventos privados e compartilhar fotos.",
@@ -57,7 +72,10 @@
     "shareAttendanceHelp": "Seus amigos podem ver quando você vai a um evento.",
     "shareAttendanceError": "Não foi possível atualizar o compartilhamento da presença. Tente novamente.",
     "language": "Idioma",
-    "languageShort": { "en": "EN", "pt-BR": "PT" },
+    "languageShort": {
+      "en": "EN",
+      "pt-BR": "PT"
+    },
     "languageError": "Não foi possível salvar sua preferência de idioma.",
     "languages": {
       "en": "English",
@@ -65,6 +83,10 @@
     }
   },
   "reports": {
+    "reportUser": "Denunciar usuário",
+    "duplicate": "Você já denunciou este conteúdo.",
+    "ownContent": "Você não pode denunciar seu próprio conteúdo.",
+    "rateLimited": "Você atingiu o limite diário de denúncias.",
     "report": "Denunciar",
     "signIn": "Entre para denunciar",
     "submitted": "Obrigado. Sua denúncia foi enviada aos moderadores.",
@@ -74,9 +96,47 @@
       "spam_scam": "Spam ou golpe",
       "fake_misleading": "Falso ou enganoso",
       "harassment_unsafe": "Assédio ou situação insegura"
-    }
+    },
+    "reportPhoto": "Denunciar foto"
+  },
+  "suspension": {
+    "writeError": "Sua conta está suspensa.",
+    "until": "Sua conta está suspensa até {date}. Você ainda pode navegar.",
+    "indefinite": "Sua conta está suspensa por tempo indeterminado. Você ainda pode navegar."
   },
   "moderation": {
+    "itemState": {
+      "under_review": "Em análise",
+      "hidden": "Oculto"
+    },
+    "moderator": "Moderador",
+    "onEvent": "Em: {title}",
+    "reportedFrom": "Denunciado a partir de: {title}",
+    "moderatorRestriction": "O acesso de moderadores é gerenciado por MODERATOR_USER_IDS.",
+    "suspend": "Suspender usuário",
+    "unsuspend": "Remover suspensão",
+    "closed": "Encerrada",
+    "suspendedUsers": "Usuários suspensos",
+    "noSuspendedUsers": "Nenhum usuário está suspenso.",
+    "totalReports": "{count} denúncias registradas",
+    "priorityLabel": "Moderação, {count, plural, one {# item precisa} other {# itens precisam}} de análise prioritária",
+    "summary": "{openItems} em aberto, {priorityItems} prioritários",
+    "status": {
+      "open": "Abertas",
+      "resolved": "Resolvidas"
+    },
+    "filter": {
+      "comment": "Comentários",
+      "user": "Usuários",
+      "all": "Todas",
+      "event": "Eventos",
+      "incident": "Ocorrências",
+      "photo": "Fotos"
+    },
+    "autoHidden": "Ocultado automaticamente",
+    "dismiss": "Dispensar denúncias",
+    "restore": "Restaurar",
+    "confirmHide": "Confirmar ocultação",
     "title": "Moderação",
     "loading": "Carregando fila de análise…",
     "error": "Não foi possível carregar a fila de análise.",
@@ -89,7 +149,10 @@
     "hide": "Ocultar evento",
     "resolved": "Resolvido",
     "actionError": "Não foi possível salvar esta ação de moderação.",
-    "signIn": "Entre com uma conta de moderador para abrir esta tela."
+    "signIn": "Entre com uma conta de moderador para abrir esta tela.",
+    "removePhoto": "Remover foto",
+    "uploadedBy": "Enviada por {name}",
+    "suspendUntil": "Fim da suspensão (opcional, data e hora ISO)"
   },
   "dates": {
     "today": "Hoje"
@@ -141,7 +204,11 @@
     "searchError": "A busca de endereço não está disponível. Tente novamente.",
     "searchAttribution": "Search by Photon, data © OpenStreetMap contributors",
     "addressUnavailable": "Endereço indisponível",
-    "kind": { "events": "Eventos", "incidents": "Ocorrências", "all": "Tudo" },
+    "kind": {
+      "events": "Eventos",
+      "incidents": "Ocorrências",
+      "all": "Tudo"
+    },
     "cluster": {
       "events": "{count, plural, one {# evento} other {# eventos}}",
       "incidents": "{count, plural, one {# ocorrência} other {# ocorrências}}",
@@ -153,7 +220,11 @@
     "title": "Ocorrências",
     "createTitle": "Relatar uma ocorrência",
     "category": "O que aconteceu?",
-    "categories": { "fire": "Incêndio", "traffic_collision": "Colisão de trânsito", "other": "Outro" },
+    "categories": {
+      "fire": "Incêndio",
+      "traffic_collision": "Colisão de trânsito",
+      "other": "Outro"
+    },
     "description": "O que as pessoas próximas podem ver?",
     "descriptionPlaceholder": "Descreva o que está acontecendo. Não inclua dados pessoais.",
     "descriptionCount": "{count}/500",
@@ -284,6 +355,10 @@
     }
   },
   "eventDetail": {
+    "moderation": {
+      "under_review": "Este evento está oculto enquanto a moderação analisa as denúncias",
+      "hidden": "Este evento foi ocultado pela moderação"
+    },
     "title": "Detalhes do evento",
     "back": "Voltar",
     "share": "Compartilhar",
@@ -400,7 +475,6 @@
   "demo": {
     "notice": "Demonstração: dados de exemplo, nada é salvo"
   },
-
   "comments": {
     "signIn": "Entre para comentar.",
     "listError": "Não foi possível carregar os comentários.",
@@ -421,6 +495,105 @@
     "retry": "Tentar novamente",
     "empty": "Ainda não há comentários.",
     "participate": "Participe ou solicite participação para comentar.",
-    "delete": "Excluir comentário"
+    "delete": "Excluir comentário",
+    "disabled": "A organização desativou os comentários.",
+    "hiddenFromOthers": "Os comentários estão ocultos para outras pessoas."
+  },
+  "photos": {
+    "title": "Fotos",
+    "number": "{current} de {total}",
+    "alt": "{title}, foto {current} de {total}",
+    "add": "Adicionar foto",
+    "addMany": "Adicionar fotos",
+    "remove": "Excluir foto",
+    "removeConfirm": "Excluir esta foto do evento?",
+    "confirmRemove": "Confirmar exclusão",
+    "removeError": "Não foi possível excluir a foto.",
+    "full": "Galeria cheia (10/10)",
+    "retry": "Tentar fotos novamente",
+    "cover": "Capa",
+    "open": "Abrir galeria de fotos",
+    "close": "Fechar galeria de fotos",
+    "previous": "Anterior",
+    "next": "Próxima",
+    "uploadedBy": "Enviada por {name}",
+    "until": "Você pode adicionar fotos até {date}",
+    "progress": "Enviando foto {current} de {total}",
+    "stop": "Parar após esta foto",
+    "uploadError": "Não foi possível enviar a foto.",
+    "batchFailed": "{count, plural, one {# foto não pôde ser salva} other {# fotos não puderam ser salvas}}. Edite o evento para tentar novamente.",
+    "leaveWarning": "Aguarde a foto atual ou interrompa o envio antes de sair.",
+    "invalid": "Escolha uma foto válida de até 5 MB.",
+    "notParticipant": "Apenas quem organiza ou participa pode adicionar fotos.",
+    "disabled": "As fotos estão desativadas neste evento.",
+    "cancelled": "Eventos cancelados não aceitam fotos.",
+    "closed": "O prazo para adicionar fotos terminou."
+  },
+  "eventSettings": {
+    "title": "Configurações do evento",
+    "photosEnabled": "Permitir fotos",
+    "commentsEnabled": "Permitir comentários",
+    "photosEnabledHelp": "Você e os participantes podem adicionar fotos",
+    "commentsEnabledHelp": "Quem pode ver o evento pode ler os comentários",
+    "photosEnabledConfirm": "As fotos serão ocultadas para outras pessoas. Você pode reativá-las a qualquer momento.",
+    "commentsEnabledConfirm": "Os comentários serão ocultados para outras pessoas. Você pode reativá-los a qualquer momento.",
+    "hide": "Ocultar",
+    "keep": "Manter ativado",
+    "photosHidden": "As fotos estão ocultas para outras pessoas."
+  },
+  "adminStats": {
+    "title": "Estatísticas administrativas",
+    "error": "Não foi possível carregar as estatísticas.",
+    "refresh": "Atualizar",
+    "updated": "Atualizado às {time}",
+    "users": "Usuários",
+    "events": "Eventos e fotos",
+    "daily": "Eventos criados por dia",
+    "dailyBar": "{date}: {count, plural, one {# evento} other {# eventos}}",
+    "max": "Máximo: {count}",
+    "tags": "Eventos por categoria",
+    "visibility": "Visibilidade",
+    "duration": "Duração",
+    "median": "Mediana: {minutes} min",
+    "engagement": "Participação",
+    "incidents": "Ocorrências por categoria",
+    "reports": "Denúncias",
+    "byTarget": "Denúncias em aberto por tipo",
+    "noEvents": "Ainda não há eventos.",
+    "metric": {
+      "totalUsers": "Total de usuários",
+      "online": "Online agora",
+      "active24h": "Ativos nas últimas 24 h",
+      "active7d": "Ativos nos últimos 7 dias",
+      "activeEvents": "Eventos acontecendo agora",
+      "openItems": "Denúncias em aberto",
+      "last5m": "Ativos nos últimos 5 minutos (aprox.)",
+      "new7d": "Novos nos últimos 7 dias",
+      "new30d": "Novos nos últimos 30 dias",
+      "suspendedNow": "Suspensos atualmente",
+      "moderators": "Moderadores",
+      "totalEvents": "Total de eventos",
+      "cancelled": "Eventos cancelados",
+      "hidden": "Eventos ocultos",
+      "withPhotos": "Eventos com fotos",
+      "photosTotal": "Total de fotos",
+      "photosHidden": "Fotos ocultadas por denúncias",
+      "photosByAttendees": "Fotos de participantes",
+      "photosDisabled": "Eventos com fotos desativadas",
+      "commentsDisabled": "Eventos com comentários desativados",
+      "attendances": "Participações",
+      "interests": "Interesses",
+      "comments": "Comentários",
+      "avgAttendancePerEvent": "Média de participantes por evento",
+      "avgInterestPerEvent": "Média de interessados por evento",
+      "incidentsTotal": "Total de ocorrências",
+      "incidentsActive": "Ocorrências ativas",
+      "priorityItems": "Denúncias prioritárias",
+      "resolved30d": "Denúncias resolvidas em 30 dias",
+      "reportsFiled24h": "Denúncias registradas em 24 h",
+      "autoHiddenEvents": "Eventos ocultados automaticamente",
+      "autoHiddenComments": "Comentários ocultados automaticamente",
+      "autoHiddenPhotos": "Fotos ocultadas automaticamente"
+    }
   }
 }

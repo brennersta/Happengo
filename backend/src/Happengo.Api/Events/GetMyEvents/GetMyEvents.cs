@@ -22,7 +22,8 @@ internal static class GetMyEvents
                 + "(including after the event ends), and events with an active request. "
                 + "Rejected and cancelled attendance is omitted, and other users' events are omitted.")
             .Produces<EventMapResponse>()
-            .ProducesProblem(StatusCodes.Status401Unauthorized);
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status400BadRequest);
 
         return group;
     }
@@ -32,7 +33,7 @@ internal static class GetMyEvents
         ViewerContext viewerContext,
         IClock clock,
         IEventPhotoStorage storage, ILoggerFactory loggerFactory,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, string? scope = null)
     {
         if (viewerContext.Viewer.UserId is not Guid userId)
         {
@@ -43,12 +44,16 @@ internal static class GetMyEvents
                 type: ProblemTypes.Unauthorized);
         }
 
+        if (scope is not (null or "hosting" or "participated")) return Problems.InvalidEvent("Choose a supported event scope.");
+
         var now = clock.GetCurrentInstant();
         var myAttendanceIds = AttendanceAccess.EventIdsForMyEvents(db, userId);
         var attendingIds = AttendanceAccess.EventIdsAttendedBy(db, userId);
         var rows = await db.Events.AsNoTracking()
-            .Where(e => e.OwnerId == userId
-                || (myAttendanceIds.Contains(e.Id) && (e.EndAt > now || attendingIds.Contains(e.Id))))
+            .WithVisibleModeration(db, viewerContext.Viewer, now)
+            .Where(e => (scope != "participated" && e.OwnerId == userId)
+                || (scope != "hosting" && e.OwnerId != userId
+                    && myAttendanceIds.Contains(e.Id) && (e.EndAt > now || attendingIds.Contains(e.Id))))
             .OrderBy(e => e.StartAt <= now)
             .ThenBy(e => e.StartAt)
             .Take(EventQueries.MapResultLimit + 1)
@@ -57,7 +62,7 @@ internal static class GetMyEvents
         if (truncated) rows.RemoveAt(rows.Count - 1);
 
         var counts = await AttendanceAccess.AttendingCountsAsync(db, rows.Select(e => e.Id).ToArray(), cancellationToken);
-        var items = await rows.ToResponsesAsync(db, userId, now, counts, storage, loggerFactory, cancellationToken);
+        var items = await rows.ToResponsesAsync(db, userId, now, counts, storage, loggerFactory, cancellationToken, firstPhotoOnly: true);
         return TypedResults.Ok(new EventMapResponse(items, EventQueries.MapResultLimit, truncated));
     }
 }

@@ -1,3 +1,6 @@
+using Happengo.Api.Identity;
+using Happengo.Api.Attendance;
+using NodaTime;
 using System.Text.Json.Serialization;
 using Happengo.Api.Friends;
 using Happengo.Api.Interest;
@@ -30,7 +33,24 @@ public sealed record EventResponse(
     IReadOnlyList<string>? InvitedFriendTags,
     DateTimeOffset? CancelledAt,
     FriendsGoingResponse? FriendsGoing,
-    string? CoverPhotoUrl);
+    string? CoverPhotoUrl,
+    ModerationState ModerationState,
+    bool PhotosEnabled,
+    bool CommentsEnabled,
+    Guid? HostUserId,
+    string? HostDisplayName,
+    IReadOnlyList<EventPhotoResponse> Photos,
+    int PhotoCount,
+    bool CanUploadPhotos,
+    DateTimeOffset? PhotoUploadsClosesAt,
+    AttendanceStatus? MyAttendanceStatus);
+
+public enum ModerationState
+{
+    [JsonStringEnumMemberName("none")] None,
+    [JsonStringEnumMemberName("under_review")] UnderReview,
+    [JsonStringEnumMemberName("hidden")] Hidden,
+}
 
 public sealed record EventMapResponse(
     IReadOnlyList<EventResponse> Items,
@@ -50,7 +70,11 @@ internal static class EventMapping
         FriendsGoingResponse? friendsGoing = null,
         string? coverPhotoUrl = null,
         int interestedCount = 0,
-        bool isInterested = false) =>
+        bool isInterested = false,
+        EventGallery? gallery = null,
+        AttendanceStatus? attendanceStatus = null,
+        string? hostDisplayName = null,
+        bool viewerSuspended = false) =>
         new(
             e.Id,
             e.Title,
@@ -76,7 +100,22 @@ internal static class EventMapping
             InvitedFriendTags: viewerId is not null && e.OwnerId == viewerId ? invitedFriendTags ?? [] : null,
             CancelledAt: e.CancelledAt?.ToDateTimeOffset(),
             FriendsGoing: friendsGoing,
-            CoverPhotoUrl: coverPhotoUrl);
+            CoverPhotoUrl: coverPhotoUrl,
+            ModerationState: viewerId == e.OwnerId && e.HiddenAt is not null
+                ? e.HideSource == "auto_reports" ? ModerationState.UnderReview : ModerationState.Hidden
+                : ModerationState.None,
+            PhotosEnabled: e.PhotosEnabled,
+            CommentsEnabled: e.CommentsEnabled,
+            HostUserId: viewerId is not null ? e.OwnerId : null,
+            HostDisplayName: hostDisplayName,
+            Photos: gallery?.Photos ?? [],
+            PhotoCount: gallery?.VisibleCount ?? 0,
+            CanUploadPhotos: !viewerSuspended && viewerId is not null && (viewerId == e.OwnerId || attendanceStatus == AttendanceStatus.Attending)
+                && e.PhotosEnabled && e.CancelledAt is null && now <= e.EndAt + Duration.FromHours(EventPhotoAccess.PhotoUploadGraceHours)
+                && (gallery?.TotalCount ?? 0) < EventPhotoAccess.Limit,
+            PhotoUploadsClosesAt: e.CancelledAt is null
+                ? (e.EndAt + Duration.FromHours(EventPhotoAccess.PhotoUploadGraceHours)).ToDateTimeOffset() : null,
+            MyAttendanceStatus: attendanceStatus);
 
     public static async Task<EventResponse[]> ToResponsesAsync(
         this IReadOnlyList<Event> events,
@@ -85,7 +124,7 @@ internal static class EventMapping
         NodaTime.Instant now,
         IReadOnlyDictionary<Guid, int> counts,
         IEventPhotoStorage storage, ILoggerFactory loggerFactory,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool firstPhotoOnly = false)
     {
         var eventIds = events.Select(e => e.Id).ToArray();
         var interestedCounts = await InterestAccess.CountsAsync(db, eventIds, cancellationToken);
@@ -130,35 +169,33 @@ internal static class EventMapping
         }
 
         var logger = loggerFactory.CreateLogger("Happengo.Api.Events.EventMapping");
-        var expiresAt = DateTimeOffset.UtcNow.AddHours(1);
-        return await Task.WhenAll(events
-            .Select(async e => e.ToResponse(
+        var galleries = await EventPhotoAccess.ForEventsAsync(db,
+            events.Select(row => new PhotoEventContext(row.Id, row.OwnerId, row.PhotosEnabled)).ToArray(),
+            viewerId, now, firstPhotoOnly, storage, logger, cancellationToken);
+        var statuses = viewerId is Guid attendee
+            ? await AttendanceAccess.StatusesAsync(db, eventIds, attendee, cancellationToken)
+            : new Dictionary<Guid, AttendanceStatus>();
+        var hosts = !firstPhotoOnly && viewerId is not null
+            ? (await UserDirectory.DisplayNamesAsync(db, events.Select(row => row.OwnerId).Distinct().ToArray(), cancellationToken))
+                .ToDictionary(row => row.Id, row => row.DisplayName)
+            : new Dictionary<Guid, string?>();
+        var viewerSuspended = viewerId is Guid viewer && await UserDirectory.IsSuspendedForWritesAsync(db, viewer, now, cancellationToken);
+        return events.Select(e =>
+        {
+            var gallery = galleries.GetValueOrDefault(e.Id);
+            return e.ToResponse(
                 viewerId,
                 now,
                 counts.GetValueOrDefault(e.Id),
-                viewerId is not null && e.OwnerId == viewerId
-                    ? labels.GetValueOrDefault(e.Id) ?? []
-                    : null,
-                viewerId is null
-                    ? null
-                    : friendsGoing.GetValueOrDefault(e.Id) ?? new FriendsGoingResponse(0, []),
-                e.CoverBlobName is { } name
-                    ? await ReadCoverAsync(name)
-                    : null,
+                viewerId == e.OwnerId ? labels.GetValueOrDefault(e.Id) ?? [] : null,
+                viewerId is null ? null : friendsGoing.GetValueOrDefault(e.Id) ?? new FriendsGoingResponse(0, []),
+                gallery?.Photos.FirstOrDefault()?.ThumbUrl,
                 interestedCounts.GetValueOrDefault(e.Id),
-                marked.Contains(e.Id))));
-
-        async Task<string?> ReadCoverAsync(string name)
-        {
-            try
-            {
-                return (await storage.CreateReadUrlAsync(name, expiresAt, cancellationToken)).AbsoluteUri;
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
-            {
-                logger.LogWarning(exception, "Could not create an event cover read URL for {BlobName}.", name);
-                return null;
-            }
-        }
+                marked.Contains(e.Id),
+                gallery,
+                statuses.TryGetValue(e.Id, out var status) ? status : null,
+                hosts.GetValueOrDefault(e.OwnerId),
+                viewerSuspended);
+        }).ToArray();
     }
 }

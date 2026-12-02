@@ -1,3 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
+import { moderationSummaryQuery } from "@/reports/moderationSummaryQuery";
+import { myProfileQuery } from "@/auth/myProfileQuery";
+import { useSignedIn } from "@/auth/useSignedIn";
 import { useSyncExternalStore } from "react";
 import { discoverMapStore } from "@/map/discoverMapStore";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -22,6 +26,7 @@ type TabBarModel = {
   state: { index: number; routes: { key: string; name: string }[] };
   descriptors: Record<string, { options: { title?: string } }>;
   navigateToTab: (routeKey: string) => void;
+  profilePriority?: boolean;
 };
 
 const appTabs = [
@@ -45,9 +50,14 @@ export function AppTabBar() {
   };
   const overlay = useSyncExternalStore(discoverMapStore.subscribe, () => discoverMapStore.getSnapshot().overlayOpen, () => false);
   const index = appTabs.findIndex((tab) => tab.href === "/" ? normalized === "/" : normalized === tab.href);
+  const signedIn = useSignedIn().data === true;
+  const profile = useQuery({ ...myProfileQuery, enabled: signedIn && index >= 0 });
+  const isModerator = signedIn && profile.data?.isModerator === true;
+  const summary = useQuery({ ...moderationSummaryQuery, enabled: isModerator && index >= 0 });
   if (index < 0 || (normalized === "/" && overlay)) return null;
   return (
     <FloatingTabBar
+      profilePriority={isModerator && (summary.data?.priorityItems ?? 0) > 0}
       descriptors={Object.fromEntries(appTabs.map((tab) => [tab.name, { options: { title: labels[tab.name] } }]))}
       navigateToTab={(routeKey) => {
         const tab = appTabs.find((item) => item.name === routeKey);
@@ -58,7 +68,7 @@ export function AppTabBar() {
   );
 }
 
-export function FloatingTabBar({ state, descriptors, navigateToTab }: TabBarModel) {
+export function FloatingTabBar({ state, descriptors, navigateToTab, profilePriority }: TabBarModel) {
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -76,6 +86,7 @@ export function FloatingTabBar({ state, descriptors, navigateToTab }: TabBarMode
             <TabItem
               key={route.key}
               label={label}
+              dot={route.name === "profile" && profilePriority}
               icon={icons[route.name] ?? "ellipse-outline"}
               selected={focused}
               onPress={() => { if (!focused) navigateToTab(route.key); }}
@@ -89,7 +100,7 @@ export function FloatingTabBar({ state, descriptors, navigateToTab }: TabBarMode
   );
 }
 
-function TabItem({ label, icon, selected, onPress, compact, tight }: { label: string; icon: keyof typeof Ionicons.glyphMap; selected: boolean; onPress: () => void; compact: boolean; tight: boolean }) {
+function TabItem({ label, icon, selected, onPress, compact, tight, dot }: { dot?: boolean; label: string; icon: keyof typeof Ionicons.glyphMap; selected: boolean; onPress: () => void; compact: boolean; tight: boolean }) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const focus = useFocusVisible();
@@ -104,7 +115,10 @@ function TabItem({ label, icon, selected, onPress, compact, tight }: { label: st
       onBlur={focus.onBlur}
       style={[styles.item, compact && styles.itemCompact, tight && styles.itemTight, focus.focusVisible && focusRing(theme.focus)]}
     >
-      <Ionicons name={icon} size={tabIconSize} color={color} />
+      <View>
+        <Ionicons name={icon} size={tabIconSize} color={color} />
+        {dot ? <View testID="profile-moderation-dot" style={styles.dot} /> : null}
+      </View>
       <Text numberOfLines={1} style={[styles.label, selected && styles.labelActive]}>{label}</Text>
     </Pressable>
   );
@@ -130,6 +144,7 @@ function createStyles(theme: Palette) {
     item: { minWidth: 72, alignItems: "center", justifyContent: "center", paddingHorizontal: 8, paddingVertical: tabPillPadding, gap: tabItemGap },
     itemCompact: { flexGrow: 1, flexShrink: 1, minWidth: 0, paddingHorizontal: 3 },
     itemTight: { paddingHorizontal: 1 },
+    dot: { position: "absolute", right: -3, top: -2, width: 7, height: 7, borderRadius: 4, backgroundColor: theme.primary },
     label: { color: theme.muted, fontSize: 12, lineHeight: tabLabelHeight, fontWeight: "600", textAlign: "center" },
     labelActive: { color: theme.primaryText },
   });

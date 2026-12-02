@@ -10,6 +10,7 @@ export default function TabLayout() {
       <Tabs.Screen name="friends" options={{ title: t("tabs.friends") }} />
       <Tabs.Screen name="profile" options={{ title: t("tabs.profile") }} />
       <Tabs.Screen name="../moderation" options={{ href: null }} />
+      <Tabs.Screen name="../admin-stats" options={{ href: null }} />
     </Tabs>
   );
 }

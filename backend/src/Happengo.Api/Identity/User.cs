@@ -27,5 +27,13 @@ internal sealed class User
 
     public bool IsModerator { get; set; }
 
+    public Instant? SuspendedAt { get; set; }
+
+    public Instant? SuspendedUntil { get; set; }
+
+    public string? SuspensionReason { get; set; }
+
+    public Instant? LastSeenAt { get; set; }
+
     public Instant CreatedAt { get; set; }
 }

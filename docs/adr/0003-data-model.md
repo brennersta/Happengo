@@ -31,7 +31,7 @@ Every table has a uuid primary key. Instants are `timestamptz` in UTC. Event sta
 
 **Album and Photo.** One album per event. A photo belongs to that album and records `uploader_id` and a private blob reference. The cover stays on the event, not in the album.
 
-**Report.** `reporter_id`, target (`event` or `photo`), and a fixed reason: `inappropriate_content`, `spam_scam`, `fake_misleading`, `harassment_unsafe`. No free text.
+**Report.** `reporter_id`, target (`event`, `incident`, `comment`, `photo` or `user`), and a fixed reason: `inappropriate_content`, `spam_scam`, `fake_misleading`, `harassment_unsafe`. No free text.
 
 **Reaction.** Unique `(event_id, user_id)`. Type: `loved_it`, `fun`, or `would_go_again`. The owner or `attending` may set it once `now >= start_at`. Counts are aggregates only.
 
@@ -65,4 +65,4 @@ erDiagram
 
 - Create-time strictness. `end_at` in the past is rejected. "Start now" sets `start_at` to save time. Whether any other past `start_at` is rejected is open.
 - After `cancelled`, may the user attend again before `end_at`? After `rejected`, may they request again? May anyone attend once the event has ended? If the owner retags friends later, do existing events gain new invites?
-- Report workflow for incidents is defined in [ADR 0012](0012-incidents.md): three unique reporters enter priority review and never auto-hide a report. Event and photo report visibility remains open; `VisibleTo` does not apply soft-hide ([ADR 0007](0007-privacy-enforcement.md)).
+- [ADR 0014](0014-moderation-auto-hide-dismiss-suspension.md) defines open reports, resolution, soft-hide for events, comments and photos, and account suspension. [ADR 0012](0012-incidents.md) still governs incidents.

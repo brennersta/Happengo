@@ -272,6 +272,22 @@ export interface paths {
         patch: operations["EditEvent"];
         trace?: never;
     };
+    "/v1/events/{eventId}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["UpdateEventSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/events/{eventId}/cancel": {
         parameters: {
             query?: never;
@@ -421,8 +437,24 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Report an event or incident for moderator review. */
+        /** Report visible content or a user in an event context for moderator review. */
         post: operations["CreateReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetAdminStats"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -438,6 +470,22 @@ export interface paths {
         };
         /** Get the moderator report queue, with priority targets first. */
         get: operations["GetModerationQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/moderation/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetModerationSummary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -478,6 +526,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/moderation/{target}/{id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ModerateDismissReports"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/moderation/comments/{id}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ModerateHideComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/moderation/suspended-users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSuspendedUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/moderation/users/{id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SuspendUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/moderation/users/{id}/unsuspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["UnsuspendUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{eventId}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["UploadEventPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{eventId}/photos/{photoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["DeleteEventPhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/moderation/events/{eventId}/photos/{photoId}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ModerateRemoveEventPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/events/{eventId}/attendance": {
         parameters: {
             query?: never;
@@ -489,7 +665,8 @@ export interface paths {
         put?: never;
         /** Join an event or request to attend. */
         post: operations["RequestEventAttendance"];
-        delete?: never;
+        /** Cancel the caller's own attendance. */
+        delete: operations["DeleteMyEventAttendance"];
         options?: never;
         head?: never;
         patch?: never;
@@ -612,58 +789,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/media/events/{eventId}/cover/upload-url": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["RequestEventCoverUpload"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/media/events/{eventId}/cover/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["ConfirmEventCoverUpload"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/media/events/{eventId}/cover": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["RemoveEventCover"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AdminEventStats: {
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            activeNow: number;
+            /** Format: int32 */
+            cancelled: number;
+            /** Format: int32 */
+            hidden: number;
+            createdPerDay: components["schemas"]["EventDayCount"][];
+            byTag: components["schemas"]["EventTagCount"][];
+            byVisibility: components["schemas"]["VisibilityStats"];
+            duration: components["schemas"]["DurationStats"];
+            /** Format: int32 */
+            withPhotos: number;
+            /** Format: int32 */
+            photosTotal: number;
+            /** Format: int32 */
+            photosHidden: number;
+            /** Format: int32 */
+            photosByAttendees: number;
+            /** Format: int32 */
+            photosDisabled: number;
+            /** Format: int32 */
+            commentsDisabled: number;
+        };
+        AdminStatsResponse: {
+            /** Format: date-time */
+            generatedAt: string;
+            users: components["schemas"]["UserStats"];
+            activeUsers: components["schemas"]["UserActivityStats"];
+            events: components["schemas"]["AdminEventStats"];
+            engagement: components["schemas"]["EngagementStats"];
+            incidents: components["schemas"]["IncidentStats"];
+            reports: components["schemas"]["ReportStats"];
+        };
         /** @enum {string} */
         ApprovalMode: "open" | "approval";
         AttendanceResponse: {
@@ -674,7 +839,15 @@ export interface components {
             attendingCount: number;
         };
         /** @enum {string} */
-        AttendanceStatus: "attending" | "requested" | "rejected" | "cancelled";
+        AttendanceStatus: "attending" | "requested" | "rejected" | "cancelled" | null;
+        AutoHiddenStats: {
+            /** Format: int32 */
+            events: number;
+            /** Format: int32 */
+            comments: number;
+            /** Format: int32 */
+            photos: number;
+        };
         CommentPage: {
             items: components["schemas"]["CommentResponse"][];
             nextCursor: null | string;
@@ -695,22 +868,7 @@ export interface components {
             createdAt: string;
             phase: components["schemas"]["CommentPhase"];
             canDelete: boolean;
-        };
-        CoverConfirmRequest: {
-            blobName: string;
-        };
-        CoverUploadRequest: {
-            contentType: string;
-        };
-        CoverUploadResponse: {
-            /** Format: uri */
-            uploadUrl: string;
-            blobName: string;
-            /** Format: date-time */
-            expiresAt: string;
-            headers: {
-                [key: string]: string;
-            };
+            moderationState: components["schemas"]["ModerationState"];
         };
         CreateCommentRequest: {
             body: null | string;
@@ -722,6 +880,8 @@ export interface components {
             startAt: string;
             /** Format: date-time */
             endAt: string;
+            photosEnabled?: null | boolean;
+            commentsEnabled?: null | boolean;
             timeZoneId: string;
             address: string;
             /** Format: double */
@@ -747,6 +907,19 @@ export interface components {
             /** Format: uuid */
             targetId: string;
             reason: components["schemas"]["ReportReason"];
+            shareToken?: null | string;
+            /** Format: uuid */
+            contextEventId?: null | string;
+        };
+        DurationBucket: {
+            key: string;
+            /** Format: int32 */
+            count: number;
+        };
+        DurationStats: {
+            buckets: components["schemas"]["DurationBucket"][];
+            /** Format: double */
+            medianMinutes: null | number;
         };
         EditEventRequest: {
             title: null | string;
@@ -755,6 +928,8 @@ export interface components {
             startAt: null | string;
             /** Format: date-time */
             endAt: null | string;
+            photosEnabled?: null | boolean;
+            commentsEnabled?: null | boolean;
             timeZoneId: null | string;
             address: null | string;
             /** Format: double */
@@ -764,11 +939,45 @@ export interface components {
             tags: null | components["schemas"]["EventTag"][];
             invitedFriendTags?: null | string[];
         };
+        EngagementStats: {
+            /** Format: int32 */
+            attendances: number;
+            /** Format: int32 */
+            interests: number;
+            /** Format: int32 */
+            comments: number;
+            /** Format: double */
+            avgAttendancePerEvent: number;
+            /** Format: double */
+            avgInterestPerEvent: number;
+        };
+        EventDayCount: {
+            date: string;
+            /** Format: int32 */
+            count: number;
+        };
         EventMapResponse: {
             items: components["schemas"]["EventResponse"][];
             /** Format: int32 */
             limit: number;
             truncated: boolean;
+        };
+        EventPhotoResponse: {
+            /** Format: uuid */
+            id: string;
+            url: string;
+            thumbUrl: string;
+            /** Format: int32 */
+            width: null | number;
+            /** Format: int32 */
+            height: null | number;
+            moderationState: components["schemas"]["ModerationState"];
+            /** Format: uuid */
+            uploadedByUserId: string;
+            uploadedByDisplayName: null | string;
+            canDelete: boolean;
+            /** Format: date-time */
+            uploadedAt: string;
         };
         EventResponse: {
             /** Format: uuid */
@@ -801,9 +1010,27 @@ export interface components {
             cancelledAt: null | string;
             friendsGoing: null | components["schemas"]["FriendsGoingResponse"];
             coverPhotoUrl: null | string;
+            moderationState: components["schemas"]["ModerationState"];
+            photosEnabled: boolean;
+            commentsEnabled: boolean;
+            /** Format: uuid */
+            hostUserId: null | string;
+            hostDisplayName: null | string;
+            photos: components["schemas"]["EventPhotoResponse"][];
+            /** Format: int32 */
+            photoCount: number;
+            canUploadPhotos: boolean;
+            /** Format: date-time */
+            photoUploadsClosesAt: null | string;
+            myAttendanceStatus: null | components["schemas"]["AttendanceStatus"];
         };
         /** @enum {string} */
         EventTag: "Music" | "Sports" | "Food" | "Art" | "Family" | "Tech" | "Nightlife" | "Outdoor" | "Culture" | "Education";
+        EventTagCount: {
+            tag: components["schemas"]["EventTag"];
+            /** Format: int32 */
+            count: number;
+        };
         /** @enum {string} */
         EventVisibility: "public" | "unlisted" | "friends_only";
         FriendInviteIssuedResponse: {
@@ -829,6 +1056,11 @@ export interface components {
         };
         /** @enum {string} */
         IncidentCategory: "fire" | "traffic_collision" | "other";
+        IncidentCategoryCount: {
+            category: components["schemas"]["IncidentCategory"];
+            /** Format: int32 */
+            count: number;
+        };
         IncidentResponse: {
             /** Format: uuid */
             id: string;
@@ -856,6 +1088,13 @@ export interface components {
         };
         IncidentsResponse: {
             items: components["schemas"]["IncidentResponse"][];
+        };
+        IncidentStats: {
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            activeNow: number;
+            byCategory: components["schemas"]["IncidentCategoryCount"][];
         };
         /** @enum {string} */
         IncidentVoteValue: "still_there" | "gone" | null;
@@ -889,9 +1128,47 @@ export interface components {
             latestReportedAt: string;
             reasons: components["schemas"]["ReportReason"][];
             resolved: boolean;
+            hiddenSource: null | string;
+            /** Format: int32 */
+            totalReportCount: number;
+            isHidden: boolean;
+            isClosed: boolean;
+            status: string;
+            subject: components["schemas"]["ModerationSubject"];
+            /** Format: uuid */
+            eventId: null | string;
+            eventTitle: null | string;
+            commentBody: null | string;
+            /** Format: date-time */
+            commentCreatedAt: null | string;
+            /** Format: uuid */
+            contextEventId: null | string;
+            contextEventTitle: null | string;
+            photos: components["schemas"]["EventPhotoResponse"][];
+            photo: null | components["schemas"]["EventPhotoResponse"];
+            hostDisplayName: null | string;
+            /** Format: int32 */
+            openReportCount?: number;
         };
         ModerationQueueResponse: {
             items: components["schemas"]["ModerationQueueItem"][];
+        };
+        /** @enum {string} */
+        ModerationState: "none" | "under_review" | "hidden";
+        ModerationSubject: {
+            /** Format: uuid */
+            userId: string;
+            displayName: null | string;
+            isSuspended: boolean;
+            /** Format: date-time */
+            suspendedUntil: null | string;
+            isModerator: boolean;
+        };
+        ModerationSummaryResponse: {
+            /** Format: int32 */
+            openItems: number;
+            /** Format: int32 */
+            priorityItems: number;
         };
         MyAttendanceResponse: {
             /** Format: uuid */
@@ -922,6 +1199,9 @@ export interface components {
             displayName: null | string;
             shareAttendanceWithFriends: boolean;
             isModerator: boolean;
+            isSuspended: boolean;
+            /** Format: date-time */
+            suspendedUntil: null | string;
         };
         ReplaceFriendTagsRequest: {
             tags: null | string[];
@@ -939,8 +1219,32 @@ export interface components {
             reportCount: number;
             priorityReview: boolean;
         };
+        ReportsByTarget: {
+            /** Format: int32 */
+            event: number;
+            /** Format: int32 */
+            incident: number;
+            /** Format: int32 */
+            comment: number;
+            /** Format: int32 */
+            photo: number;
+            /** Format: int32 */
+            user: number;
+        };
+        ReportStats: {
+            /** Format: int32 */
+            openItems: number;
+            /** Format: int32 */
+            priorityItems: number;
+            openByTargetType: components["schemas"]["ReportsByTarget"];
+            autoHiddenNow: components["schemas"]["AutoHiddenStats"];
+            /** Format: int32 */
+            resolved30d: number;
+            /** Format: int32 */
+            reportsFiled24h: number;
+        };
         /** @enum {string} */
-        ReportTargetType: "event" | "incident";
+        ReportTargetType: "event" | "incident" | "comment" | "photo" | "user";
         RotateShareLinkResponse: {
             /** Format: uuid */
             eventId: string;
@@ -949,11 +1253,63 @@ export interface components {
         SetInterestRequest: {
             shareToken: null | string;
         };
+        SuspendedUserResponse: {
+            /** Format: uuid */
+            userId: string;
+            displayName: null | string;
+            /** Format: date-time */
+            suspendedAt: string;
+            /** Format: date-time */
+            suspendedUntil: null | string;
+            reason: null | string;
+        };
+        SuspendUserRequest: {
+            reason: null | string;
+            /** Format: date-time */
+            until?: null | string;
+            contextTargetType?: null | components["schemas"]["ReportTargetType"];
+            /** Format: uuid */
+            contextTargetId?: null | string;
+        };
         UpdateAttendanceSharingRequest: {
             shareAttendanceWithFriends: boolean;
         };
         UpdateDisplayNameRequest: {
             displayName: null | string;
+        };
+        UpdateEventSettingsRequest: {
+            photosEnabled: boolean;
+            commentsEnabled: boolean;
+        };
+        UserActivityStats: {
+            /** Format: int32 */
+            last5m: number;
+            /** Format: int32 */
+            last15m: number;
+            /** Format: int32 */
+            last24h: number;
+            /** Format: int32 */
+            last7d: number;
+        };
+        UserStats: {
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            new7d: number;
+            /** Format: int32 */
+            new30d: number;
+            /** Format: int32 */
+            suspendedNow: number;
+            /** Format: int32 */
+            moderators: number;
+        };
+        VisibilityStats: {
+            /** Format: int32 */
+            public: number;
+            /** Format: int32 */
+            unlisted: number;
+            /** Format: int32 */
+            friendsOnly: number;
         };
         VoteIncidentRequest: {
             vote: components["schemas"]["IncidentVoteValue"];
@@ -1500,7 +1856,9 @@ export interface operations {
     };
     GetMyEvents: {
         parameters: {
-            query?: never;
+            query?: {
+                scope?: "hosting" | "participated";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1514,6 +1872,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventMapResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
             /** @description Unauthorized */
@@ -1665,6 +2032,32 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateEventSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateEventSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventResponse"];
                 };
             };
         };
@@ -2146,6 +2539,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
             /** @description Not Found */
             404: {
                 headers: {
@@ -2164,9 +2566,18 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
         };
     };
-    GetModerationQueue: {
+    GetAdminStats: {
         parameters: {
             query?: never;
             header?: never;
@@ -2181,7 +2592,96 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["AdminStatsResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetModerationQueue: {
+        parameters: {
+            query?: {
+                status?: string;
+                type?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["ModerationQueueResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetModerationSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationSummaryResponse"];
                 };
             };
             /** @description Unauthorized */
@@ -2328,6 +2828,356 @@ export interface operations {
             };
         };
     };
+    ModerateDismissReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                target: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModerationActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationActionResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ModerateHideComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModerationActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationActionResponse"];
+                };
+            };
+        };
+    };
+    GetSuspendedUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuspendedUserResponse"][];
+                };
+            };
+        };
+    };
+    SuspendUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuspendUserRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationActionResponse"];
+                };
+            };
+        };
+    };
+    UnsuspendUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModerationActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationActionResponse"];
+                };
+            };
+        };
+    };
+    UploadEventPhoto: {
+        parameters: {
+            query?: {
+                shareToken?: string;
+            };
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteEventPhoto: {
+        parameters: {
+            query?: {
+                shareToken?: string;
+            };
+            header?: never;
+            path: {
+                eventId: string;
+                photoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventResponse"];
+                };
+            };
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ModerateRemoveEventPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                photoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModerationActionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationActionResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     RequestEventAttendance: {
         parameters: {
             query?: never;
@@ -2342,6 +3192,55 @@ export interface operations {
                 "application/json": components["schemas"]["JoinEventRequest"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteMyEventAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {
@@ -2770,188 +3669,6 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    RequestEventCoverUpload: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                eventId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CoverUploadRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CoverUploadResponse"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    ConfirmEventCoverUpload: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                eventId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CoverConfirmRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EventResponse"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    RemoveEventCover: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                eventId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EventResponse"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Conflict */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -238,6 +238,16 @@ async function assertPhonePreview(page, pt, prefix) {
         }),
       });
       if (!response.ok) throw new Error(`Fixture create failed: ${response.status}`);
+      if (index === 0) {
+        const { id } = await response.json();
+        const image = await fetch("/icon-512.png").then((response) => response.blob());
+        for (let photo = 0; photo < 10; photo += 1) {
+          const form = new FormData();
+          form.append("file", image, `preview-${photo}.png`);
+          const upload = await fetch(`http://localhost:5080/v1/events/${id}/photos`, { method: "POST", body: form });
+          if (!upload.ok) throw new Error(`Preview photo fixture failed: ${upload.status}`);
+        }
+      }
     }
   }, markers);
   await page.getByTestId("tour-filters").click();
@@ -246,6 +256,8 @@ async function assertPhonePreview(page, pt, prefix) {
   await marker(markers[0]).click();
   const preview = page.getByTestId("tour-preview");
   await preview.getByText(markers[0], { exact: true }).waitFor();
+  await preview.getByText("+9", { exact: true }).waitFor();
+  assert(await preview.getByTestId("event-preview-cover").locator("img").count() === 1, "The preview exposed more than its cover.");
   const view = preview.getByRole("button", { name: pt ? "Ver evento" : "View Event", exact: true });
   await view.click({ trial: true });
   const tabBar = page.locator("[data-tab-bar]");
@@ -261,6 +273,7 @@ async function assertPhonePreview(page, pt, prefix) {
   await shot(page, `preview-${prefix}.png`);
   await marker(markers[1]).click();
   await preview.getByText(markers[1], { exact: true }).waitFor();
+  assert(await preview.getByText("+9", { exact: true }).count() === 0, "A marker without a gallery showed another event's count.");
   const background = await page.locator("canvas.maplibregl-canvas").evaluate((canvas) => {
     const box = canvas.getBoundingClientRect();
     for (let y = box.top + 75; y < box.bottom - 15; y += 20) {
@@ -414,7 +427,15 @@ async function assertSavedEventsRefresh(browser) {
       await location.getByRole("button", { name: "Test Square" }).click();
       assert(searchCenter && Math.abs(searchCenter.longitude - center.longitude) < 0.002 &&
         Math.abs(searchCenter.latitude - center.latitude) < 0.002, "Create search did not inherit the Discover camera.");
+      if (!unlisted) {
+        const chooser = page.waitForEvent("filechooser");
+        await page.getByRole("button", { name: "Add photo", exact: true }).click();
+        await (await chooser).setFiles({ name: "event-photo.png", mimeType: "image/png",
+          buffer: readFileSync(resolve(appRoot, "public/icon-512.png")) });
+        await page.getByText("Photos · 1/10", { exact: true }).waitFor();
+      }
       await page.getByRole("button", { name: "Create event", exact: true }).click();
+      if (!unlisted) await page.getByTestId("event-photo-gallery").waitFor();
       await page.getByRole("button", { name: "Share", exact: true }).waitFor();
       await page.getByRole("button", { name: "Close", exact: true }).last().click();
       await page.getByTestId("tour-tabs").waitFor();
@@ -721,7 +742,7 @@ async function captureEventDetails(browser, event) {
         await unmark.click();
         await counts(0).waitFor();
         await card.getByText("Interesse removido", { exact: true }).waitFor();
-        const cover = card.locator('img[src*="icon-512.png"]');
+        const cover = card.locator('img[src*="icon-512.png"]').first();
         await cover.waitFor();
         await cover.evaluate((node) => node.scrollIntoView({ block: "start" }));
         await shot(page, `${prefix}-cover.png`);
@@ -816,6 +837,7 @@ async function mockDetailRequests(context, appUrl, event) {
       ...event, visibility: "unlisted", attendingCount: attending ? 1 : 0,
       interestedCount: interested ? 1 : 0, isInterested: interested,
       description: null, friendsGoing: null, coverPhotoUrl: `${appUrl}/icon-512.png`,
+      photos: [], photoCount: 0, canUploadPhotos: false,
     });
     if (path === `/v1${liveEventPath}`) return respond({}, 404);
     const queryToken = url.searchParams.get("shareToken") === unlistedToken;
@@ -850,6 +872,166 @@ async function shot(page, name) {
   if (!screenshotDir) return;
   mkdirSync(screenshotDir, { recursive: true });
   await page.screenshot({ path: resolve(screenshotDir, name) });
+}
+
+async function assertPhotoPicker(page, width, pt, suffix) {
+  const title = page.getByText(pt ? "Fotos · 0/10" : "Photos · 0/10", { exact: true });
+  await title.waitFor();
+  await title.scrollIntoViewIfNeeded();
+  await shot(page, `photo-picker-empty-${suffix}.png`);
+  const add = page.getByRole("button", { name: pt ? "Adicionar foto" : "Add photo", exact: true });
+  const image = readFileSync(resolve(appRoot, "public/icon-512.png"));
+  const grid = page.getByTestId("event-photo-grid");
+  const tiles = grid.getByTestId("event-photo-tile");
+  for (const [amount, total] of [[4, 4], [6, 10]]) {
+    const chooser = page.waitForEvent("filechooser");
+    await add.click();
+    await (await chooser).setFiles(Array.from({ length: amount }, (_, item) => ({
+      name: `fixture-${item}.png`, mimeType: "image/png", buffer: image,
+    })));
+    await page.getByText(pt ? `Fotos · ${total}/10` : `Photos · ${total}/10`, { exact: true }).waitFor();
+    assert(await tiles.count() === total, "Photo picker count did not match selected files.");
+    const cells = await tiles.evaluateAll((elements) => elements.map((node) => {
+      const { x, y, width, height } = node.getBoundingClientRect();
+      return { x, y, width, height };
+    }));
+    const firstRow = cells.filter((cell) => Math.abs(cell.y - cells[0].y) <= 1);
+    assert(firstRow.length === Math.min(total, width >= 480 ? 5 : 3), `Wrong photo picker layout at ${width}px.`);
+    assert(cells.every((cell) => cell.width >= 72 && cell.height >= 72), `A photo tile is under 72px at ${suffix}: ${JSON.stringify(cells)}`);
+    const remove = grid.getByRole("button", { name: pt ? "Excluir foto" : "Delete photo", exact: true }).first();
+    const removeBox = await remove.boundingBox();
+    assert(removeBox.width >= 44 && removeBox.height >= 44, "Photo removal target is too small.");
+    await shot(page, `photo-picker-${total}-${suffix}.png`);
+  }
+  assert(await add.count() === 0 || await add.isDisabled(), "Photo picker allows adding at 10/10.");
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Photo picker overflows.");
+}
+
+async function captureModerationMetrics(browser) {
+  for (const [width, height] of [[1440, 900], [390, 844], [360, 800], [320, 740]]) {
+    for (const colorScheme of ["light", "dark"]) {
+      for (const locale of width === 390 || width === 320 ? ["pt-BR", "en"] : ["pt-BR"]) {
+        const pt = locale === "pt-BR";
+        const context = await browser.newContext({ viewport: { width, height }, colorScheme, isMobile: width < 500, hasTouch: width < 500 });
+        try {
+          await context.addInitScript(({ locale }) => {
+            localStorage.setItem("happengo.locale", locale);
+            localStorage.setItem("happengo.discover-tour", "seen");
+          }, { locale });
+          const page = await context.newPage();
+          await prepare(page);
+          const suffix = `${width}-${colorScheme}-${locale}`;
+          const noOverflow = async (label) => {
+            assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${label} overflows at ${suffix}`);
+          };
+
+          await page.goto(`${base}/admin-stats?demoRole=moderator`, { waitUntil: "domcontentloaded" });
+          const online = page.getByTestId("stats-online");
+          await online.getByText("7", { exact: true }).waitFor();
+          assert(await page.getByTestId("admin-day-bar").count() === 30, "Expected 30 Tallinn day bars.");
+          await page.getByText("≤15m", { exact: true }).waitFor();
+          await page.getByText(">6h", { exact: true }).waitFor();
+          await page.getByText(pt ? "Denúncias em aberto por tipo" : "Open reports by target type", { exact: true }).waitFor();
+          assert(await page.getByTestId("tour-tabs").count() === 0, "Admin stats showed the tab bar.");
+          await noOverflow("Admin stats");
+          await shot(page, `admin-stats-${suffix}.png`);
+
+          await page.goto(`${base}/moderation`, { waitUntil: "domcontentloaded" });
+          await page.getByText("This comment is awaiting review.", { exact: true }).waitFor();
+          await page.getByText(pt ? "Ocultado automaticamente" : "Auto-hidden", { exact: true }).first().waitFor();
+          assert(await page.getByTestId("tour-tabs").count() === 0, "Moderation showed the tab bar.");
+          const reportedEvent = page.getByTestId("moderation-card-event-demo-event-1");
+          const dismissLabel = pt ? "Dispensar denúncias" : "Dismiss reports";
+          const dismiss = reportedEvent.getByRole("button", { name: dismissLabel, exact: true });
+          assert(await dismiss.isDisabled(), "Moderation submitted without a reason.");
+          assert((await dismiss.boundingBox()).height >= 44, "Moderation action target is too small.");
+          await noOverflow("Moderation");
+          await shot(page, `moderation-open-${suffix}.png`);
+          const exerciseDismissal = width === 1440 && colorScheme === "light";
+          if (exerciseDismissal) {
+            await reportedEvent.getByRole("textbox", { name: new RegExp(`^${dismissLabel}`) }).fill("Reviewed");
+            await dismiss.click();
+            await reportedEvent.waitFor({ state: "hidden" });
+          }
+          const resolved = page.getByRole("button", { name: pt ? "Resolvidas" : "Resolved", exact: true });
+          await resolved.click();
+          if (exerciseDismissal) {
+            await reportedEvent.waitFor();
+            assert(await reportedEvent.getByText(pt ? "Ocultado automaticamente" : "Auto-hidden", { exact: true }).count() === 0,
+              "Dismissal did not restore the reported event.");
+          }
+          await shot(page, `moderation-resolved-${suffix}.png`);
+
+          await page.goto(`${base}/my-events`, { waitUntil: "domcontentloaded" });
+          const hosted = page.getByRole("tab", { name: pt ? "Criados" : "Created", exact: true });
+          const participated = page.getByRole("tab", { name: pt ? "Participei" : "Participated", exact: true });
+          await hosted.waitFor();
+          assert(await hosted.getAttribute("aria-selected") === "true", "Created is not selected by default.");
+          assert((await hosted.boundingBox()).height >= 44 && (await participated.boundingBox()).height >= 44, "My Events segments are too small.");
+          await page.getByText("Hosted photo recap", { exact: true }).waitFor();
+          await shot(page, `my-events-created-${suffix}.png`);
+          await participated.click();
+          await page.getByText("Harbour photo recap", { exact: true }).waitFor();
+          assert(await page.getByText("Hosted photo recap", { exact: true }).count() === 0, "Participated showed a hosted-only event.");
+          await noOverflow("My Events");
+          await shot(page, `my-events-participated-${suffix}.png`);
+          await page.getByText("Harbour photo recap", { exact: true }).click();
+          await page.getByTestId("event-photo-gallery").waitFor();
+          await page.getByRole("button", { name: pt ? /Adicionar fotos/ : /Add photos/ }).waitFor();
+
+          await page.goto(`${base}${liveEventPath}?demoRole=stranger`, { waitUntil: "domcontentloaded" });
+          const gallery = page.getByTestId("event-photo-gallery");
+          await gallery.waitFor();
+          assert(await page.getByRole("button", { name: pt ? /Adicionar fotos/ : /Add photos/ }).count() === 0, "A stranger can add photos.");
+          await noOverflow("Gallery");
+          await shot(page, `event-gallery-${suffix}.png`);
+          const galleryTrigger = width >= 768 ? (pt ? "Abrir galeria de fotos" : "Open photo gallery") : (pt ? "1 de 10" : "1 of 10");
+          await gallery.getByRole("button", { name: galleryTrigger, exact: true }).first().click();
+          const lightbox = page.getByTestId("event-photo-lightbox");
+          await lightbox.getByRole("button", { name: pt ? "Denunciar foto" : "Report photo", exact: true }).waitFor();
+          await lightbox.getByRole("button", { name: pt ? "Próxima" : "Next", exact: true }).click();
+          await lightbox.getByText(pt ? "2 de 10" : "2 of 10", { exact: true }).waitFor();
+          await lightbox.getByRole("button", { name: pt ? "10 de 10" : "10 of 10", exact: true }).click();
+          await lightbox.getByText(pt ? "10 de 10" : "10 of 10", { exact: true }).waitFor();
+          await shot(page, `event-lightbox-${suffix}.png`);
+          await page.keyboard.press("Escape");
+          await lightbox.waitFor({ state: "hidden" });
+
+          if (width === 390 && locale === "en" && colorScheme === "light") {
+            const recap = "/events/demo-past-attended";
+            for (const [role, shouldUpload] of [["host", true], ["attending", true], ["interested", false], ["stranger", false], ["signed-out", false]]) {
+              // The live public event stays readable for every demo role, and the recap is readable for attendees.
+              const target = shouldUpload ? recap : liveEventPath;
+              await page.goto(`${base}${target}?demoRole=${role}`, { waitUntil: "domcontentloaded" });
+              await page.getByTestId("event-photo-gallery").waitFor();
+              const add = page.getByRole("button", { name: /Add photos/ });
+              if (shouldUpload) await add.waitFor();
+              else assert(await add.count() === 0, `Add photos was visible for ${role}.`);
+              await shot(page, `photo-role-${role}.png`);
+            }
+            await page.goto(`${base}${recap}?demoRole=attending&demoClock=after`, { waitUntil: "domcontentloaded" });
+            await page.getByTestId("event-photo-gallery").waitFor();
+            assert(await page.getByRole("button", { name: /Add photos/ }).count() === 0, "The upload window stayed open.");
+          }
+
+          await page.goto(`${base}/admin-stats?demoRole=stranger`, { waitUntil: "domcontentloaded" });
+          await page.getByText(pt ? /modera/ : /moderator/i).last().waitFor();
+          assert(await page.getByTestId("stats-online").count() === 0, "A non-moderator can see admin data.");
+
+          if (colorScheme === "light") {
+            await page.goto(`${base}/events/create?demoRole=host`, { waitUntil: "domcontentloaded" });
+            await assertPhotoPicker(page, width, pt, suffix);
+          }
+
+          await page.goto(`${base}/profile?demoRole=host&demoSuspended=1`, { waitUntil: "domcontentloaded" });
+          await page.getByText(pt ? /Sua conta está suspensa/ : /Your account is suspended/).waitFor();
+          await shot(page, `suspended-profile-${suffix}.png`);
+        } finally {
+          await context.close();
+        }
+      }
+    }
+  }
 }
 
 async function run() {
@@ -945,6 +1127,7 @@ async function run() {
     await assertSavedEventsRefresh(browser);
     await captureTourShots(browser);
     await captureEventDetails(browser, detailFixture);
+    await captureModerationMetrics(browser);
   } catch (error) {
     if (screenshotDir) await page.screenshot({ path: resolve(screenshotDir, "discover-e2e-failure.png") }).catch(() => {});
     throw error;

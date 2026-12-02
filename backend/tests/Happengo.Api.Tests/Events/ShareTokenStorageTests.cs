@@ -133,11 +133,11 @@ public sealed class ShareTokenStorageTests(ApiFactory factory) : IntegrationTest
                 Assert.False(db.Database.HasPendingModelChanges());
 
                 var now = Instant.FromUtc(2026, 11, 16, 13, 30);
-                var found = await db.Events.VisibleByShareToken(token, now).SingleAsync();
+                var found = await db.Events.VisibleByShareToken(db, token, now).SingleAsync();
                 Assert.Equal(eventId, found.Id);
                 Assert.Equal(ShareToken.Hash(token), found.ShareTokenHash);
 
-                var sql = db.Events.VisibleByShareToken(token, now).ToQueryString();
+                var sql = db.Events.VisibleByShareToken(db, token, now).ToQueryString();
                 Assert.Contains("share_token_hash", sql, StringComparison.Ordinal);
             }
 

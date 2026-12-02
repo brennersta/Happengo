@@ -7,6 +7,7 @@ import { fetchClient } from "@/api/client";
 
 let mockRoute: { id: string; shareToken?: string };
 jest.mock("expo-router", () => ({
+  usePreventRemove: jest.fn(),
   useRouter: () => ({ back: jest.fn(), replace: jest.fn() }),
   usePathname: () => "/events/example",
   useLocalSearchParams: () => mockRoute,

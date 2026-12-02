@@ -1,3 +1,5 @@
+import { SuspendedBanner, useSuspension } from "@/auth/SuspendedBanner";
+import { problemCode, problemMessageKey } from "@/api/problemCopy";
 import { useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -93,8 +95,12 @@ function CreateIncidentForm() {
     }
   }
 
+  const suspension = useSuspension();
+  const [apiError, setApiError] = useState<string>();
+
   async function submit() {
     setError(null);
+    setApiError(undefined);
     const cleanDescription = description.trim();
     if (!cleanDescription || cleanDescription.length > 500) { setError("description"); return; }
     if (!location || !address.trim()) { setError("location"); return; }
@@ -111,7 +117,8 @@ function CreateIncidentForm() {
       } });
       if (result.response.status === 401 && !demo) return;
       if (result.error || !result.data) {
-        setError(result.response.status === 429 ? "limit" : "save");
+        if (problemCode(result.error, "") === "account_suspended") setApiError("account_suspended");
+        else setError(result.response.status === 429 ? "limit" : "save");
         return;
       }
       await queryClient.invalidateQueries({ queryKey: ["discover-incidents"] });
@@ -160,7 +167,9 @@ function CreateIncidentForm() {
         <View style={styles.map}><Map center={TALLINN} zoom={11} styleUrl={mapStyleUrl()} focus={focus} markers={location ? [{ id: "incident-draft", title: t(`incidents.categories.${category}`), coordinate: location, kind: "incident", incidentCategory: category }] : []} onMapPress={(next) => void chooseMapLocation(next)} /></View>
         {error ? <Text accessibilityRole="alert" style={styles.error}>{t(`incidents.errors.${error}`)}</Text> : null}
         {error === "signIn" ? <SignInButton onSignedIn={() => setError(null)} /> : null}
-        <GradientButton label={t("incidents.submit")} busy={saving || resolvingAddress} disabled={saving || resolvingAddress} onPress={() => void submit()} />
+        <SuspendedBanner suspension={suspension} />
+        {apiError ? <Text accessibilityRole="alert" style={styles.error}>{t(problemMessageKey(apiError, "incidents.save"))}</Text> : null}
+        <GradientButton label={t("incidents.submit")} busy={saving || resolvingAddress} disabled={saving || resolvingAddress || Boolean(suspension)} onPress={() => void submit()} />
       </View>
     </ScrollView>
   </KeyboardAvoidingView>;
