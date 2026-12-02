@@ -1,3 +1,4 @@
+import { demoModerationAction, demoModerationQueue, demoModerationSummary } from "./moderation";
 import { http, HttpResponse } from "msw";
 import { getDemoProfile, updateDemoAttendanceSharing, updateDemoDisplayName } from "./profile";
 import {
@@ -49,12 +50,13 @@ export const handlers = [
     const body = await request.json() as { targetType: string; targetId: string; reason: string };
     return HttpResponse.json({ ...body, createdAt: new Date().toISOString(), reportCount: 1, priorityReview: false }, { status: 201 });
   }),
-  http.get("/v1/moderation/queue", () => HttpResponse.json({ items: [
-    { targetType: "event", targetId: "demo-event-1", title: "Harbour choir", category: null, description: "A short harbour rehearsal, open to anyone nearby.", address: "Tallinn, Estonia", reportCount: 3, priorityReview: true, latestReportedAt: new Date().toISOString(), reasons: ["spam_scam", "fake_misleading"], resolved: false },
-    { targetType: "incident", targetId: "demo-incident-1", title: null, category: "fire", description: "Smoke visible above the industrial area.", address: "Tallinn, Estonia", reportCount: 1, priorityReview: false, latestReportedAt: new Date().toISOString(), reasons: ["inappropriate_content"], resolved: false },
-  ] })),
-  http.post("/v1/moderation/incidents/:id/close", ({ params }) => HttpResponse.json({ targetType: "incident", targetId: params.id, action: "close_incident", reason: "Demo action", at: new Date().toISOString() })),
-  http.post("/v1/moderation/events/:id/hide", ({ params }) => HttpResponse.json({ targetType: "event", targetId: params.id, action: "hide_event", reason: "Demo action", at: new Date().toISOString() })),
+  http.get("/v1/moderation/queue", ({ request }) => HttpResponse.json(demoModerationQueue(new URL(request.url).searchParams))),
+  http.get("/v1/moderation/summary", () => HttpResponse.json(demoModerationSummary())),
+  http.post("/v1/moderation/:target/:id/:action", async ({ params, request }) => {
+    const body = await request.json() as { reason?: string };
+    const data = demoModerationAction(String(params.id), String(params.action), body.reason);
+    return data ? HttpResponse.json(data) : HttpResponse.json({}, { status: 409 });
+  }),
   http.get("/v1/incidents", ({ request }) => HttpResponse.json({ items: listDemoIncidents(new URL(request.url).searchParams.get("bbox")) })),
   http.post("/v1/incidents", async ({ request }) => {
     const result = createDemoIncident(await request.json() as CreateIncident);

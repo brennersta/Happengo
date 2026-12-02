@@ -1,3 +1,4 @@
+import { demoModerationAction, demoModerationQueue, demoModerationSummary } from "./moderation";
 import {
   acceptDemoInvite,
   createDemoInvite,
@@ -53,14 +54,14 @@ export async function enableFetchMocks(): Promise<void> {
       const body = await request.json() as { targetType?: string; targetId?: string; reason?: string };
       return Response.json({ targetType: body.targetType, targetId: body.targetId, reason: body.reason, createdAt: new Date().toISOString(), reportCount: 1, priorityReview: false }, { status: 201 });
     }
-    if (request.method === "GET" && path === "/v1/moderation/queue") return Response.json({ items: [
-      { targetType: "event", targetId: "demo-event-1", title: "Harbour choir", category: null, description: "A short harbour rehearsal, open to anyone nearby.", address: "Tallinn, Estonia", reportCount: 3, priorityReview: true, latestReportedAt: new Date().toISOString(), reasons: ["spam_scam", "fake_misleading"], resolved: false },
-      { targetType: "incident", targetId: "demo-incident-1", title: null, category: "fire", description: "Smoke visible above the industrial area.", address: "Tallinn, Estonia", reportCount: 1, priorityReview: false, latestReportedAt: new Date().toISOString(), reasons: ["inappropriate_content"], resolved: false },
-    ] });
-    const modIncident = path.match(/\/v1\/moderation\/incidents\/([^/]+)\/close$/);
-    if (request.method === "POST" && modIncident?.[1]) return Response.json({ targetType: "incident", targetId: modIncident[1], action: "close_incident", reason: "Demo action", at: new Date().toISOString() });
-    const modEvent = path.match(/\/v1\/moderation\/events\/([^/]+)\/hide$/);
-    if (request.method === "POST" && modEvent?.[1]) return Response.json({ targetType: "event", targetId: modEvent[1], action: "hide_event", reason: "Demo action", at: new Date().toISOString() });
+    if (request.method === "GET" && path === "/v1/moderation/queue") return Response.json(demoModerationQueue(url.searchParams));
+    if (request.method === "GET" && path === "/v1/moderation/summary") return Response.json(demoModerationSummary());
+    const moderation = path.match(/\/v1\/moderation\/(events|incidents)\/([^/]+)\/(close|hide|dismiss)$/);
+    if (request.method === "POST" && moderation) {
+      const body = await request.json() as { reason?: string };
+      const data = demoModerationAction(moderation[2]!, moderation[3]!, body.reason);
+      return data ? Response.json(data) : problem(409);
+    }
 
     const incidentVote = path.match(/\/v1\/incidents\/([^/]+)\/vote$/);
     if (request.method === "POST" && incidentVote?.[1]) {

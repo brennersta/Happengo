@@ -22,6 +22,7 @@ export function exampleEvent(center: LngLat, now: number, title: string, address
     attendingCount: 0,
     interestedCount: 0,
     isInterested: false,
+    moderationState: "none",
     isOwner: false,
     invitedFriendTags: null,
     cancelledAt: null,

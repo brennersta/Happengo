@@ -1,3 +1,4 @@
+using Happengo.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using NodaTime;
@@ -7,7 +8,7 @@ namespace Happengo.Api.Moderation;
 internal sealed class ModerationAction
 {
     public Guid Id { get; set; }
-    public Guid ActorUserId { get; set; }
+    public Guid? ActorUserId { get; set; }
     public string TargetType { get; set; } = "";
     public Guid TargetId { get; set; }
     public string Action { get; set; } = "";
@@ -22,7 +23,8 @@ internal sealed class ModerationActionConfiguration : IEntityTypeConfiguration<M
         builder.ToTable("moderation_actions", table =>
         {
             table.HasCheckConstraint("ck_moderation_actions_target_type", "target_type IN ('event', 'incident')");
-            table.HasCheckConstraint("ck_moderation_actions_action", "action IN ('hide_event', 'close_incident')");
+            table.HasCheckConstraint("ck_moderation_actions_action", "action IN ('hide_event', 'close_incident', 'auto_hide_event', 'dismiss_reports', 'restore_event')");
+            table.HasCheckConstraint("ck_moderation_actions_actor", "actor_user_id IS NOT NULL OR left(action, 5) = 'auto_'");
             table.HasCheckConstraint("ck_moderation_actions_reason", "char_length(reason) BETWEEN 1 AND 500");
         });
         builder.HasKey(row => row.Id);
@@ -32,4 +34,19 @@ internal sealed class ModerationActionConfiguration : IEntityTypeConfiguration<M
         builder.Property(row => row.Reason).HasMaxLength(500).IsRequired();
         builder.HasIndex(row => new { row.TargetType, row.TargetId, row.At });
     }
+}
+
+public static class ModerationAudit
+{
+    public static void Record(HappengoDbContext db, Guid? actor, string targetType, Guid targetId, string action, string reason, Instant at) =>
+        db.ModerationActions.Add(new ModerationAction
+        {
+            Id = Guid.NewGuid(),
+            ActorUserId = actor,
+            TargetType = targetType,
+            TargetId = targetId,
+            Action = action,
+            Reason = reason,
+            At = at,
+        });
 }

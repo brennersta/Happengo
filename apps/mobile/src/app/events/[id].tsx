@@ -228,6 +228,11 @@ export default function EventDetailScreen() {
               <Text style={styles.backText}>‹ {t("eventDetail.back")}</Text>
             </Pressable>
           )}
+          {event.moderationState === "under_review" || event.moderationState === "hidden" ? (
+            <View accessibilityRole="alert" style={styles.cancelledBanner}>
+              <Text style={styles.cancelledBannerText}>{t(`eventDetail.moderation.${event.moderationState}`)}</Text>
+            </View>
+          ) : null}
           {event.cancelledAt ? (
             <View accessibilityRole="alert" style={styles.cancelledBanner}>
               <Text style={styles.cancelledBannerText}>{t("eventDetail.cancelledBanner")}</Text>

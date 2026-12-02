@@ -23,7 +23,10 @@ export function ReportAction({ targetType, targetId, signedIn, hideWhenSignedOut
     onSuccess: async () => {
       setOpen(false);
       setSubmitted(true);
-      await queryClient.invalidateQueries({ queryKey: ["moderation-queue"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["moderation-queue"] }),
+        queryClient.invalidateQueries({ queryKey: ["moderation-summary"] }),
+      ]);
     },
   });
   if (!signedIn) return hideWhenSignedOut ? null : <InlineSignIn message={t("reports.signIn")} queryKeys={[[targetType, targetId]]} />;

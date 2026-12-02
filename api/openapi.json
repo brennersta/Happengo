@@ -1553,6 +1553,32 @@
         ],
         "summary": "Get the moderator report queue, with priority targets first.",
         "operationId": "GetModerationQueue",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "open"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -1560,6 +1586,46 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ModerationQueueResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/moderation/summary": {
+      "get": {
+        "tags": [
+          "Moderation"
+        ],
+        "operationId": "GetModerationSummary",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationSummaryResponse"
                 }
               }
             }
@@ -1675,6 +1741,95 @@
         ],
         "operationId": "ModerateHideEvent",
         "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModerationActionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModerationActionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/moderation/{target}/{id}/dismiss": {
+      "post": {
+        "tags": [
+          "Moderation"
+        ],
+        "operationId": "ModerateDismissReports",
+        "parameters": [
+          {
+            "name": "target",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "id",
             "in": "path",
@@ -3058,7 +3213,8 @@
           "invitedFriendTags",
           "cancelledAt",
           "friendsGoing",
-          "coverPhotoUrl"
+          "coverPhotoUrl",
+          "moderationState"
         ],
         "type": "object",
         "properties": {
@@ -3163,6 +3319,9 @@
               "null",
               "string"
             ]
+          },
+          "moderationState": {
+            "$ref": "#/components/schemas/ModerationState"
           }
         }
       },
@@ -3461,7 +3620,9 @@
           "priorityReview",
           "latestReportedAt",
           "reasons",
-          "resolved"
+          "resolved",
+          "hiddenSource",
+          "totalReportCount"
         ],
         "type": "object",
         "properties": {
@@ -3519,6 +3680,16 @@
           },
           "resolved": {
             "type": "boolean"
+          },
+          "hiddenSource": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "totalReportCount": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -3533,6 +3704,31 @@
             "items": {
               "$ref": "#/components/schemas/ModerationQueueItem"
             }
+          }
+        }
+      },
+      "ModerationState": {
+        "enum": [
+          "none",
+          "under_review",
+          "hidden"
+        ],
+        "type": "string"
+      },
+      "ModerationSummaryResponse": {
+        "required": [
+          "openItems",
+          "priorityItems"
+        ],
+        "type": "object",
+        "properties": {
+          "openItems": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "priorityItems": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

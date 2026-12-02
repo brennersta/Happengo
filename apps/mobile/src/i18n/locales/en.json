@@ -77,6 +77,21 @@
     }
   },
   "moderation": {
+    "priorityLabel": "Moderation, {count, plural, one {# item needs} other {# items need}} priority review",
+    "summary": "{openItems} open, {priorityItems} priority",
+    "status": {
+      "open": "Open",
+      "resolved": "Resolved"
+    },
+    "filter": {
+      "all": "All",
+      "event": "Events",
+      "incident": "Incidents"
+    },
+    "autoHidden": "Auto-hidden",
+    "dismiss": "Dismiss reports",
+    "restore": "Restore",
+    "confirmHide": "Confirm hide",
     "title": "Moderation",
     "loading": "Loading review queue…",
     "error": "Could not load the review queue.",
@@ -284,6 +299,25 @@
     }
   },
   "eventDetail": {
+    "moderation": {
+    "priorityLabel": "Moderation, {count, plural, one {# item needs} other {# items need}} priority review",
+    "summary": "{openItems} open, {priorityItems} priority",
+    "status": {
+      "open": "Open",
+      "resolved": "Resolved"
+    },
+    "filter": {
+      "all": "All",
+      "event": "Events",
+      "incident": "Incidents"
+    },
+    "autoHidden": "Auto-hidden",
+    "dismiss": "Dismiss reports",
+    "restore": "Restore",
+    "confirmHide": "Confirm hide",
+      "under_review": "This event is hidden while moderators review reports",
+      "hidden": "This event was hidden by moderators"
+    },
     "title": "Event details",
     "back": "Back",
     "share": "Share",

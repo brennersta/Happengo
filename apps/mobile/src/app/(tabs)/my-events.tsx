@@ -111,6 +111,9 @@ export default function MyEventsScreen() {
                       {cancelled ? <Text style={styles.cancelledBadge}>{t("myEvents.cancelled")}</Text> : null}
                       {ended ? <Text style={styles.ended}>{t("myEvents.ended")}</Text> : null}
                     </View>
+                    {item.moderationState === "under_review" || item.moderationState === "hidden" ? (
+                      <Text style={styles.cancelledBadge}>{t(`eventDetail.moderation.${item.moderationState}`)}</Text>
+                    ) : null}
                     {item.description ? <Text numberOfLines={2} style={styles.description}>{item.description}</Text> : null}
                     <Text style={styles.meta}>{address ?? t("discover.addressUnavailable")}</Text>
                     <Text style={styles.meta}>{formatEventTime(item, t("localeCode"))}</Text>

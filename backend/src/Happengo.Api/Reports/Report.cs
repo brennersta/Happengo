@@ -10,6 +10,9 @@ internal sealed class Report
     public ReportTargetType TargetType { get; set; }
     public Guid TargetId { get; set; }
     public ReportReason Reason { get; set; }
+    public Instant? ResolvedAt { get; set; }
+    public string? Resolution { get; set; }
+    public Guid? ResolvedBy { get; set; }
     public Instant CreatedAt { get; set; }
 }
 

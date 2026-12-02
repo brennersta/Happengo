@@ -6,6 +6,7 @@ using Happengo.Api.Incidents;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
+using Happengo.Api.Moderation;
 
 namespace Happengo.Api.Reports;
 
@@ -69,9 +70,7 @@ internal static class ReportRoutes
         if (await db.Reports.CountAsync(row => row.ReporterUserId == reporterId && row.CreatedAt >= cutoff, cancellationToken) >= dailyLimit)
             return Problems.ReportRateLimited();
 
-        var lockKey = $"report-target:{ReportConfiguration.TargetTypeToStored(request.TargetType)}:{request.TargetId:N}";
-        await db.Database.ExecuteSqlInterpolatedAsync(
-            $"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))", cancellationToken);
+        await ReportAccess.LockTargetAsync(db, request.TargetType, request.TargetId, cancellationToken);
         if (await db.Reports.AnyAsync(row => row.ReporterUserId == reporterId
             && row.TargetType == request.TargetType && row.TargetId == request.TargetId, cancellationToken))
             return Problems.ReportConflict();
@@ -86,7 +85,16 @@ internal static class ReportRoutes
             CreatedAt = now,
         });
         await db.SaveChangesAsync(cancellationToken);
-        var reportCount = await db.Reports.CountAsync(row => row.TargetType == request.TargetType && row.TargetId == request.TargetId, cancellationToken);
+        var reportCount = await db.Reports.CountAsync(row => row.TargetType == request.TargetType && row.TargetId == request.TargetId && row.ResolvedAt == null, cancellationToken);
+        if (request.TargetType == ReportTargetType.Event && reportCount >= ReportAccess.PriorityThreshold)
+        {
+            const string reason = "Auto-hidden after 3 reports";
+            if (await EventAccess.HideAsync(db, request.TargetId, now, reason, cancellationToken, automatic: true))
+            {
+                ModerationAudit.Record(db, null, "event", request.TargetId, "auto_hide_event", reason, now);
+                await db.SaveChangesAsync(cancellationToken);
+            }
+        }
         await transaction.CommitAsync(cancellationToken);
         var response = new ReportResponse(request.TargetType, request.TargetId, request.Reason, now.ToDateTimeOffset(), reportCount, reportCount >= ReportAccess.PriorityThreshold);
         return TypedResults.Created((string?)null, response);

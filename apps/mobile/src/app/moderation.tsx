@@ -1,27 +1,19 @@
-import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { moderationSummaryQuery } from "@/reports/moderationSummaryQuery";
+import { useState } from "react";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useScreenActive } from "@/navigation/useScreenActive";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { myProfileQuery } from "@/auth/myProfileQuery";
 import { fetchClient } from "@/api/client";
 import { useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
 import { MapPopup, usePopupSheet } from "@/navigation/MapPopup";
 import { GradientButton } from "@/theme/ui";
 
-type QueueItem = {
-  targetType: "event" | "incident";
-  targetId: string;
-  title: string | null;
-  category: "fire" | "traffic_collision" | "other" | null;
-  description: string | null;
-  address: string | null;
-  reportCount: number;
-  priorityReview: boolean;
-  reasons: ("inappropriate_content" | "spam_scam" | "fake_misleading" | "harassment_unsafe")[];
-  resolved: boolean;
-};
+type QueueStatus = "open" | "resolved";
+type QueueFilter = "all" | "event" | "incident";
 
 export default function ModerationScreen() {
   const active = useScreenActive((path) => path === "/moderation");
@@ -31,44 +23,57 @@ export default function ModerationScreen() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [reasons, setReasons] = useState<Record<string, string>>({});
-  const [isModerator, setIsModerator] = useState(false);
-  const [sessionReady, setSessionReady] = useState(false);
-  useEffect(() => {
-    let active = true;
-    void fetchClient.GET("/v1/me").then(({ data }) => {
-      if (active) {
-        setIsModerator(Boolean((data as unknown as { isModerator?: boolean } | undefined)?.isModerator));
-        setSessionReady(true);
-      }
-    }).catch(() => { if (active) setSessionReady(true); });
-    return () => { active = false; };
-  }, []);
+  const [status, setStatus] = useState<QueueStatus>("open");
+  const [type, setType] = useState<QueueFilter>("all");
+  const profile = useQuery({ ...myProfileQuery, enabled: active });
+  const isModerator = profile.data?.isModerator === true;
+  const summary = useQuery({ ...moderationSummaryQuery, enabled: active && isModerator });
   const queue = useQuery({
-    queryKey: ["moderation-queue"],
-    enabled: sessionReady && isModerator,
+    queryKey: ["moderation-queue", status, type],
+    enabled: active && isModerator,
     queryFn: async () => {
-      const { data, error } = await fetchClient.GET("/v1/moderation/queue" as never, {} as never);
-      if (error || !data) throw new Error("queue-load");
-      return (data as unknown as { items: QueueItem[] }).items;
+      const { data } = await fetchClient.GET("/v1/moderation/queue", {
+        params: { query: { status, type: type === "all" ? undefined : type } },
+      });
+      if (!data) throw new Error("queue-load");
+      return data.items;
     },
   });
   const action = useMutation({
-    mutationFn: async ({ item, kind }: { item: QueueItem; kind: "close" | "hide" }) => {
-      const path = kind === "close" ? "/v1/moderation/incidents/{id}/close" : "/v1/moderation/events/{id}/hide";
-      const { data, error } = await fetchClient.POST(path as never, {
-        params: { path: { id: item.targetId } },
-        body: { reason: reasons[item.targetId]?.trim() },
-      } as never);
-      if (error || !data) throw new Error("moderation-action");
+    mutationFn: async ({ id, target, kind, reason }: { id: string; target: "event" | "incident"; kind: "close" | "hide" | "dismiss"; reason: string }) => {
+      const body = { reason };
+      const result = kind === "dismiss"
+        ? await fetchClient.POST("/v1/moderation/{target}/{id}/dismiss", {
+          params: { path: { target: target === "event" ? "events" : "incidents", id } }, body,
+        })
+        : await fetchClient.POST(kind === "close" ? "/v1/moderation/incidents/{id}/close" : "/v1/moderation/events/{id}/hide",
+          { params: { path: { id } }, body });
+      if (!result.data) throw new Error("moderation-action");
     },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["moderation-queue"] });
+    onSuccess: async (_, action) => {
+      await Promise.all(["moderation-queue", "moderation-summary", "my-profile", "admin-stats",
+        "event", "discover-events", "my-events", "discover-incidents", "incident"].map((key) =>
+        queryClient.invalidateQueries({ queryKey: [key] })));
+      setReasons((values) => {
+        const updated = { ...values };
+        delete updated[`${action.target}:${action.id}:${action.kind}`];
+        return updated;
+      });
     },
   });
   if (!active) return null;
-  return <MapPopup reserveTabSpace={false}><ScrollView contentContainerStyle={styles.content} style={styles.screen}>
+  return <MapPopup reserveTabSpace={false}><KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}><ScrollView contentContainerStyle={styles.content} style={styles.screen}>
     {sheet ? null : <Pressable accessibilityRole="button" onPress={() => router.back()}><Text style={styles.back}>‹ {t("eventDetail.back")}</Text></Pressable>}
     <Text style={styles.title}>{t("moderation.title")}</Text>
+    {isModerator ? <>
+      {summary.data ? <Text style={styles.meta}>{t("moderation.summary", summary.data)}</Text> : null}
+      <View style={styles.controls}>
+        {(["open", "resolved"] as const).map((value) => <GradientButton key={value} label={t(`moderation.status.${value}`)} disabled={value === status} onPress={() => setStatus(value)} />)}
+      </View>
+      <View style={styles.controls}>
+        {(["all", "event", "incident"] as const).map((value) => <GradientButton key={value} label={t(`moderation.filter.${value}`)} disabled={value === type} onPress={() => setType(value)} />)}
+      </View>
+    </> : null}
     {!isModerator ? <Text style={styles.meta}>{t("moderation.signIn")}</Text> : queue.isLoading ? <ActivityIndicator /> : queue.isError ? <Text accessibilityRole="alert" style={styles.error}>{t("moderation.error")}</Text>
       : queue.data?.length ? queue.data.map((item) => <View key={`${item.targetType}-${item.targetId}`} style={styles.card}>
         <View style={styles.heading}><Text style={styles.itemTitle}>{item.title ?? t(`incidents.categories.${item.category ?? "other"}`)}</Text>{item.priorityReview ? <Text style={styles.priority}>{t("moderation.priority")}</Text> : null}</View>
@@ -76,13 +81,25 @@ export default function ModerationScreen() {
         {item.description ? <Text style={styles.description}>{item.description}</Text> : null}
         {item.address ? <Text style={styles.meta}>{item.address}</Text> : null}
         <Text style={styles.meta}>{item.reasons.map((reason) => t(`reports.reasons.${reason}`)).join(" · ")}</Text>
-        {item.resolved ? <Text style={styles.resolved}>{t("moderation.resolved")}</Text> : <>
-          <TextInput accessibilityLabel={t("moderation.reason")} maxLength={500} onChangeText={(value) => setReasons((values) => ({ ...values, [item.targetId]: value }))} placeholder={t("moderation.reasonPlaceholder")} style={styles.input} value={reasons[item.targetId] ?? ""} />
-          <GradientButton disabled={!reasons[item.targetId]?.trim() || action.isPending} label={t(item.targetType === "incident" ? "moderation.close" : "moderation.hide")} onPress={() => action.mutate({ item, kind: item.targetType === "incident" ? "close" : "hide" })} />
-        </>}
+        {item.hiddenSource === "auto_reports" ? <Text style={styles.priority}>{t("moderation.autoHidden")}</Text> : null}
+        {item.resolved ? <Text style={styles.resolved}>{t("moderation.resolved")}</Text> : null}
+        {(!item.resolved || item.hiddenSource) ? (item.resolved
+          ? ["dismiss"] as const
+          : ["dismiss", item.targetType === "incident" ? "close" : "hide"] as const).map((kind) => {
+          const key = `${item.targetType}:${item.targetId}:${kind}`;
+          const reason = reasons[key]?.trim();
+          const label = kind === "dismiss" && item.hiddenSource ? "restore" : kind === "hide" && item.hiddenSource === "auto_reports" ? "confirmHide" : kind;
+          return <View style={styles.controls} key={key}>
+            <TextInput accessibilityLabel={`${t(`moderation.${label}`)} · ${t("moderation.reason")}`} maxLength={500}
+              onChangeText={(value) => setReasons((values) => ({ ...values, [key]: value }))}
+              placeholder={t("moderation.reasonPlaceholder")} style={styles.input} value={reasons[key] ?? ""} />
+            <GradientButton disabled={!reason || action.isPending} label={t(`moderation.${label}`)}
+              onPress={() => { if (reason) action.mutate({ id: item.targetId, target: item.targetType, kind, reason }); }} />
+          </View>;
+        }) : null}
       </View>) : <Text style={styles.meta}>{t("moderation.empty")}</Text>}
     {action.isError ? <Text accessibilityRole="alert" style={styles.error}>{t("moderation.actionError")}</Text> : null}
-  </ScrollView></MapPopup>;
+  </ScrollView></KeyboardAvoidingView></MapPopup>;
 }
 
 function createStyles(theme: Palette) {
@@ -98,7 +115,8 @@ function createStyles(theme: Palette) {
     description: { color: theme.ink, lineHeight: 21 },
     meta: { color: theme.muted },
     resolved: { color: theme.success, fontWeight: "700" },
-    input: { minHeight: 44, borderWidth: 1, borderColor: theme.line, borderRadius: 10, paddingHorizontal: 12, color: theme.ink, backgroundColor: theme.surface, fontSize: 16 },
+    controls: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+    input: { flexGrow: 1, minWidth: 140, minHeight: 44, borderWidth: 1, borderColor: theme.line, borderRadius: 10, paddingHorizontal: 12, color: theme.ink, backgroundColor: theme.surface, fontSize: 16 },
     error: { color: theme.danger },
   });
 }

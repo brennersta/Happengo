@@ -12,7 +12,7 @@ namespace Happengo.Api.Tests.Reports;
 public sealed class ReportsModerationTests(ApiFactory factory) : IntegrationTest
 {
     [Fact]
-    public async Task Reports_are_unique_and_three_reporters_flag_the_target_without_hiding_it()
+    public async Task Reports_are_unique_and_three_reporters_hide_the_event_until_dismissed()
     {
         await factory.ResetAsync();
         var client = factory.CreateClient();
@@ -39,8 +39,20 @@ public sealed class ReportsModerationTests(ApiFactory factory) : IntegrationTest
         Assert.Equal(HttpStatusCode.OK, flaggedQueue.StatusCode);
         var queueBody = await flaggedQueue.Content.ReadAsStringAsync();
         Assert.Contains("\"priorityReview\":true", queueBody, StringComparison.OrdinalIgnoreCase);
-        var stillVisible = await client.SendAsync(ApiJson.Get($"/v1/events/{eventId}", "another-user"));
-        Assert.Equal(HttpStatusCode.OK, stillVisible.StatusCode);
+        using var hidden = await client.SendAsync(ApiJson.Get($"/v1/events/{eventId}", "another-user"));
+        Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+        var audit = await factory.WithDb(db => db.ModerationActions.SingleAsync());
+        Assert.Null(audit.ActorUserId);
+        Assert.Equal("auto_hide_event", audit.Action);
+
+        using var dismissed = await moderatorClient.SendAsync(ApiJson.Post(
+            $"/v1/moderation/events/{eventId}/dismiss", new ModerationActionRequest("Reports reviewed"), "moderator"));
+        Assert.Equal(HttpStatusCode.OK, dismissed.StatusCode);
+        using var visible = await client.SendAsync(ApiJson.Get($"/v1/events/{eventId}", "another-user"));
+        Assert.Equal(HttpStatusCode.OK, visible.StatusCode);
+        using var refiled = await client.SendAsync(ApiJson.Post("/v1/reports",
+            new CreateReportRequest(ReportTargetType.Event, eventId, ReportReason.SpamScam), "reporter-one"));
+        Assert.Equal(HttpStatusCode.Conflict, refiled.StatusCode);
     }
 
     [Fact]
@@ -77,7 +89,7 @@ public sealed class ReportsModerationTests(ApiFactory factory) : IntegrationTest
         var hiddenForOthers = await client.SendAsync(ApiJson.Get($"/v1/events/{eventId}", "another-user"));
         Assert.Equal(HttpStatusCode.NotFound, hiddenForOthers.StatusCode);
         var auditCount = await factory.WithDb(db => db.ModerationActions.CountAsync());
-        Assert.Equal(1, auditCount);
+        Assert.Equal(2, auditCount);
     }
 
     [Fact]

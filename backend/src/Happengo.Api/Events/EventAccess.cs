@@ -15,7 +15,7 @@ public sealed record EventAttendanceContext(
     bool IsInvited,
     bool ShareTokenMatches);
 
-public sealed record EventModerationSummary(Guid Id, string Title, string? Description, string Address, bool IsHidden);
+public sealed record EventModerationSummary(Guid Id, string Title, string? Description, string Address, bool IsHidden, string? HiddenSource);
 
 public sealed record ReadableEventContext(Guid OwnerId, Instant StartAt, Instant EndAt, Instant? CancelledAt);
 
@@ -49,7 +49,7 @@ public static class EventAccess
         IReadOnlyCollection<Guid> eventIds,
         CancellationToken cancellationToken) =>
         await db.Events.AsNoTracking().Where(row => eventIds.Contains(row.Id))
-            .Select(row => new EventModerationSummary(row.Id, row.Title, row.Description, row.Address, row.HiddenAt != null))
+            .Select(row => new EventModerationSummary(row.Id, row.Title, row.Description, row.Address, row.HiddenAt != null, row.HideSource))
             .ToListAsync(cancellationToken);
 
     public static async Task<bool> HideAsync(
@@ -57,12 +57,24 @@ public static class EventAccess
         Guid eventId,
         Instant hiddenAt,
         string reason,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool automatic = false)
     {
         var row = await db.Events.FirstOrDefaultAsync(item => item.Id == eventId, cancellationToken);
-        if (row is null || row.HiddenAt is not null) return false;
-        row.HiddenAt = hiddenAt;
+        if (row is null || row.HideSource == "moderator" || (automatic && row.HiddenAt is not null)) return false;
+        row.HiddenAt ??= hiddenAt;
+        row.HideSource = automatic ? "auto_reports" : "moderator";
         row.HideReason = reason;
+        return true;
+    }
+
+    public static async Task<bool> RestoreAsync(HappengoDbContext db, Guid eventId, CancellationToken cancellationToken)
+    {
+        var row = await db.Events.FirstOrDefaultAsync(item => item.Id == eventId && item.HiddenAt != null, cancellationToken);
+        if (row is null) return false;
+        row.HiddenAt = null;
+        row.HideSource = null;
+        row.HideReason = null;
         return true;
     }
 

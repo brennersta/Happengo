@@ -104,6 +104,12 @@ internal static class HappengoRelationships
             .HasForeignKey(row => row.ReporterUserId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        modelBuilder.Entity<Reports.Report>()
+            .HasOne<Identity.User>()
+            .WithMany()
+            .HasForeignKey(row => row.ResolvedBy)
+            .OnDelete(DeleteBehavior.SetNull);
+
         modelBuilder.Entity<Moderation.ModerationAction>()
             .HasOne<Identity.User>()
             .WithMany()

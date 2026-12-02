@@ -16,6 +16,7 @@ internal sealed class EventConfiguration : IEntityTypeConfiguration<Event>
             table.HasCheckConstraint("ck_events_visibility", StoredVisibility.Check);
             table.HasCheckConstraint("ck_events_approval_mode", StoredApprovalMode.Check);
             table.HasCheckConstraint("ck_events_tags", StoredTags.Check);
+            table.HasCheckConstraint("ck_events_hide_source", "(hidden_at IS NULL AND hide_source IS NULL) OR (hidden_at IS NOT NULL AND hide_source IS NOT NULL AND hide_source IN ('moderator', 'auto_reports'))");
             table.HasCheckConstraint("ck_events_hide_reason", "hide_reason IS NULL OR char_length(hide_reason) BETWEEN 1 AND 500");
         });
 
@@ -23,6 +24,7 @@ internal sealed class EventConfiguration : IEntityTypeConfiguration<Event>
         builder.Property(e => e.Description).HasMaxLength(4000);
         builder.Property(e => e.TimeZoneId).HasMaxLength(64).IsRequired();
         builder.Property(e => e.Address).HasMaxLength(500).IsRequired();
+        builder.Property(e => e.HideSource).HasMaxLength(16);
         builder.Property(e => e.HideReason).HasColumnName("hide_reason").HasMaxLength(500);
         builder.Property(e => e.OwnerShareToken).HasMaxLength(22);
         builder.Property(e => e.ShareTokenHash)

@@ -50,5 +50,7 @@ internal sealed class Event
 
     public Instant? HiddenAt { get; set; }
 
+    public string? HideSource { get; set; }
+
     public string? HideReason { get; set; }
 }

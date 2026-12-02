@@ -30,7 +30,15 @@ public sealed record EventResponse(
     IReadOnlyList<string>? InvitedFriendTags,
     DateTimeOffset? CancelledAt,
     FriendsGoingResponse? FriendsGoing,
-    string? CoverPhotoUrl);
+    string? CoverPhotoUrl,
+    ModerationState ModerationState);
+
+public enum ModerationState
+{
+    [JsonStringEnumMemberName("none")] None,
+    [JsonStringEnumMemberName("under_review")] UnderReview,
+    [JsonStringEnumMemberName("hidden")] Hidden,
+}
 
 public sealed record EventMapResponse(
     IReadOnlyList<EventResponse> Items,
@@ -76,7 +84,10 @@ internal static class EventMapping
             InvitedFriendTags: viewerId is not null && e.OwnerId == viewerId ? invitedFriendTags ?? [] : null,
             CancelledAt: e.CancelledAt?.ToDateTimeOffset(),
             FriendsGoing: friendsGoing,
-            CoverPhotoUrl: coverPhotoUrl);
+            CoverPhotoUrl: coverPhotoUrl,
+            ModerationState: viewerId == e.OwnerId && e.HiddenAt is not null
+                ? e.HideSource == "auto_reports" ? ModerationState.UnderReview : ModerationState.Hidden
+                : ModerationState.None);
 
     public static async Task<EventResponse[]> ToResponsesAsync(
         this IReadOnlyList<Event> events,

@@ -1,3 +1,4 @@
+import { moderationSummaryQuery } from "@/reports/moderationSummaryQuery";
 import { GradientButton } from "@/theme/ui";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
@@ -77,6 +78,13 @@ export default function ProfileScreen() {
   const nameValid = displayName.trim().length > 0 && displayName.trim().length <= 40;
   const nameChanged = Boolean(profile.data && displayName.trim() !== (profile.data.displayName ?? ""));
 
+  const summary = useQuery({
+    ...moderationSummaryQuery,
+    enabled: active && profile.data?.isModerator === true,
+    refetchInterval: active ? 60_000 : false,
+  });
+  const priority = summary.data?.priorityItems ?? 0;
+
   if (!active) return null;
   return (
     <MapPopup>
@@ -120,7 +128,11 @@ export default function ProfileScreen() {
                 {updateAttendanceSharing.isError ? (
                   <Text accessibilityRole="alert" style={styles.error}>{t("profile.shareAttendanceError")}</Text>
                 ) : null}
-                {profile.data.isModerator ? <Pressable accessibilityRole="button" onPress={() => router.push("/moderation" as never)} style={styles.actionButton}><Text style={styles.actionText}>{t("moderation.title")}</Text></Pressable> : null}
+                {profile.data.isModerator ? <Pressable accessibilityRole="button" accessibilityLabel={priority ? t("moderation.priorityLabel", { count: priority }) : t("moderation.title")}
+                  onPress={() => router.push("/moderation" as never)} style={styles.actionButton}>
+                  <Text style={styles.actionText}>{t("moderation.title")}</Text>
+                  {priority > 0 ? <Text style={styles.badge}>{priority > 9 ? "9+" : priority}</Text> : null}
+                </Pressable> : null}
               </>
             ) : null}
             <LanguageSwitch />
@@ -162,7 +174,8 @@ function createStyles(theme: Palette) {
     body: { color: theme.muted, fontSize: 15, lineHeight: 22 },
     label: { color: theme.ink, fontSize: 14, fontWeight: "600", marginTop: 8 },
     input: { minHeight: 46, borderWidth: 1, borderColor: theme.line, borderRadius: 10, paddingHorizontal: 12, color: theme.ink, backgroundColor: theme.surface, fontSize: 16 },
-    actionButton: { minHeight: 44, justifyContent: "center", alignItems: "center", borderRadius: 10, backgroundColor: theme.primary },
+    actionButton: { flexDirection: "row", gap: 8, minHeight: 44, justifyContent: "center", alignItems: "center", borderRadius: 10, backgroundColor: theme.primary },
+    badge: { color: theme.ink, backgroundColor: theme.surface, borderRadius: 12, paddingHorizontal: 7, fontSize: 14, fontWeight: "700" },
     actionText: { color: theme.onPrimary, fontWeight: "700" },
     sharingRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 4 },
     sharingCopy: { flex: 1, gap: 2 },

@@ -14,7 +14,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Happengo.Api.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(HappengoDbContext))]
-    [Migration("20261202030523_ModerationSuspensionLastSeenPhotos")]
+    [Migration("20261202031338_ModerationSuspensionLastSeenPhotos")]
     partial class ModerationSuspensionLastSeenPhotos
     {
         /// <inheritdoc />
@@ -168,6 +168,11 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("hide_reason");
 
+                    b.Property<string>("HideSource")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("hide_source");
+
                     b.Property<Point>("Location")
                         .IsRequired()
                         .HasColumnType("geometry(Point,4326)")
@@ -243,6 +248,8 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_events_duration", "end_at <= start_at + interval '7 days'");
 
                             t.HasCheckConstraint("ck_events_hide_reason", "hide_reason IS NULL OR char_length(hide_reason) BETWEEN 1 AND 500");
+
+                            t.HasCheckConstraint("ck_events_hide_source", "(hidden_at IS NULL AND hide_source IS NULL) OR (hidden_at IS NOT NULL AND hide_source IS NOT NULL AND hide_source IN ('moderator', 'auto_reports'))");
 
                             t.HasCheckConstraint("ck_events_tags", "tags <@ ARRAY['Music','Sports','Food','Art','Family','Tech','Nightlife','Outdoor','Culture','Education']::text[]");
 
@@ -664,7 +671,7 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(32)")
                         .HasColumnName("action");
 
-                    b.Property<Guid>("ActorUserId")
+                    b.Property<Guid?>("ActorUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("actor_user_id");
 
@@ -699,7 +706,9 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
 
                     b.ToTable("moderation_actions", null, t =>
                         {
-                            t.HasCheckConstraint("ck_moderation_actions_action", "action IN ('hide_event', 'close_incident')");
+                            t.HasCheckConstraint("ck_moderation_actions_action", "action IN ('hide_event', 'close_incident', 'auto_hide_event', 'dismiss_reports', 'restore_event')");
+
+                            t.HasCheckConstraint("ck_moderation_actions_actor", "actor_user_id IS NOT NULL OR left(action, 5) = 'auto_'");
 
                             t.HasCheckConstraint("ck_moderation_actions_reason", "char_length(reason) BETWEEN 1 AND 500");
 
@@ -729,6 +738,19 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("reporter_user_id");
 
+                    b.Property<string>("Resolution")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("resolution");
+
+                    b.Property<Instant?>("ResolvedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<Guid?>("ResolvedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("resolved_by");
+
                     b.Property<Guid>("TargetId")
                         .HasColumnType("uuid")
                         .HasColumnName("target_id");
@@ -742,6 +764,13 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_reports");
 
+                    b.HasIndex("ResolvedBy")
+                        .HasDatabaseName("ix_reports_resolved_by");
+
+                    b.HasIndex("TargetType", "TargetId")
+                        .HasDatabaseName("ix_reports_target_type_target_id")
+                        .HasFilter("resolved_at IS NULL");
+
                     b.HasIndex("ReporterUserId", "TargetType", "TargetId")
                         .IsUnique()
                         .HasDatabaseName("ix_reports_reporter_user_id_target_type_target_id");
@@ -752,6 +781,8 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                     b.ToTable("reports", null, t =>
                         {
                             t.HasCheckConstraint("ck_reports_reason", "reason IN ('inappropriate_content', 'spam_scam', 'fake_misleading', 'harassment_unsafe')");
+
+                            t.HasCheckConstraint("ck_reports_resolution", "(resolved_at IS NULL AND resolution IS NULL AND resolved_by IS NULL) OR (resolved_at IS NOT NULL AND resolution IS NOT NULL AND resolution IN ('dismissed', 'actioned'))");
 
                             t.HasCheckConstraint("ck_reports_target_type", "target_type IN ('event', 'incident')");
                         });
@@ -928,7 +959,6 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("ActorUserId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_moderation_actions_users_actor_user_id");
                 });
 
@@ -940,6 +970,12 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_reports_users_reporter_user_id");
+
+                    b.HasOne("Happengo.Api.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("ResolvedBy")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_reports_users_resolved_by");
                 });
 #pragma warning restore 612, 618
         }
