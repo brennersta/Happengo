@@ -148,8 +148,14 @@ public sealed class VerificationRequestTests(ApiFactory factory) : IntegrationTe
                 var at = TestData.Now - Duration.FromHours(index);
                 var row = new VerificationRequest
                 {
-                    Id = Guid.NewGuid(), UserId = id, Type = "person", RequestedLabel = "Person", ProofUrl = Proof,
-                    Message = "Old request", CreatedAt = at, UpdatedAt = at,
+                    Id = Guid.NewGuid(),
+                    UserId = id,
+                    Type = "person",
+                    RequestedLabel = "Person",
+                    ProofUrl = Proof,
+                    Message = "Old request",
+                    CreatedAt = at,
+                    UpdatedAt = at,
                 };
                 row.Decide("approved", id, "Historical approval", at);
                 db.Add(row);
