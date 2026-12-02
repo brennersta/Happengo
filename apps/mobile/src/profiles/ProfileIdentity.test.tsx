@@ -1,4 +1,4 @@
-import "@/i18n";
+import i18n, { i18nReady } from "@/i18n";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { Text } from "react-native";
 import { initials, ProfileAvatar, VerificationBadge } from "./ProfileIdentity";
@@ -10,6 +10,8 @@ test("initials use the first two names and tolerate missing names", () => {
 });
 
 test("profile photo falls back to initials and verification exposes its label", async () => {
+  await i18nReady;
+  await i18n.changeLanguage("en");
   let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(<>
