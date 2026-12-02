@@ -71,10 +71,27 @@ public sealed class ReportsModerationTests(ApiFactory factory) : IntegrationTest
         Assert.Equal(HttpStatusCode.OK, hide.StatusCode);
         var visibleToOwner = await client.SendAsync(ApiJson.Get($"/v1/events/{eventId}", "event-owner"));
         Assert.Equal(HttpStatusCode.OK, visibleToOwner.StatusCode);
+        using var ownerMap = await client.SendAsync(ApiJson.Get($"/v1/events?bbox={TestData.Bbox}", "event-owner"));
+        Assert.Equal(HttpStatusCode.OK, ownerMap.StatusCode);
+        Assert.DoesNotContain((await ownerMap.Content.Read<EventMapResponse>())!.Items, item => item.Id == eventId);
         var hiddenForOthers = await client.SendAsync(ApiJson.Get($"/v1/events/{eventId}", "another-user"));
         Assert.Equal(HttpStatusCode.NotFound, hiddenForOthers.StatusCode);
         var auditCount = await factory.WithDb(db => db.ModerationActions.CountAsync());
         Assert.Equal(1, auditCount);
+    }
+
+    [Fact]
+    public async Task Owner_cannot_report_their_event()
+    {
+        await factory.ResetAsync();
+        using var client = factory.CreateClient();
+        using var created = await client.SendAsync(ApiJson.Post("/v1/events", EventRequest("Own event"), "event-owner"));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var id = (await created.Content.Read<EventResponse>())!.Id;
+        using var response = await client.SendAsync(ApiJson.Post("/v1/reports",
+            new CreateReportRequest(ReportTargetType.Event, id, ReportReason.SpamScam), "event-owner"));
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        Assert.Contains("own_content", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -9,7 +9,7 @@ using NodaTime;
 
 namespace Happengo.Api.Reports;
 
-public sealed record CreateReportRequest(ReportTargetType TargetType, Guid TargetId, ReportReason Reason);
+public sealed record CreateReportRequest(ReportTargetType TargetType, Guid TargetId, ReportReason Reason, string? ShareToken = null);
 public sealed record ReportResponse(ReportTargetType TargetType, Guid TargetId, ReportReason Reason, DateTimeOffset CreatedAt, int ReportCount, bool PriorityReview);
 
 internal static class ReportRoutes
@@ -25,6 +25,7 @@ internal static class ReportRoutes
             .Produces<ReportResponse>(StatusCodes.Status201Created)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
@@ -45,13 +46,19 @@ internal static class ReportRoutes
             return Problems.InvalidReport("Choose a supported target type, target id, and reason.");
 
         var now = clock.GetCurrentInstant();
-        var targetExists = request.TargetType switch
+        Guid? ownerId;
+        if (request.TargetType == ReportTargetType.Event)
         {
-            ReportTargetType.Event => await EventAccess.IsReportableAsync(db, request.TargetId, reporterId, now, cancellationToken),
-            ReportTargetType.Incident => await IncidentAccess.IsReportableAsync(db, request.TargetId, now, cancellationToken),
-            _ => false,
-        };
-        if (!targetExists) return Problems.NotFoundReportTarget();
+            var target = await EventAccess.FindReadableAsync(db, request.TargetId, viewer.Viewer, now, request.ShareToken, cancellationToken);
+            ownerId = target is { CancelledAt: null } ? target.OwnerId : null;
+        }
+        else
+        {
+            ownerId = await IncidentAccess.FindReportableOwnerAsync(db, request.TargetId, now, cancellationToken);
+        }
+
+        if (ownerId is null) return Problems.NotFoundReportTarget();
+        if (ownerId == reporterId) return Problems.OwnContent();
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         var reporterLock = $"reporter:{reporterId:N}";

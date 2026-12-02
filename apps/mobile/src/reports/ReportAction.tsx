@@ -8,7 +8,7 @@ import { useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
 import { REPORT_REASONS, type ReportReason } from "./reasons";
 
-export function ReportAction({ targetType, targetId, signedIn, hideWhenSignedOut }: { targetType: "event" | "incident"; targetId: string; signedIn: boolean; hideWhenSignedOut?: boolean }) {
+export function ReportAction({ targetType, targetId, signedIn, hideWhenSignedOut, shareToken }: { targetType: "event" | "incident"; targetId: string; signedIn: boolean; hideWhenSignedOut?: boolean; shareToken?: string }) {
   const { t } = useTranslation();
   const styles = useThemedStyles(createStyles);
   const queryClient = useQueryClient();
@@ -16,7 +16,7 @@ export function ReportAction({ targetType, targetId, signedIn, hideWhenSignedOut
   const [submitted, setSubmitted] = useState(false);
   const mutation = useMutation({
     mutationFn: async (reason: ReportReason) => {
-      const { data, error } = await fetchClient.POST("/v1/reports" as never, { body: { targetType, targetId, reason } } as never);
+      const { data, error } = await fetchClient.POST("/v1/reports", { body: { targetType, targetId, reason, shareToken } });
       if (error || !data) throw new Error("report-failed");
       return data;
     },

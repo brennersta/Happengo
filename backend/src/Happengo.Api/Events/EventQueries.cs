@@ -40,7 +40,7 @@ internal static class EventQueries
         var ownedTags = FriendAccess.Tags(db);
 
         return events.Where(e =>
-            (!e.HiddenAt.HasValue || (known && e.OwnerId == userId))
+            (!e.HiddenAt.HasValue || (!map && known && e.OwnerId == userId))
             && (!map || (e.EndAt > now && e.CancelledAt == null))).Where(e =>
             (known
                 && e.OwnerId == userId

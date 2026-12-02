@@ -1503,6 +1503,16 @@
               }
             }
           },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Not Found",
             "content": {
@@ -2908,6 +2918,12 @@
           },
           "reason": {
             "$ref": "#/components/schemas/ReportReason"
+          },
+          "shareToken": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

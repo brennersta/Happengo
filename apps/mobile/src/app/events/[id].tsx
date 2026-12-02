@@ -356,7 +356,7 @@ export default function EventDetailScreen() {
             ) : (
               <InlineSignIn message={t("auth.joinAndComment")} queryKeys={[["event", id], ["event-attendance", id], ["event-attendance-requests", id], ["event-comments", id]]} />
             )}
-            {event.isOwner ? null : <ReportAction hideWhenSignedOut targetType="event" targetId={event.id} signedIn={signedIn || isDemo} />}
+            {event.isOwner ? null : <ReportAction hideWhenSignedOut targetType="event" targetId={event.id} shareToken={shareToken} signedIn={signedIn || isDemo} />}
             <EventComments key={event.id} eventId={event.id} shareToken={shareToken}
               signedIn={signedIn || isDemo} participating={event.isOwner || attendanceQuery.data?.status === "attending"}
               cancelled={Boolean(event.cancelledAt)} />

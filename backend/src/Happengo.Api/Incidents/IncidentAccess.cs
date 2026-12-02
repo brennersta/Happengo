@@ -8,11 +8,13 @@ public sealed record IncidentModerationSummary(Guid Id, IncidentCategory Categor
 
 public static class IncidentAccess
 {
-    public static async Task<bool> IsReportableAsync(HappengoDbContext db, Guid incidentId, Instant now, CancellationToken cancellationToken)
+    public static async Task<Guid?> FindReportableOwnerAsync(HappengoDbContext db, Guid incidentId, Instant now, CancellationToken cancellationToken)
     {
         var row = await db.Incidents.AsNoTracking().Where(item => item.Id == incidentId)
-            .Select(item => new { item.CreatedAt, item.LastConfirmedAt, item.ClosedAt }).FirstOrDefaultAsync(cancellationToken);
-        return row is not null && IncidentActivity.IsActive(row.CreatedAt, row.LastConfirmedAt, row.ClosedAt, now);
+            .Select(item => new { item.ReporterId, item.CreatedAt, item.LastConfirmedAt, item.ClosedAt }).FirstOrDefaultAsync(cancellationToken);
+        return row is not null && IncidentActivity.IsActive(row.CreatedAt, row.LastConfirmedAt, row.ClosedAt, now)
+            ? row.ReporterId
+            : null;
     }
 
     public static Task<bool> ExistsAsync(HappengoDbContext db, Guid incidentId, CancellationToken cancellationToken) =>

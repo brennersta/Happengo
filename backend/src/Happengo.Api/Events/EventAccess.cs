@@ -44,16 +44,6 @@ public static class EventAccess
             query.Select(row => new ReadableEventContext(row.OwnerId, row.StartAt, row.EndAt, row.CancelledAt));
     }
 
-    public static Task<bool> IsReportableAsync(
-        HappengoDbContext db,
-        Guid eventId,
-        Guid viewerId,
-        Instant now,
-        CancellationToken cancellationToken) =>
-        db.Events.AsNoTracking()
-            .VisibleTo(db, new Happengo.Api.Infrastructure.Auth.Viewer(viewerId), now, EventReadScope.Direct)
-            .AnyAsync(row => row.Id == eventId && row.CancelledAt == null, cancellationToken);
-
     public static async Task<IReadOnlyList<EventModerationSummary>> GetModerationSummariesAsync(
         HappengoDbContext db,
         IReadOnlyCollection<Guid> eventIds,

@@ -747,6 +747,7 @@ export interface components {
             /** Format: uuid */
             targetId: string;
             reason: components["schemas"]["ReportReason"];
+            shareToken?: null | string;
         };
         EditEventRequest: {
             title: null | string;
@@ -2139,6 +2140,15 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
