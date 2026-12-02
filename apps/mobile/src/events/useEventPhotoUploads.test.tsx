@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fetchClient } from "@/api/client";
@@ -18,7 +19,8 @@ let client: QueryClient;
 let uploads: ReturnType<typeof useEventPhotoUploads>;
 
 function TestGallery() {
-  uploads = useEventPhotoUploads();
+  const current = useEventPhotoUploads();
+  useEffect(() => { uploads = current; }, [current]);
   return null;
 }
 

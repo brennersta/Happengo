@@ -73,7 +73,8 @@ internal static class EventMapping
         bool isInterested = false,
         EventGallery? gallery = null,
         AttendanceStatus? attendanceStatus = null,
-        string? hostDisplayName = null) =>
+        string? hostDisplayName = null,
+        bool viewerSuspended = false) =>
         new(
             e.Id,
             e.Title,
@@ -109,7 +110,7 @@ internal static class EventMapping
             HostDisplayName: hostDisplayName,
             Photos: gallery?.Photos ?? [],
             PhotoCount: gallery?.VisibleCount ?? 0,
-            CanUploadPhotos: viewerId is not null && (viewerId == e.OwnerId || attendanceStatus == AttendanceStatus.Attending)
+            CanUploadPhotos: !viewerSuspended && viewerId is not null && (viewerId == e.OwnerId || attendanceStatus == AttendanceStatus.Attending)
                 && e.PhotosEnabled && e.CancelledAt is null && now <= e.EndAt + Duration.FromHours(EventPhotoAccess.PhotoUploadGraceHours)
                 && (gallery?.TotalCount ?? 0) < EventPhotoAccess.Limit,
             PhotoUploadsClosesAt: e.CancelledAt is null
@@ -178,6 +179,7 @@ internal static class EventMapping
             ? (await UserDirectory.DisplayNamesAsync(db, events.Select(row => row.OwnerId).Distinct().ToArray(), cancellationToken))
                 .ToDictionary(row => row.Id, row => row.DisplayName)
             : new Dictionary<Guid, string?>();
+        var viewerSuspended = viewerId is Guid viewer && await UserDirectory.IsSuspendedForWritesAsync(db, viewer, now, cancellationToken);
         return events.Select(e =>
         {
             var gallery = galleries.GetValueOrDefault(e.Id);
@@ -192,7 +194,8 @@ internal static class EventMapping
                 marked.Contains(e.Id),
                 gallery,
                 statuses.TryGetValue(e.Id, out var status) ? status : null,
-                hosts.GetValueOrDefault(e.OwnerId));
+                hosts.GetValueOrDefault(e.OwnerId),
+                viewerSuspended);
         }).ToArray();
     }
 }

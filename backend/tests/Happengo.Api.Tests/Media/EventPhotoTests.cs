@@ -129,6 +129,43 @@ public sealed class EventPhotoTests(ApiFactory factory) : IntegrationTest
     }
 
     [Fact]
+    public async Task Suspension_hides_attendee_photos_from_other_readers_and_lifting_it_restores_them()
+    {
+        await factory.ResetAsync();
+        using var moderatorHost = factory.WithWebHostBuilder(builder => builder.UseSetting("Moderation:ModeratorUserIds:0", "moderator"));
+        using var client = moderatorHost.CreateClient();
+        var id = await CreateEvent(client);
+        using var joined = await client.SendAsync(ApiJson.Post($"/v1/events/{id}/attendance", new JoinEventRequest(null), "attendee"));
+        Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
+
+        using var request = Upload(id, Image(SKEncodedImageFormat.Jpeg), "attendee");
+        using var uploaded = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Created, uploaded.StatusCode);
+        var photo = Assert.Single((await uploaded.Content.Read<EventResponse>())!.Photos);
+
+        using var suspended = await client.SendAsync(ApiJson.Post($"/v1/moderation/users/{photo.UploadedByUserId}/suspend",
+            new SuspendUserRequest("Confirmed abuse"), "moderator"));
+        Assert.Equal(HttpStatusCode.OK, suspended.StatusCode);
+        Assert.Empty((await Read("stranger")).Photos);
+        Assert.Equal(ModerationState.Hidden, Assert.Single((await Read("owner")).Photos).ModerationState);
+        var own = await Read("attendee");
+        Assert.Single(own.Photos);
+        Assert.False(own.CanUploadPhotos);
+
+        using var lifted = await client.SendAsync(ApiJson.Post($"/v1/moderation/users/{photo.UploadedByUserId}/unsuspend",
+            new ModerationActionRequest("Reviewed"), "moderator"));
+        Assert.Equal(HttpStatusCode.OK, lifted.StatusCode);
+        Assert.Equal(photo.Id, Assert.Single((await Read("stranger")).Photos).Id);
+
+        async Task<EventResponse> Read(string subject)
+        {
+            using var response = await client.SendAsync(ApiJson.Get($"/v1/events/{id}", subject));
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return (await response.Content.Read<EventResponse>())!;
+        }
+    }
+
+    [Fact]
     public async Task Photo_reports_hide_the_cover_and_dismissal_restores_it()
     {
         await factory.ResetAsync();

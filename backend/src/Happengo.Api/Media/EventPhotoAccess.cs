@@ -114,7 +114,7 @@ public static class EventPhotoAccess
             var expiry = SlotExpiry(now);
             var full = await storage.CreateReadUrlAsync(photo.BlobName, expiry, ct);
             var thumb = photo.ThumbBlobName is { } thumbName ? await storage.CreateReadUrlAsync(thumbName, expiry, ct) : full;
-            var state = photo.HideSource switch
+            var state = suspended && viewer != photo.UploadedBy ? ModerationState.Hidden : photo.HideSource switch
             {
                 "auto_reports" => ModerationState.UnderReview,
                 "moderator" => ModerationState.Hidden,

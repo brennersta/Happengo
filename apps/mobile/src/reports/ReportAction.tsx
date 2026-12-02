@@ -25,7 +25,7 @@ export function ReportAction({ targetType, targetId, signedIn, hideWhenSignedOut
   const styles = useThemedStyles(createStyles);
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const [receipt, setReceipt] = useState<"submitted" | "duplicate">();
   const mutation = useMutation({
     mutationFn: async (reason: ReportReason) => {
       const { data, error, response } = await fetchClient.POST("/v1/reports", { body: { targetType, targetId, reason, shareToken, contextEventId } });
@@ -34,9 +34,15 @@ export function ReportAction({ targetType, targetId, signedIn, hideWhenSignedOut
       }
       return data;
     },
+    onError: (error) => {
+      if (error.message === "duplicate") {
+        setOpen(false);
+        setReceipt("duplicate");
+      }
+    },
     onSuccess: async () => {
       setOpen(false);
-      setSubmitted(true);
+      setReceipt("submitted");
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["moderation-queue"] }),
         queryClient.invalidateQueries({ queryKey: ["moderation-summary"] }),
@@ -46,11 +52,11 @@ export function ReportAction({ targetType, targetId, signedIn, hideWhenSignedOut
   if (isOwn) return null;
   if (!signedIn) return hideWhenSignedOut || variant === "link" ? null : <InlineSignIn message={t("reports.signIn")} queryKeys={[[targetType, targetId]]} />;
   return <View style={styles.root}>
-    {submitted ? <Text accessibilityRole="text" style={styles.success}>{t("reports.submitted")}</Text> : <>
+    {receipt ? <Text accessibilityRole={receipt === "submitted" ? "text" : "alert"} style={receipt === "submitted" ? styles.success : styles.error}>{t(`reports.${receipt}`)}</Text> : <>
       <Pressable accessibilityRole="button" onPress={() => setOpen((value) => !value)} style={variant === "link" ? styles.link : styles.reportButton}><Text style={styles.reportText}>{t(targetType === "user" ? "reports.reportUser" : targetType === "photo" ? "reports.reportPhoto" : "reports.report")}</Text></Pressable>
       {open ? <View style={styles.reasonList}>
         {REPORT_REASONS.map((reason) => <Pressable accessibilityRole="button" disabled={mutation.isPending} key={reason} onPress={() => mutation.mutate(reason)} style={styles.reason}><Text style={styles.reasonText}>{t(`reports.reasons.${reason}`)}</Text></Pressable>)}
-        {mutation.isError ? <Text accessibilityRole="alert" style={styles.error}>{t(mutation.error.message === "duplicate" ? "reports.duplicate" : problemMessageKey(mutation.error.message, "reports.error"))}</Text> : null}
+        {mutation.isError ? <Text accessibilityRole="alert" style={styles.error}>{t(problemMessageKey(mutation.error.message, "reports.error"))}</Text> : null}
       </View> : null}
     </>}
   </View>;

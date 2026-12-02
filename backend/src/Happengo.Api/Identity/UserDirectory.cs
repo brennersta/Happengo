@@ -48,6 +48,9 @@ public static class UserDirectory
     public static IQueryable<Guid> SuspendedUserIds(HappengoDbContext db, Instant now) =>
         CurrentlySuspended(db, now).Select(user => user.Id);
 
+    public static Task<bool> IsSuspendedForWritesAsync(HappengoDbContext db, Guid id, Instant now, CancellationToken ct) =>
+        CurrentlySuspended(db, now).AnyAsync(user => user.Id == id && !user.IsModerator, ct);
+
     public static async Task<AuthenticatedUser> GetOrCreateAsync(
         HappengoDbContext db,
         string issuer,
