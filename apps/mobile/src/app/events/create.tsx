@@ -1,5 +1,6 @@
+import { FullscreenDialog } from "@/navigation/FullscreenDialog";
 import { useRef, useState } from "react";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -519,7 +520,7 @@ function SelectField({ label, selected, helper, options, onChange }: {
         <Ionicons name="chevron-down" size={16} color={theme.muted} />
       </Pressable>
       {open ? (
-        <Modal transparent visible onRequestClose={() => setOpen(false)}>
+        <FullscreenDialog transparent visible label={label} onClose={() => setOpen(false)}>
           <View style={styles.choiceBackdrop}>
             <Pressable accessible={false} onPress={() => setOpen(false)} style={StyleSheet.absoluteFill} />
             <View style={styles.optionsMenu} accessibilityViewIsModal>
@@ -531,7 +532,7 @@ function SelectField({ label, selected, helper, options, onChange }: {
               ))}
             </View>
           </View>
-        </Modal>
+        </FullscreenDialog>
       ) : null}
       <Text style={styles.helper}>{helper}</Text>
     </View>

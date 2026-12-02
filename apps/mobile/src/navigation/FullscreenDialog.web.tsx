@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { FullscreenDialogProps } from "./FullscreenDialog";
 
-export function FullscreenDialog({ visible, onClose, label, children }: FullscreenDialogProps) {
+export function FullscreenDialog({ visible, onClose, label, children, transparent }: FullscreenDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const node = ref.current;
@@ -16,6 +16,6 @@ export function FullscreenDialog({ visible, onClose, label, children }: Fullscre
   }} style={{
     display: visible ? "flex" : "none",
     position: "fixed", inset: 0, width: "100%", height: "100%", maxWidth: "none", maxHeight: "none",
-    padding: 0, border: 0, margin: 0, overflow: "hidden",
+    padding: 0, border: 0, margin: 0, overflow: "hidden", background: transparent ? "transparent" : undefined,
   }}>{visible ? children : null}</dialog>;
 }
