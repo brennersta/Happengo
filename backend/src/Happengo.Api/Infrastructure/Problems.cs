@@ -116,6 +116,19 @@ internal static class Problems
         TypedResults.Problem(statusCode: StatusCodes.Status429TooManyRequests, title: "Report limit reached",
             type: ProblemTypes.ReportRateLimited, extensions: new Dictionary<string, object?> { ["code"] = "report_rate_limited" });
 
+    public static ProblemHttpResult VerificationRequestConflict(string code, DateTimeOffset? retryAt = null)
+    {
+        var extensions = new Dictionary<string, object?> { ["code"] = code };
+        if (retryAt is not null) extensions["retryAt"] = retryAt;
+        return TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, title: "Verification request unavailable",
+            type: ProblemTypes.VerificationRequestConflict, extensions: extensions);
+    }
+
+    public static ProblemHttpResult VerificationRequestRateLimited() =>
+        TypedResults.Problem(statusCode: StatusCodes.Status429TooManyRequests, title: "Verification request limit reached",
+            type: ProblemTypes.VerificationRequestRateLimited,
+            extensions: new Dictionary<string, object?> { ["code"] = "verification_request_rate_limited" });
+
     public static ProblemHttpResult ReportConflict() => TypedResults.Problem(
         statusCode: StatusCodes.Status409Conflict, title: "Report already submitted", detail: "You have already reported this item.", type: ProblemTypes.ReportConflict);
 

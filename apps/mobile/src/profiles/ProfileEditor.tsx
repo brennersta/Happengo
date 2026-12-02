@@ -1,3 +1,4 @@
+import { RequestVerification } from "@/verification/VerificationRequests";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Platform, Pressable, Text, TextInput, View } from "react-native";
@@ -11,6 +12,7 @@ import { ProfileAvatar, VerificationBadge } from "./ProfileIdentity";
 
 const categories = ["restaurant", "bar", "cafe", "club", "venue", "shop", "culture", "sports", "community", "education", "media", "other"] as const;
 type Profile = {
+  id: string;
   displayName?: string | null;
   avatarUrl?: string | null;
   verification?: { label: string } | null;
@@ -59,7 +61,7 @@ export function ProfileEditor({ profile }: { profile: Profile }) {
     {profile.avatarUrl && <GradientButton variant="tonal" label={t("publicProfile.removePhoto")} disabled={mutation.isPending} onPress={() => mutation.mutate(true)} />}
     {mutation.isError && <Text accessibilityRole="alert" style={{ color: theme.danger }}>{t(problemMessageKey(mutation.error.message, "publicProfile.error"))}</Text>}
     {profile.verification ? <AboutEditor profile={profile} onSaved={refresh} />
-      : <Text style={{ color: theme.muted, fontSize: 14 }}>{t("publicProfile.manual")}</Text>}
+      : <RequestVerification suspended={profile.isSuspended} userId={profile.id} />}
   </View>;
 }
 

@@ -1,3 +1,4 @@
+import { VerificationReview } from "@/verification/VerificationRequests";
 import { ProfileAvatar, VerificationBadge } from "@/profiles/ProfileIdentity";
 import { VerificationPanel } from "@/profiles/VerificationPanel";
 import { FullscreenDialog } from "@/navigation/FullscreenDialog";
@@ -33,6 +34,7 @@ export default function ModerationScreen() {
   const [ends, setEnds] = useState<Record<string, string>>({});
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<QueueStatus>("open");
+  const [verification, setVerification] = useState(false);
   const [type, setType] = useState<QueueFilter>("all");
   const profile = useQuery({ ...myProfileQuery, enabled: active });
   const isModerator = profile.data?.isModerator === true;
@@ -96,6 +98,14 @@ export default function ModerationScreen() {
     <Text style={styles.title}>{t("moderation.title")}</Text>
     {isModerator ? <>
       {summary.data ? <Text style={styles.meta}>{t("moderation.summary", summary.data)}</Text> : null}
+      <Text style={styles.meta}>{t("verificationRequests.count", { count: summary.data?.pendingVerificationRequests ?? 0 })}</Text>
+      <View style={styles.controls}>
+        <GradientButton label={t("verificationRequests.reports")} disabled={!verification} onPress={() => setVerification(false)} />
+        <GradientButton label={t("verificationRequests.title")} disabled={verification} onPress={() => setVerification(true)} />
+      </View>
+    </> : null}
+    {isModerator && verification ? <VerificationReview /> : <>
+    {isModerator ? <>
       <View style={styles.controls}>
         {(["open", "resolved"] as const).map((value) => <GradientButton key={value} label={t(`moderation.status.${value}`)} disabled={value === status} onPress={() => setStatus(value)} />)}
       </View>
@@ -188,6 +198,7 @@ export default function ModerationScreen() {
       })}
     </View> : null}
     {action.isError ? <Text accessibilityRole="alert" style={styles.error}>{t("moderation.actionError")}</Text> : null}
+    </>}
   </ScrollView>
     <FullscreenDialog visible={Boolean(image)} onClose={() => setImage(undefined)} label={t("photos.open")}>
       <View style={styles.modal}>

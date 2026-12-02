@@ -1,4 +1,40 @@
 {
+  "contact": {
+    "link": "Contact",
+    "title": "Contact Happengo",
+    "description": "Happengo is a map-first app for short-lived local events.",
+    "general": "General contact",
+    "email": "Send an email",
+    "verification": "Verification",
+    "verificationHelp": "Happengo moderators grant badges. Sign in and request verification from Profile. Use email for questions outside the form.",
+    "verificationEmail": "Email a verification question",
+    "partnerships": "Partnerships and sponsors",
+    "partnershipsHelp": "Email us about partnerships or sponsorships."
+  },
+  "verificationRequests": {
+    "title": "Verification requests",
+    "reports": "Reports",
+    "count": "Pending verification: {count, number}",
+    "pending": "Request pending",
+    "rejected": "Request rejected",
+    "tryAgain": "Try again after {time} (Tallinn time).",
+    "help": "Happengo moderators review requests for a verified badge.",
+    "request": "Request verification",
+    "send": "Submit request",
+    "proof": "Proof URL (HTTPS)",
+    "message": "Message",
+    "otherQuestions": "Contact us for other questions",
+    "empty": "No pending verification requests.",
+    "approve": "Approve request",
+    "reject": "Reject request",
+    "failed": "Could not complete the request.",
+    "errors": {
+      "already_verified": "Your profile is already verified.",
+      "already_pending": "You already have a pending request.",
+      "cooldown": "The waiting period has not ended.",
+      "verification_request_rate_limited": "Too many requests. Try again later."
+    }
+  },
   "eventViews": {
     "preview": "Preview opens: {count, number}",
     "page": "Page views: {count, number}"

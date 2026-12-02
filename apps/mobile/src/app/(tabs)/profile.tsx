@@ -87,6 +87,7 @@ export default function ProfileScreen() {
     refetchInterval: active ? 60_000 : false,
   });
   const priority = summary.data?.priorityItems ?? 0;
+  const pendingVerification = summary.data?.pendingVerificationRequests ?? 0;
 
   if (!active) return null;
   return (
@@ -134,8 +135,10 @@ export default function ProfileScreen() {
                 ) : null}
                 <SuspendedBanner suspension={profile.data.isSuspended ? { until: profile.data.suspendedUntil } : null} />
                 {profile.data.isModerator ? <Pressable accessibilityRole="button" accessibilityLabel={priority ? t("moderation.priorityLabel", { count: priority }) : t("moderation.title")}
+                  accessibilityHint={t("verificationRequests.count", { count: pendingVerification })}
                   onPress={() => router.push("/moderation" as never)} style={styles.actionButton}>
                   <Text style={styles.actionText}>{t("moderation.title")}</Text>
+                  <Text style={styles.actionText}>{t("verificationRequests.count", { count: pendingVerification })}</Text>
                   {priority > 0 ? <Text style={styles.badge}>{priority > 9 ? "9+" : priority}</Text> : null}
                 </Pressable> : null}
                 {profile.data.isModerator ? <GradientButton label={t("adminStats.title")} onPress={() => router.push("/admin-stats" as never)} /> : null}
@@ -152,6 +155,10 @@ export default function ProfileScreen() {
             <LanguageSwitch />
           </>
         )}
+        <Pressable accessibilityRole="link" onPress={() => router.push("/contact" as never)}
+          style={{ minHeight: 44, justifyContent: "center" }}>
+          <Text style={{ color: theme.primaryText, fontSize: 16 }}>{t("contact.link")}</Text>
+        </Pressable>
         <ReplayTourRow />
       </ScrollView>
     </MapPopup>

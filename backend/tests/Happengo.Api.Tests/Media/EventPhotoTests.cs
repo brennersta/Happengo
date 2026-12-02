@@ -272,7 +272,7 @@ public sealed class EventPhotoTests(ApiFactory factory) : IntegrationTest
         Assert.DoesNotContain("photo-reporter-", await queue.Content.ReadAsStringAsync(), StringComparison.Ordinal);
 
         using var summary = await client.SendAsync(ApiJson.Get("/v1/moderation/summary", "moderator"));
-        Assert.Equal(new ModerationSummaryResponse(1, 1), await summary.Content.Read<ModerationSummaryResponse>());
+        Assert.Equal(new ModerationSummaryResponse(1, 1, 0), await summary.Content.Read<ModerationSummaryResponse>());
         using var dismiss = await client.SendAsync(ApiJson.Post($"/v1/moderation/photos/{photo.Id}/dismiss",
             new ModerationActionRequest("Photo reviewed"), "moderator"));
         Assert.Equal(HttpStatusCode.OK, dismiss.StatusCode);

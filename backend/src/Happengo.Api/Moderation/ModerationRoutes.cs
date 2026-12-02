@@ -47,7 +47,7 @@ internal sealed record ModerationQueueItem(
 {
     public int OpenReportCount => ReportCount;
 }
-internal sealed record ModerationSummaryResponse(int OpenItems, int PriorityItems);
+internal sealed record ModerationSummaryResponse(int OpenItems, int PriorityItems, int PendingVerificationRequests);
 internal sealed record ModerationQueueResponse(IReadOnlyList<ModerationQueueItem> Items);
 public sealed record ModerationActionResponse(ReportTargetType TargetType, Guid TargetId, string Action, string Reason, DateTimeOffset At);
 
@@ -128,7 +128,8 @@ internal static class ModerationRoutes
 
         context.Response.Headers.CacheControl = "no-store";
         var stats = await ReportAccess.StatsAsync(db, clock.GetCurrentInstant(), cancellationToken);
-        return TypedResults.Ok(new ModerationSummaryResponse(stats.OpenItems, stats.PriorityItems));
+        return TypedResults.Ok(new ModerationSummaryResponse(stats.OpenItems, stats.PriorityItems,
+            await UserDirectory.PendingVerificationRequestsAsync(db, cancellationToken)));
     }
 
     private static async Task<ModerationQueueItem[]> QueueItems(HappengoDbContext db, Guid moderator, Instant now, IEventPhotoStorage storage, ILoggerFactory loggerFactory, string status, string? type, int limit, CancellationToken cancellationToken)

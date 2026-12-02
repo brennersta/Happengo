@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+using Happengo.Api.Identity.VerificationRequests;
 using Happengo.Api.Infrastructure;
 using Happengo.Api.Infrastructure.Auth;
 using Happengo.Api.Infrastructure.Persistence;
@@ -46,9 +46,7 @@ internal static class ProfileModerationRoutes
         if (inputReason?.Trim() is not { Length: > 0 and <= 500 } reason)
             return Problems.InvalidModerationAction("A reason of 1 to 500 characters is required.");
         var label = verification?.Label?.Trim();
-        if (verification is not null && (verification.Type is not ("business" or "organization" or "person")
-            || label is not { Length: >= 2 and <= 40 }
-            || Regex.IsMatch(label, @"(?i)://|\bwww\.|\b[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b") || label.Any(char.IsControl)))
+        if (verification is not null && (!VerificationRules.IsType(verification.Type) || !VerificationRules.IsLabel(label)))
         {
             return Problems.InvalidModerationAction("Select a verification type and enter a label of 2 to 40 characters without URLs.");
         }
@@ -68,6 +66,8 @@ internal static class ProfileModerationRoutes
             user.VerificationLabel = label;
             user.VerifiedAt = now;
             user.VerifiedBy = moderator;
+            var pending = await db.Set<VerificationRequest>().SingleOrDefaultAsync(row => row.UserId == id && row.Status == "pending", ct);
+            pending?.Decide("approved", moderator, "Verified directly", now);
             reason = string.Concat($"{verification.Type}: {label}. {reason}".EnumerateRunes().Take(500).Select(rune => rune.ToString()));
         }
         else if (action == "unverify_user")

@@ -661,6 +661,102 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Happengo.Api.Identity.VerificationRequests.VerificationRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Instant>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Instant?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("decision_reason");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("message");
+
+                    b.Property<string>("ProofUrl")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("proof_url");
+
+                    b.Property<string>("RequestedLabel")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("requested_label");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("type");
+
+                    b.Property<Instant>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_verification_requests");
+
+                    b.HasIndex("DecidedBy")
+                        .HasDatabaseName("ix_verification_requests_decided_by");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_verification_requests_user_id")
+                        .HasFilter("status = 'pending'");
+
+                    b.HasIndex("Status", "CreatedAt")
+                        .HasDatabaseName("ix_verification_requests_status_created_at");
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_verification_requests_user_id_created_at");
+
+                    b.ToTable("verification_requests", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_verification_requests_decision", "(status = 'pending' AND decided_at IS NULL AND decided_by IS NULL AND decision_reason IS NULL) OR (status <> 'pending' AND decided_at IS NOT NULL AND decided_by IS NOT NULL AND decision_reason IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_verification_requests_label", "char_length(requested_label) BETWEEN 2 AND 40");
+
+                            t.HasCheckConstraint("ck_verification_requests_message", "char_length(message) BETWEEN 1 AND 500");
+
+                            t.HasCheckConstraint("ck_verification_requests_reason", "char_length(decision_reason) BETWEEN 1 AND 500");
+
+                            t.HasCheckConstraint("ck_verification_requests_status", "status IN ('pending', 'approved', 'rejected')");
+
+                            t.HasCheckConstraint("ck_verification_requests_type", "type IN ('business', 'organization', 'person')");
+                        });
+                });
+
             modelBuilder.Entity("Happengo.Api.Incidents.Incident", b =>
                 {
                     b.Property<Guid>("Id")
@@ -939,7 +1035,7 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
 
                     b.ToTable("moderation_actions", null, t =>
                         {
-                            t.HasCheckConstraint("ck_moderation_actions_action", "action IN ('hide_event', 'close_incident', 'auto_hide_event', 'dismiss_reports', 'restore_event', 'suspend_user', 'unsuspend_user', 'auto_hide_comment', 'hide_comment', 'restore_comment', 'restore_photo', 'remove_photo', 'auto_hide_photo', 'delete_reported_comment', 'delete_reported_photo', 'remove_avatar', 'clear_profile', 'verify_user', 'update_verification', 'unverify_user')");
+                            t.HasCheckConstraint("ck_moderation_actions_action", "action IN ('hide_event', 'close_incident', 'auto_hide_event', 'dismiss_reports', 'restore_event', 'suspend_user', 'unsuspend_user', 'auto_hide_comment', 'hide_comment', 'restore_comment', 'restore_photo', 'remove_photo', 'auto_hide_photo', 'delete_reported_comment', 'delete_reported_photo', 'remove_avatar', 'clear_profile', 'verify_user', 'update_verification', 'unverify_user', 'approve_verification_request', 'reject_verification_request')");
 
                             t.HasCheckConstraint("ck_moderation_actions_actor", "actor_user_id IS NOT NULL OR left(action, 5) = 'auto_'");
 
@@ -1157,6 +1253,22 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         .HasForeignKey("VerifiedBy")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_users_users_verified_by");
+                });
+
+            modelBuilder.Entity("Happengo.Api.Identity.VerificationRequests.VerificationRequest", b =>
+                {
+                    b.HasOne("Happengo.Api.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_verification_requests_users_decided_by");
+
+                    b.HasOne("Happengo.Api.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_verification_requests_users_user_id");
                 });
 
             modelBuilder.Entity("Happengo.Api.Incidents.Incident", b =>
