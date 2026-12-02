@@ -50,9 +50,8 @@ test("tab labels and empty states are translated", async () => {
 
 test("ICU plurals are available for later copy", async () => {
   await i18n.changeLanguage("en");
-  i18n.addResource("en", "translation", "dev.icu", "{count, plural, one {# event} other {# events}}");
-  expect(i18n.t("dev.icu", { count: 1 })).toBe("1 event");
-  expect(i18n.t("dev.icu", { count: 2 })).toBe("2 events");
+  expect(i18n.t("discover.countPill", { count: 1 })).toBe("1 event");
+  expect(i18n.t("discover.countPill", { count: 2 })).toBe("2 events");
 });
 
 test("the phone search count sits beside the compact placeholder", async () => {

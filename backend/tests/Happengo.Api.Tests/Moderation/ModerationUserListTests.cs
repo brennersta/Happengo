@@ -107,6 +107,7 @@ public sealed class ModerationUserListTests(ApiFactory factory) : IntegrationTes
         Id = Guid.NewGuid(),
         OwnerId = owner,
         Title = "Event",
+        ShareTokenHash = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32),
         StartAt = TestData.Now + Duration.FromHours(elapsed ? -3 : 1),
         EndAt = TestData.Now + Duration.FromHours(elapsed ? -1 : 2),
         CreatedAt = TestData.Now - Duration.FromDays(2),

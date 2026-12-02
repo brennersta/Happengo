@@ -83,7 +83,7 @@ export function Chip({
   const focus = useFocusVisible();
   const text = typeof count === "number" ? `${label}, ${count}` : label;
   const style = [styles.chip, typeof count === "number" && styles.countedChip, selected && styles.chipSelected, focus.focusVisible && focusRing(theme.focus)];
-  const labelStyle = [styles.chipText, selected && styles.chipTextSelected];
+  const labelStyle = [styles.chipText, typeof count === "number" && styles.countedChipText, selected && styles.chipTextSelected];
   const content = <>
     <Text style={labelStyle}>{label}</Text>
     {typeof count === "number" && <Text style={styles.chipCount}>{count}</Text>}
@@ -123,6 +123,7 @@ function createStyles(theme: Palette) {
     chipSelected: { backgroundColor: theme.primary },
     chipText: { color: theme.chipText, fontSize: 14, lineHeight: 20, fontWeight: "600" },
     countedChip: { flexDirection: "row", alignItems: "center", gap: 6 },
+    countedChipText: { fontSize: 15, flexShrink: 1 },
     chipCount: { color: theme.muted, backgroundColor: theme.surfaceMuted, overflow: "hidden", borderRadius: 12, paddingHorizontal: 6, fontSize: 14, lineHeight: 18 },
     chipTextSelected: { color: theme.onPrimary },
     cover: { width: "100%", height: "100%" },
