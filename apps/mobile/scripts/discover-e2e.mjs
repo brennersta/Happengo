@@ -162,6 +162,25 @@ async function assertEstonianFilters(browser) {
   }
 }
 
+async function assertCompactWelcome(browser) {
+  const context = await browser.newContext({ viewport: { width: 360, height: 640 }, locale: "pt-BR", isMobile: true });
+  try {
+    await context.addInitScript(() => localStorage.setItem("happengo.locale", "pt-BR"));
+    const page = await context.newPage();
+    await prepare(page);
+    await page.goto(base, { waitUntil: "domcontentloaded" });
+    const card = page.getByTestId("welcome-card");
+    await card.getByRole("heading", { name: "Sempre tem algo acontecendo!" }).waitFor();
+    const skip = card.getByRole("button", { name: "Pular", exact: true });
+    for (const node of [card, card.getByRole("button", { name: "Vamos descobrir" }), card.getByTestId("welcome-hint"), skip]) {
+      const box = await node.boundingBox();
+      assert(box && box.y >= 0 && box.y + box.height <= 640, "Welcome content overflows the 360×640 viewport.");
+    }
+    await skip.click();
+    assert(await page.evaluate(() => localStorage.getItem("happengo.discover-tour")) === "seen", "Welcome skip did not persist.");
+  } finally { await context.close(); }
+}
+
 async function assertEscapeSkips(browser) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await context.addInitScript(() => {
@@ -171,7 +190,7 @@ async function assertEscapeSkips(browser) {
   await prepare(page);
   try {
     await page.goto(base, { waitUntil: "domcontentloaded", timeout: 120_000 });
-    await page.getByRole("button", { name: "Start the tour" }).click();
+    await page.getByRole("button", { name: "Let’s discover" }).click();
     await page.getByText("Step 1 of 14").waitFor({ timeout: 20_000 });
     await page.keyboard.press("Escape");
     await page.getByTestId("discover-tour").waitFor({ state: "hidden" });
@@ -372,7 +391,7 @@ async function captureCompactDiscover(browser) {
       const pt = locale === "pt-BR";
       const next = page.getByRole("button", { name: pt ? "Próximo" : "Next", exact: true });
       const tour = page.getByTestId("discover-tour");
-      await page.getByRole("button", { name: pt ? "Começar o tour" : "Start the tour", exact: true }).click();
+      await page.getByRole("button", { name: pt ? "Vamos descobrir" : "Let’s discover", exact: true }).click();
       await tour.waitFor({ timeout: 45_000 });
       await next.click();
       await next.click();
@@ -579,7 +598,7 @@ async function captureTour(browser, options) {
   try {
     await page.goto(base, { waitUntil: "domcontentloaded", timeout: 120_000 });
     await page.waitForSelector("canvas.maplibregl-canvas", { timeout: 45_000 });
-    await page.getByRole("button", { name: "Começar o tour", exact: true }).click();
+    await page.getByRole("button", { name: "Vamos descobrir", exact: true }).click();
     await page.getByText(options.progress(1)).waitFor({ timeout: 20_000 });
     if (!options.emptyViewport) {
       const list = await page.evaluate(() => fetch(
@@ -651,7 +670,7 @@ async function captureTour(browser, options) {
       await apply.click();
       await page.getByRole("tab", { name: options.profile }).click();
       await page.getByRole("button", { name: options.replay }).click();
-      await page.getByRole("button", { name: "Começar o tour", exact: true }).click();
+      await page.getByRole("button", { name: "Vamos descobrir", exact: true }).click();
       for (let step = 1; step <= 8; step += 1) {
         await page.getByText(options.progress(step)).waitFor();
         if (step < 8) await page.getByRole("button", { name: options.next }).click();
@@ -1168,13 +1187,14 @@ async function run() {
   await prepare(page);
   try {
     await openDiscover(page, 390, 844);
-    await page.getByRole("heading", { name: "What’s happening near you?" }).waitFor();
-    await page.getByRole("button", { name: "Start the tour" }).click();
+    await page.getByRole("heading", { name: "There’s always something happening!" }).waitFor();
+    await page.getByRole("button", { name: "Let’s discover" }).click();
     assert(await page.evaluate(() => localStorage.getItem("happengo.discover-tour")) !== "seen", "Starting the tour marked it seen.");
     await page.getByTestId("discover-tour").waitFor({ timeout: 20_000 });
     await page.getByText("Step 1 of 14").waitFor();
     await page.getByRole("button", { name: "Next" }).click();
     await page.getByText("Step 2 of 14").waitFor();
+    await page.getByRole("heading", { name: "Explore the map!" }).waitFor();
     await page.getByRole("button", { name: "Back" }).click();
     await page.getByText("Step 1 of 14").waitFor();
     await page.getByRole("button", { name: "Skip tour" }).click();
@@ -1186,6 +1206,7 @@ async function run() {
     assert(await page.getByTestId("discover-tour").count() === 0, "The tour showed again after Skip.");
 
     await assertEscapeSkips(browser);
+    await assertCompactWelcome(browser);
     await assertEstonianFilters(browser);
 
     const search = page.getByRole("combobox", { name: "Search for a place" });

@@ -21,6 +21,7 @@ internal sealed class EventConfiguration : IEntityTypeConfiguration<Event>
         });
 
         builder.Property(e => e.Title).HasMaxLength(200).IsRequired();
+        builder.Property(e => e.ExternalUrl).HasColumnName("external_url").HasMaxLength(300);
         builder.Property(e => e.Description).HasMaxLength(4000);
         builder.Property(e => e.TimeZoneId).HasMaxLength(64).IsRequired();
         builder.Property(e => e.Address).HasMaxLength(500).IsRequired();

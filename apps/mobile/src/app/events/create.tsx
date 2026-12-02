@@ -1,3 +1,4 @@
+import { parseEventExternalUrl } from "@/events/eventExternalUrl";
 import { FullscreenDialog } from "@/navigation/FullscreenDialog";
 import { useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
@@ -111,6 +112,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
   const initialEnd = event ? eventDateTimeFields(event.endAt, event.timeZoneId) ?? { date: created.endDate, time: created.endTime } : { date: created.endDate, time: created.endTime };
   const [title, setTitle] = useState(event?.title ?? "");
   const [description, setDescription] = useState(event?.description ?? "");
+  const [externalUrl, setExternalUrl] = useState(event?.externalUrl ?? "");
   const [whenDraft, setWhenDraft] = useState(() => event ? draftFromSchedule({
     startDate: initialStart.date,
     startTime: initialStart.time,
@@ -224,7 +226,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
     }
     const when = freshStartNow(whenDraft);
     const values: CreateEventFormValues = {
-      title, description, startDate: when.start.date, startTime: when.start.time, endDate: when.end.date, endTime: when.end.time, timeZoneId, address, location, visibility, approvalMode, tags,
+      title, description, externalUrl, startDate: when.start.date, startTime: when.start.time, endDate: when.end.date, endTime: when.end.time, timeZoneId, address, location, visibility, approvalMode, tags,
       invitedFriendTags: visibility === "friends_only" ? invitedFriendTags : undefined,
     };
     const result = validateCreateEventForm(values);
@@ -247,6 +249,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
             ...settings,
             title: result.request.title,
             description: result.request.description,
+            externalUrl: result.request.externalUrl,
             startAt: result.request.startAt,
             endAt: result.request.endAt,
             timeZoneId: result.request.timeZoneId,
@@ -303,6 +306,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
   const validated = validateCreateEventForm({
     title,
     description,
+    externalUrl,
     startDate: scheduled.start.date,
     startTime: scheduled.start.time,
     endDate: scheduled.end.date,
@@ -333,6 +337,11 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
           <View testID="event-create-fields" style={[styles.card, wide && styles.cardSide]}>
             <Field label={t("createEvent.titleLabel")} value={title} onChangeText={setTitle} maxLength={200} />
             <Field label={t("createEvent.descriptionLabel")} value={description} onChangeText={setDescription} multiline maxLength={4000} />
+            <Field label={t("createEvent.externalUrlLabel")} value={externalUrl} onChangeText={setExternalUrl}
+              url placeholder="https://" />
+            {externalUrl.trim() && !parseEventExternalUrl(externalUrl) ? <Text accessibilityRole="alert" style={styles.error}>
+              {t("createEvent.errors.externalUrl")}
+            </Text> : null}
             <SuspendedBanner suspension={suspension} />
             <EventContentSwitches value={settings} onChange={(next) => {
               if (!next.photosEnabled) {
@@ -486,7 +495,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
   );
 }
 
-function Field(props: { label: string; value: string; onChangeText: (value: string) => void; multiline?: boolean; maxLength?: number }) {
+function Field(props: { label: string; value: string; onChangeText: (value: string) => void; multiline?: boolean; maxLength?: number; url?: boolean; placeholder?: string }) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   return (
@@ -498,6 +507,9 @@ function Field(props: { label: string; value: string; onChangeText: (value: stri
         onChangeText={props.onChangeText}
         multiline={props.multiline}
         maxLength={props.maxLength}
+        placeholder={props.placeholder}
+        keyboardType={props.url ? "url" : undefined}
+        autoCapitalize={props.url ? "none" : undefined}
         placeholderTextColor={theme.muted}
         selectionColor={theme.primary}
         style={[styles.input, props.multiline && styles.multiline]}

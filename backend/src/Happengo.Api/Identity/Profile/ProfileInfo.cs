@@ -1,3 +1,4 @@
+using Happengo.Api.Infrastructure;
 using System.Text.Json;
 
 namespace Happengo.Api.Identity.Profile;
@@ -50,17 +51,6 @@ internal static class ProfileInfo
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    internal static bool TryUrl(string? value, out string? normalized)
-    {
-        normalized = null;
-        if (value is not { Length: > 0 and <= 300 } || value.Any(char.IsControl)
-            || !Uri.TryCreate(value, UriKind.Absolute, out var uri)
-            || uri.Scheme != Uri.UriSchemeHttps || uri.HostNameType != UriHostNameType.Dns
-            || uri.UserInfo.Length != 0 || !uri.IsWellFormedOriginalString())
-        {
-            return false;
-        }
-        normalized = uri.AbsoluteUri;
-        return normalized.Length <= 300;
-    }
+    internal static bool TryUrl(string? value, out string? normalized) =>
+        PublicHttpsUrl.TryNormalize(value, out normalized);
 }

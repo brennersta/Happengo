@@ -10,3 +10,4 @@ Placeholder for review-feature notes. This scaffold does not add a review workfl
 - [0034 · Contact and verification requests](0034-contact-verification-requests.md)
 - [0035 · Estonian, filter counts and moderator users](0035-estonian-tags-moderator-users.md)
 - [0036 · Web sessions and welcome screen](0036-web-session-welcome.md)
+- [0037 · Welcome, tour copy and event information link](0037-welcome-tour-copy.md)

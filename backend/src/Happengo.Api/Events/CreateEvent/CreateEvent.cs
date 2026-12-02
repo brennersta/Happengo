@@ -36,6 +36,9 @@ internal static class CreateEvent
         CancellationToken cancellationToken)
     {
         var now = clock.GetCurrentInstant();
+        if (!PublicHttpsUrl.TryNormalizeOptional(request.ExternalUrl, out var externalUrl))
+            return Problems.InvalidExternalUrl();
+
         if (!CreateEventValidator.TryValidate(request, now, out var validated, out var detail))
         {
             return Problems.InvalidEvent(detail);
@@ -57,6 +60,7 @@ internal static class CreateEvent
             OwnerId = ownerId,
             Title = validated!.Title,
             Description = validated.Description,
+            ExternalUrl = externalUrl,
             StartAt = validated.StartAt,
             EndAt = validated.EndAt,
             TimeZoneId = validated.TimeZoneId,

@@ -1,6 +1,6 @@
 import { FullscreenDialog } from "@/navigation/FullscreenDialog";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
-import { AccessibilityInfo, Animated, findNodeHandle, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { AccessibilityInfo, Animated, findNodeHandle, Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Svg, { Path } from "react-native-svg";
 import { usePathname } from "expo-router";
@@ -44,6 +44,10 @@ export function DiscoverTour() {
   const bodyRef = useRef<ComponentRef<typeof Text>>(null);
   const step = tourStep(index);
   const total = tourStepCount();
+  const pointer = Platform.OS === "web" && typeof window !== "undefined" && window.matchMedia?.("(pointer: fine)")?.matches;
+  const pointerCopy = step.id === "gesture" || step.id === "pins" || step.id === "preview" || step.id === "apply" || step.id === "create";
+  const body = t(pointer && pointerCopy ? `tour.${step.id}Pointer` : `tour.${step.id}`);
+  const title = t(`tour.${step.id}Title`);
   const besidePanel = step.id === "apply" && Platform.OS === "web" && width >= phoneLayoutWidth;
   const onDiscover = isDiscoverPath(path);
   const visible = decision === "show" && onDiscover && map.ready;
@@ -128,10 +132,10 @@ export function DiscoverTour() {
       }
     };
     if (Platform.OS !== "web") {
-      AccessibilityInfo.announceForAccessibility(`${t("tour.progress", { current: index + 1, total })}. ${t(`tour.${step.id}`)}`);
+      AccessibilityInfo.announceForAccessibility(`${t("tour.progress", { current: index + 1, total })}. ${title} ${body}`);
     }
     focus();
-  }, [bubbleRef, visible, index, t, total, step.id]);
+  }, [bubbleRef, visible, index, t, total, title, body]);
 
   useEffect(() => {
     if (!visible || Platform.OS !== "web") return;
@@ -175,16 +179,24 @@ export function DiscoverTour() {
 
   if (decision === "intro" && onDiscover) {
     return <FullscreenDialog visible onClose={dismiss} label={t("tour.introTitle")} transparent>
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 16, backgroundColor: theme.scrim }}>
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 16, paddingTop: Math.max(insets.top, 12), paddingBottom: Math.max(insets.bottom, 12), backgroundColor: theme.scrim }}>
         <Pressable accessible={false} focusable={false} style={StyleSheet.absoluteFill} onPress={dismiss} />
-        <View accessibilityViewIsModal style={{ width: "100%", maxWidth: 600, padding: 24, gap: 14, borderRadius: 18, backgroundColor: theme.surfaceRaised }}>
+        <View accessibilityViewIsModal testID="welcome-card" style={styles.welcomeCard}>
+          <Text style={styles.welcomeWordmark}>happengo</Text>
           <Text ref={bodyRef} accessibilityRole="header" onLayout={() => {
             if (Platform.OS === "web") return;
             const handle = findNodeHandle(bodyRef.current);
             if (handle != null) AccessibilityInfo.setAccessibilityFocus(handle);
-          }} style={{ color: theme.ink, fontSize: 24, fontWeight: "700" }}>{t("tour.introTitle")}</Text>
-          <Text style={{ color: theme.ink, fontSize: 16, lineHeight: 24 }}>{t("tour.introBody")}</Text>
-          <GradientButton label={t("tour.start")} onPress={() => setDecision("show")} />
+          }} style={styles.welcomeTitle}>{t("tour.introTitle")}</Text>
+          <Text style={styles.welcomeBody}>{t("tour.introBody")}</Text>
+          <Image
+            source={require("../../assets/images/welcome.jpg")}
+            accessibilityLabel={t("tour.introPhotoAlt")}
+            resizeMode="cover"
+            style={[styles.welcomePhoto, { height: Math.max(0, Math.min(290, height - insets.top - insets.bottom - 335)) }]}
+          />
+          <GradientButton tall label={t("tour.start")} onPress={() => setDecision("show")} />
+          <Text testID="welcome-hint" style={styles.welcomeHint}>{t("tour.introHint")}</Text>
           <Pressable accessibilityRole="button" onPress={dismiss} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
             <Text style={{ color: theme.primaryText, fontSize: 16 }}>{t("tour.skipIntro")}</Text>
           </Pressable>
@@ -220,9 +232,7 @@ export function DiscoverTour() {
   const dim = step.id === "apply"
     ? "rgba(0,0,0,0.36)"
     : theme.scheme === "dark" ? "rgba(0,0,0,0.78)" : "rgba(20,33,61,0.68)";
-  const pointer = Platform.OS === "web" && typeof window !== "undefined" && window.matchMedia?.("(pointer: fine)")?.matches;
-  const pointerCopy = step.id === "gesture" || step.id === "pins" || step.id === "preview" || step.id === "apply" || step.id === "create";
-  const body = t(pointer && pointerCopy ? `tour.${step.id}Pointer` : `tour.${step.id}`);
+
 
   return (
     <View
@@ -255,7 +265,8 @@ export function DiscoverTour() {
         {...(Platform.OS === "web" ? { tabIndex: -1 as const } : {})}
       >
         <Text style={styles.progress}>{t("tour.progress", { current: index + 1, total })}</Text>
-        <Text ref={bodyRef} accessibilityLiveRegion="polite" nativeID="discover-tour-body" style={styles.body}>{body}</Text>
+        <Text accessibilityRole="header" nativeID="discover-tour-title" style={styles.title}>{title}</Text>
+        <Text ref={bodyRef} accessibilityLiveRegion="polite" style={styles.body}>{body}</Text>
         <View style={styles.actions}>
           {index > 0 ? <TourButton label={t("tour.back")} onPress={() => go(index - 1)} /> : null}
           <TourButton label={t("tour.skip")} onPress={dismiss} />
@@ -332,7 +343,7 @@ function Dim({ hole, color, width, height }: { hole: Box | null; color: string; 
 function webDialogProps() {
   return {
     dataSet: { discoverTour: "true" },
-    ...({ role: "dialog", "aria-modal": true, "aria-labelledby": "discover-tour-body" } as object),
+    ...({ role: "dialog", "aria-modal": true, "aria-labelledby": "discover-tour-title" } as object),
   };
 }
 
@@ -353,6 +364,13 @@ function createStyles(theme: Palette) {
       ...theme.shadow,
     },
     progress: { color: theme.primaryText, ...typography.progress },
-    body: { color: theme.ink, fontSize: 20, lineHeight: 28, fontWeight: "600" },
+    title: { ...typography.heading, color: theme.ink },
+    body: { color: theme.ink, fontSize: 16, lineHeight: 22 },
+    welcomeCard: { width: "100%", maxWidth: 600, maxHeight: "100%", padding: 18, gap: 8, borderRadius: 18, backgroundColor: theme.surface },
+    welcomeWordmark: { ...typography.heading, color: theme.primary, fontSize: 34, lineHeight: 40, textAlign: "center" },
+    welcomeTitle: { ...typography.heading, color: theme.ink, textAlign: "center" },
+    welcomeBody: { color: theme.ink, fontSize: 16, lineHeight: 22, textAlign: "center" },
+    welcomePhoto: { width: "100%", flexShrink: 1, borderRadius: 14 },
+    welcomeHint: { color: theme.muted, fontSize: 14, lineHeight: 20, textAlign: "center" },
   });
 }

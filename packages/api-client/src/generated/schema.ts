@@ -1106,6 +1106,7 @@ export interface components {
         CreateEventRequest: {
             title: string;
             description?: null | string;
+            externalUrl?: null | string;
             /** Format: date-time */
             startAt: string;
             /** Format: date-time */
@@ -1154,6 +1155,7 @@ export interface components {
         EditEventRequest: {
             title: null | string;
             description?: null | string;
+            externalUrl?: null | string;
             /** Format: date-time */
             startAt: null | string;
             /** Format: date-time */
@@ -1260,6 +1262,7 @@ export interface components {
             previewOpenCount?: null | number;
             /** Format: int32 */
             pageViewCount?: null | number;
+            externalUrl?: null | string;
         };
         /** @enum {string} */
         EventTag: "Music" | "Sports" | "Food" | "Art" | "Family" | "Tech" | "Nightlife" | "Outdoor" | "Culture" | "Education";

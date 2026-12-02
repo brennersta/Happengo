@@ -9,6 +9,8 @@ public sealed record EditEventRequest
 
     public string? Description { get; init; }
 
+    public string? ExternalUrl { get; init; }
+
     [Required]
     public DateTimeOffset? StartAt { get; init; }
 

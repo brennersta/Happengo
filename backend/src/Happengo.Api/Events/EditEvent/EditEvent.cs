@@ -58,6 +58,9 @@ internal static class EditEvent
             return Problems.EventConflict("An event that has ended cannot be edited.");
         }
 
+        if (!PublicHttpsUrl.TryNormalizeOptional(request.ExternalUrl, out var externalUrl))
+            return Problems.InvalidExternalUrl();
+
         var createRequest = new CreateEventRequest
         {
             Title = request.Title,
@@ -81,6 +84,7 @@ internal static class EditEvent
 
         e.Title = validated!.Title;
         e.Description = validated.Description;
+        e.ExternalUrl = externalUrl;
         e.StartAt = validated.StartAt;
         e.EndAt = validated.EndAt;
         e.TimeZoneId = validated.TimeZoneId;

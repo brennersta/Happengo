@@ -783,3 +783,7 @@ Signed-in users submit at `POST /v1/me/verification-requests` and read the lates
 Profile supports Estonian as a client-only language preference. Discover tag counts are separate badges. The moderator user directory reads `GET /v1/moderation/users` and uses existing profile and suspension actions.
 
 The web build defaults to persistent refresh tokens. See ADR 0005 and the Auth0 checklist in the Azure setup guide. The Discover welcome and tour share the existing seen flag.
+
+## Discover welcome and event information links
+
+The welcome uses the supplied photo in `apps/mobile/assets/images/welcome.jpg`. All 14 tour steps have localized titles and revised instructions. Onboarding still shares the existing seen flag. Event details support one optional public HTTPS link after the `EventExternalUrl` migration.

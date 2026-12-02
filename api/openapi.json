@@ -4302,6 +4302,12 @@
               "string"
             ]
           },
+          "externalUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "startAt": {
             "type": "string",
             "format": "date-time"
@@ -4488,6 +4494,12 @@
             ]
           },
           "description": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "externalUrl": {
             "type": [
               "null",
               "string"
@@ -4923,6 +4935,12 @@
               "integer"
             ],
             "format": "int32"
+          },
+          "externalUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

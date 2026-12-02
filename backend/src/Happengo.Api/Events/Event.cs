@@ -16,6 +16,8 @@ internal sealed class Event
 
     public string? Description { get; set; }
 
+    public string? ExternalUrl { get; set; }
+
     public Instant StartAt { get; set; }
 
     public Instant EndAt { get; set; }
