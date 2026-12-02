@@ -50,7 +50,7 @@ internal static class ProfileInfo
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private static bool TryUrl(string? value, out string? normalized)
+    internal static bool TryUrl(string? value, out string? normalized)
     {
         normalized = null;
         if (value is not { Length: > 0 and <= 300 } || value.Any(char.IsControl)

@@ -1,3 +1,4 @@
+using Happengo.Api.Identity.VerificationRequests;
 using Happengo.Api.Events.Views;
 using Happengo.Api.Admin;
 using Happengo.Api.Events;
@@ -307,6 +308,7 @@ public static class HappengoServices
         var v1 = app.MapGroup("/v1");
         FriendRoutes.Map(v1);
         ProfileRoutes.Map(v1);
+        VerificationRequestRoutes.Map(v1);
         PublicProfileRoutes.Map(v1);
         AvatarRoutes.Map(v1);
         ProfileModerationRoutes.Map(v1);

@@ -26,6 +26,8 @@ public static class ProblemTypes
     public const string AccountSuspended = "https://happengo.app/problems/account-suspended";
     public const string OwnContent = "https://happengo.app/problems/own-content";
     public const string ReportRateLimited = "https://happengo.app/problems/report-rate-limited";
+    public const string VerificationRequestConflict = "https://happengo.app/problems/verification-request-conflict";
+    public const string VerificationRequestRateLimited = "https://happengo.app/problems/verification-request-rate-limited";
     public const string ReportConflict = "https://happengo.app/problems/report-conflict";
     public const string InvalidModerationAction = "https://happengo.app/problems/invalid-moderation-action";
     public const string ModerationConflict = "https://happengo.app/problems/moderation-conflict";

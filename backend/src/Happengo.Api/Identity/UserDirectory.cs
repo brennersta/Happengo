@@ -136,6 +136,9 @@ public static class UserDirectory
             user.VerificationType is null ? null : user.Bio, ProfileInfo.Links(user))).ToArray();
     }
 
+    public static Task<int> PendingVerificationRequestsAsync(HappengoDbContext db, CancellationToken ct) =>
+        db.Set<VerificationRequests.VerificationRequest>().CountAsync(row => row.Status == "pending", ct);
+
     public static Task<bool> ExistsAsync(HappengoDbContext db, Guid id, CancellationToken ct) =>
         db.Users.AnyAsync(user => user.Id == id, ct);
 
