@@ -26,7 +26,8 @@ internal static class ReportRoutes
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
-            .ProducesProblem(StatusCodes.Status409Conflict);
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
         return group;
     }
 
@@ -35,6 +36,7 @@ internal static class ReportRoutes
         HappengoDbContext db,
         ViewerContext viewer,
         IClock clock,
+        IConfiguration configuration,
         CancellationToken cancellationToken)
     {
         if (viewer.Viewer.UserId is not Guid reporterId)
@@ -52,7 +54,15 @@ internal static class ReportRoutes
         if (!targetExists) return Problems.NotFoundReportTarget();
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        var lockKey = $"{reporterId:N}:{ReportConfiguration.TargetTypeToStored(request.TargetType)}:{request.TargetId:N}";
+        var reporterLock = $"reporter:{reporterId:N}";
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({reporterLock}, 0))", cancellationToken);
+        var cutoff = now - Duration.FromHours(24);
+        var dailyLimit = configuration.GetValue("Moderation:MaxReportsPerUserPerDay", 5);
+        if (await db.Reports.CountAsync(row => row.ReporterUserId == reporterId && row.CreatedAt >= cutoff, cancellationToken) >= dailyLimit)
+            return Problems.ReportRateLimited();
+
+        var lockKey = $"report-target:{ReportConfiguration.TargetTypeToStored(request.TargetType)}:{request.TargetId:N}";
         await db.Database.ExecuteSqlInterpolatedAsync(
             $"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))", cancellationToken);
         if (await db.Reports.AnyAsync(row => row.ReporterUserId == reporterId
@@ -71,7 +81,7 @@ internal static class ReportRoutes
         await db.SaveChangesAsync(cancellationToken);
         var reportCount = await db.Reports.CountAsync(row => row.TargetType == request.TargetType && row.TargetId == request.TargetId, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        var response = new ReportResponse(request.TargetType, request.TargetId, request.Reason, now.ToDateTimeOffset(), reportCount, reportCount >= 3);
+        var response = new ReportResponse(request.TargetType, request.TargetId, request.Reason, now.ToDateTimeOffset(), reportCount, reportCount >= ReportAccess.PriorityThreshold);
         return TypedResults.Created((string?)null, response);
     }
 }

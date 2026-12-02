@@ -14,6 +14,8 @@ public sealed record ModerationReportGroup(
 
 public static class ReportAccess
 {
+    public const int PriorityThreshold = 3;
+
     public static async Task<IReadOnlyList<ModerationReportGroup>> ModerationQueueAsync(
         HappengoDbContext db,
         CancellationToken cancellationToken)

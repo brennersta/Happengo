@@ -77,6 +77,26 @@ public sealed class ReportsModerationTests(ApiFactory factory) : IntegrationTest
         Assert.Equal(1, auditCount);
     }
 
+    [Fact]
+    public async Task Sixth_report_in_twenty_four_hours_is_rate_limited()
+    {
+        await factory.ResetAsync();
+        using var client = factory.CreateClient();
+        for (var index = 0; index < 6; index++)
+        {
+            using var created = await client.SendAsync(ApiJson.Post("/v1/events", EventRequest($"Report target {index}"), "event-owner"));
+            Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+            var id = (await created.Content.Read<EventResponse>())!.Id;
+            using var report = await client.SendAsync(ApiJson.Post("/v1/reports",
+                new CreateReportRequest(ReportTargetType.Event, id, ReportReason.SpamScam), "reporter"));
+            Assert.Equal(index < 5 ? HttpStatusCode.Created : HttpStatusCode.TooManyRequests, report.StatusCode);
+            if (index == 5)
+            {
+                Assert.Contains("report_rate_limited", await report.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+            }
+        }
+    }
+
     private static CreateEventRequest EventRequest(string title) => new()
     {
         Title = title,

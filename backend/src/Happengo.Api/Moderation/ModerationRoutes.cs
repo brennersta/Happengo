@@ -67,7 +67,7 @@ internal static class ModerationRoutes
 
         var groups = await ReportAccess.ModerationQueueAsync(db, cancellationToken);
         var ordered = groups
-            .OrderByDescending(row => row.ReportCount >= 3)
+            .OrderByDescending(row => row.ReportCount >= ReportAccess.PriorityThreshold)
             .ThenByDescending(row => row.LatestReportedAt).ToArray();
         if (ordered.Length == 0) return TypedResults.Ok(new ModerationQueueResponse([]));
 
@@ -100,7 +100,7 @@ internal static class ModerationRoutes
                 resolved = !incidentSummary.IsActive;
             }
             return new ModerationQueueItem(
-                row.TargetType, row.TargetId, title, category, description, address, row.ReportCount, row.ReportCount >= 3,
+                row.TargetType, row.TargetId, title, category, description, address, row.ReportCount, row.ReportCount >= ReportAccess.PriorityThreshold,
                 row.LatestReportedAt.ToDateTimeOffset(), row.Reasons, resolved);
         }).ToArray();
         return TypedResults.Ok(new ModerationQueueResponse(items));
