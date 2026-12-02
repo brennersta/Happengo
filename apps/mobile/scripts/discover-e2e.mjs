@@ -372,6 +372,7 @@ async function captureCompactDiscover(browser) {
       const pt = locale === "pt-BR";
       const next = page.getByRole("button", { name: pt ? "Próximo" : "Next", exact: true });
       const tour = page.getByTestId("discover-tour");
+      await page.getByRole("button", { name: pt ? "Começar o tour" : "Start the tour", exact: true }).click();
       await tour.waitFor({ timeout: 45_000 });
       await next.click();
       await next.click();
