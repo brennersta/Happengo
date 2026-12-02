@@ -1,3 +1,4 @@
+import { VerificationBadge } from "@/profiles/ProfileIdentity";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
 import { AccessibilityInfo, ActivityIndicator, Animated, Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -219,6 +220,7 @@ export default function DiscoverScreen() {
     mainTag: event.tags[0] ?? null,
     tagLabel: event.tags[0] ? t(`tags.${event.tags[0]}`) : null,
     happeningNow: isHappeningNow(event.startAt, event.endAt, new Date(now)),
+    verifiedLabel: event.hostVerification ? t("publicProfile.verified", { label: event.hostVerification.label }) : undefined,
   }));
   const incidentMarkers: MapMarker[] = (incidentsQuery.data ?? []).filter((incident) => incident.isActive).map((incident) => ({
     id: `incident:${incident.id}`,
@@ -675,6 +677,7 @@ function EventCard({ event, now, onPress, onExpired }: { event: MapEvent; now: n
             <Text numberOfLines={1} style={styles.cardTitle}>{event.title}</Text>
             {live ? <Text style={styles.nowBadge}>{t("discover.now")}</Text> : null}
           </View>
+          <VerificationBadge verification={event.hostVerification} iconOnly />
           <Text style={styles.meta}>{formatEventTime(event, t("localeCode"))}</Text>
           <Text numberOfLines={1} style={styles.meta}>{address ?? t("discover.addressUnavailable")}</Text>
           <Text style={styles.meta}>{attendanceCountsMessage(t, event)}</Text>

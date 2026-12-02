@@ -20,7 +20,7 @@ export function createWebMarker(
   const element = documentRef.createElement("button");
   element.type = "button";
   const tag = item.tagLabel || item.mainTag;
-  element.setAttribute("aria-label", `${item.title}${tag ? `, ${tag}` : ""}${item.happeningNow ? ", happening now" : ""}`);
+  element.setAttribute("aria-label", `${item.title}${tag ? `, ${tag}` : ""}${item.happeningNow ? ", happening now" : ""}${item.verifiedLabel ? `, ${item.verifiedLabel}` : ""}`);
   element.title = item.title;
   element.addEventListener("click", (event) => {
     event.stopPropagation();
@@ -44,6 +44,12 @@ export function createWebMarker(
   dot.style.cssText = `position:absolute;left:${dotInset}px;top:${dotInset}px;width:${PIN_DOT_SIZE}px;height:${PIN_DOT_SIZE}px;border-radius:50%;background:${PIN_DOT_COLOR};pointer-events:none;`;
   pin.append(dot);
   wrapper.append(aura, pin);
+  if (item.verifiedLabel) {
+    const check = documentRef.createElement("span");
+    check.textContent = "✓";
+    check.style.cssText = "position:absolute;top:3px;right:2px;width:14px;height:14px;border-radius:50%;background:#fff;color:#16455d;font:700 12px/14px sans-serif;text-align:center;pointer-events:none;";
+    wrapper.append(check);
+  }
   element.append(wrapper);
 
   if (liveAuraMode(item.happeningNow, reduceMotion) === "pulse") {

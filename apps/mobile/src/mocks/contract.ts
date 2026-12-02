@@ -1,3 +1,4 @@
+import { demoHostProfile, getDemoProfile } from "./profile";
 import { demoRole, demoPhotoNow, demoSuspended } from "./demoRole";
 import type { components } from "@happengo/api-client";
 import { hasEnded, isHappeningNow } from "../events/liveState";
@@ -490,7 +491,9 @@ function publish(event: EventResponse, now: Date, firstOnly = false): EventRespo
     ...rest,
     isOwner,
     hostUserId: event.hostUserId ?? (event.isOwner ? "demo-user" : "demo-host"),
-    hostDisplayName: event.hostDisplayName ?? (event.isOwner ? "Demo User" : "Demo Host"),
+    hostDisplayName: event.hostDisplayName ?? (event.isOwner ? getDemoProfile().displayName : demoHostProfile.displayName),
+    hostVerification: event.isOwner ? getDemoProfile().verification : demoHostProfile.verification,
+    hostAvatarUrl: firstOnly ? null : event.isOwner ? getDemoProfile().avatarUrl : demoHostProfile.avatarUrl,
     happeningNow: isHappeningNow(event.startAt, event.endAt, now),
     invitedFriendTags: isOwner ? invitedFriendTags ?? [] : null,
     photos: firstOnly ? photos.slice(0, 1) : photos,
@@ -602,7 +605,8 @@ export function demoCommentResponse(method: string, url: URL, eventId: string, c
     const cursor = url.searchParams.get("cursor");
     const start = cursor ? existing.findIndex((item) => item.id === cursor) + 1 : 0;
     if (!Number.isInteger(limit) || limit < 1 || limit > 50 || (cursor && start === 0)) return { status: 400 };
-    const items = existing.slice(start, start + limit);
+    const items = existing.slice(start, start + limit).map((comment) => comment.authorUserId === getDemoProfile().id
+      ? { ...comment, authorPhotoUrl: getDemoProfile().avatarUrl, authorVerification: getDemoProfile().verification } : comment);
     return { status: 200, data: { items, nextCursor: start + limit < existing.length ? items.at(-1)?.id : null } };
   }
   if (method === "DELETE") {
@@ -619,10 +623,25 @@ export function demoCommentResponse(method: string, url: URL, eventId: string, c
   const createdAt = new Date().toISOString();
   const comment: DemoComment = {
     id: globalThis.crypto?.randomUUID?.() ?? `demo-comment-${Date.now()}-${Math.random()}`,
-    eventId, authorUserId: "demo-user", moderationState: "none", authorDisplayName: "Demo", authorPhotoUrl: null, body, createdAt,
+    eventId, authorUserId: getDemoProfile().id, moderationState: "none", authorDisplayName: getDemoProfile().displayName,
+    authorPhotoUrl: getDemoProfile().avatarUrl ?? null, body, createdAt,
     phase: createdAt < event.startAt ? "before" : createdAt < event.endAt ? "during" : "after",
     canDelete: true,
   };
   demoComments.set(eventId, [comment, ...existing]);
   return { status: 201, data: comment };
+}
+
+
+export function getDemoPublicProfile(id: string): components["schemas"]["PublicProfileResponse"] | null {
+  const role = demoRole();
+  const self = role !== "signed-out" && id === getDemoProfile().id;
+  const person = self ? getDemoProfile() : id === demoHostProfile.id ? demoHostProfile : null;
+  if (!person || (!person.verification && role === "signed-out")) return null;
+  const upcoming = listEvents("-180,-85,180,85").items.filter((item) => item.hostUserId === id && !item.cancelledAt).slice(0, 20);
+  return { id, displayName: person.displayName, avatarUrl: person.avatarUrl ?? null, avatarLargeUrl: person.avatarUrl ?? null,
+    verification: person.verification ?? null, bio: person.verification ? person.bio ?? null : null,
+    category: person.verification ? person.category ?? null : null, websiteUrl: person.verification ? person.websiteUrl ?? null : null,
+    links: person.verification ? person.links ?? null : null, publicAddress: person.verification ? person.publicAddress ?? null : null,
+    upcomingEvents: upcoming, isSelf: self, canModerate: role !== "signed-out" && getDemoProfile().isModerator };
 }

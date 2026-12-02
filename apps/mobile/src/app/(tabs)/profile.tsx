@@ -1,3 +1,4 @@
+import { ProfileEditor } from "@/profiles/ProfileEditor";
 import { SuspendedBanner } from "@/auth/SuspendedBanner";
 import { moderationSummaryQuery } from "@/reports/moderationSummaryQuery";
 import { problemCode, problemMessageKey } from "@/api/problemCopy";
@@ -98,6 +99,7 @@ export default function ProfileScreen() {
               <Text accessibilityRole="alert" style={styles.error}>{t("profile.loadError")}</Text>
             ) : profile.data ? (
               <>
+                <ProfileEditor key={profile.data.id} profile={profile.data} />
                 <Text style={styles.label}>{t("profile.displayName")}</Text>
                 <TextInput
                   accessibilityLabel={t("profile.displayName")}

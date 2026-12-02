@@ -15,7 +15,7 @@ namespace Happengo.Api.Media;
 internal static class MediaModule
 {
     private static readonly SemaphoreSlim ImageJobs = new(2, 2);
-    private const string JpegCache = "public, max-age=31536000, immutable";
+    internal const string JpegCache = "public, max-age=31536000, immutable";
 
     public static void Map(RouteGroupBuilder group)
     {
@@ -45,37 +45,8 @@ internal static class MediaModule
         if (await db.EventPhotos.CountAsync(row => row.EventId == eventId, ct) >= EventPhotoAccess.Limit)
             return PhotoProblem(409, "photo-limit", "The event gallery is full");
 
-        if (http.Request.ContentLength > PhotoEncoder.MaxBytes || !http.Request.HasFormContentType)
-            return InvalidPhoto();
-        if (!await ImageJobs.WaitAsync(TimeSpan.FromSeconds(10), ct))
-        {
-            http.Response.Headers.RetryAfter = "5";
-            return PhotoProblem(503, "image-busy", "Photo processing is busy");
-        }
-
-        EncodedPhoto? image;
-        try
-        {
-            var limit = http.Features.Get<IHttpMaxRequestBodySizeFeature>();
-            if (limit is { IsReadOnly: false }) limit.MaxRequestBodySize = PhotoEncoder.MaxBytes;
-            http.Features.Set<IFormFeature>(new FormFeature(http.Request, new FormOptions { MultipartBodyLengthLimit = PhotoEncoder.MaxBytes }));
-            var form = await http.Request.ReadFormAsync(ct);
-            var file = form.Files.GetFile("file");
-            if (form.Files.Count != 1 || file is null || file.Length is <= 0 or > PhotoEncoder.MaxBytes)
-                return InvalidPhoto();
-            using var bytes = new MemoryStream((int)file.Length);
-            await file.CopyToAsync(bytes, ct);
-            image = PhotoEncoder.Encode(bytes.ToArray());
-        }
-        catch (Exception exception) when (exception is BadHttpRequestException or InvalidDataException)
-        {
-            return InvalidPhoto();
-        }
-        finally
-        {
-            ImageJobs.Release();
-        }
-        if (image is null) return InvalidPhoto();
+        var (image, error) = await ReadImageAsync(http, PhotoEncoder.Encode, ct);
+        if (error is not null || image is null) return error ?? InvalidPhoto();
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await EventAccess.LockForUpdateAsync(db, eventId, ct);
@@ -194,7 +165,43 @@ internal static class MediaModule
         }
     }
 
-    private static async Task DeleteBlobsAsync(IEventPhotoStorage storage, string name, string? thumbnail, ILoggerFactory loggerFactory)
+    internal static async Task<(EncodedPhoto? Image, IResult? Error)> ReadImageAsync(
+        HttpContext http, Func<byte[], EncodedPhoto?> encode, CancellationToken ct)
+    {
+        if (http.Request.ContentLength > PhotoEncoder.MaxBytes || !http.Request.HasFormContentType)
+            return (null, InvalidPhoto());
+        if (!await ImageJobs.WaitAsync(TimeSpan.FromSeconds(10), ct))
+        {
+            http.Response.Headers.RetryAfter = "5";
+            return (null, PhotoProblem(503, "image-busy", "Photo processing is busy"));
+        }
+
+        EncodedPhoto? image;
+        try
+        {
+            var limit = http.Features.Get<IHttpMaxRequestBodySizeFeature>();
+            if (limit is { IsReadOnly: false }) limit.MaxRequestBodySize = PhotoEncoder.MaxBytes;
+            http.Features.Set<IFormFeature>(new FormFeature(http.Request, new FormOptions { MultipartBodyLengthLimit = PhotoEncoder.MaxBytes }));
+            var form = await http.Request.ReadFormAsync(ct);
+            var file = form.Files.GetFile("file");
+            if (form.Files.Count != 1 || file is null || file.Length is <= 0 or > PhotoEncoder.MaxBytes)
+                return (null, InvalidPhoto());
+            using var bytes = new MemoryStream((int)file.Length);
+            await file.CopyToAsync(bytes, ct);
+            image = encode(bytes.ToArray());
+        }
+        catch (Exception exception) when (exception is BadHttpRequestException or InvalidDataException)
+        {
+            return (null, InvalidPhoto());
+        }
+        finally
+        {
+            ImageJobs.Release();
+        }
+        return image is null ? (null, InvalidPhoto()) : (image, null);
+    }
+
+    internal static async Task DeleteBlobsAsync(IEventPhotoStorage storage, string? name, string? thumbnail, ILoggerFactory loggerFactory)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         foreach (var key in new[] { name, thumbnail }.OfType<string>())

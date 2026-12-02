@@ -23,6 +23,7 @@ import {
   getDemoAttendance,
   getDemoPendingRequests,
   getEvent,
+  getDemoPublicProfile,
   getSharedDemoEvent,
   revealDemoShareToken,
   setDemoInterest,
@@ -32,7 +33,7 @@ import {
   requestDemoAttendance,
   type CreateEventRequest,
 } from "./contract";
-import { getDemoProfile, updateDemoAttendanceSharing, updateDemoDisplayName } from "./profile";
+import { changeDemoVerification, getDemoProfile, saveDemoProfileInfo, setDemoAvatar, updateDemoAttendanceSharing, updateDemoDisplayName, type DemoProfileInfo } from "./profile";
 import { closeDemoIncident, createDemoIncident, getDemoIncident, listDemoIncidents, voteDemoIncident } from "./incidents";
 
 let patched = false;
@@ -48,6 +49,27 @@ export async function enableFetchMocks(): Promise<void> {
     const path = url.pathname;
     const denied = demoWriteProblem(request.method, path);
     if (denied) return Response.json(denied, { status: denied.status });
+    const profileId = path.match(/^\/v1\/users\/([^/]+)$/)?.[1];
+    if (request.method === "GET" && profileId) {
+      const item = getDemoPublicProfile(decodeURIComponent(profileId));
+      return item ? Response.json(item) : problem(404);
+    }
+    const moderationProfile = path.match(/^\/v1\/moderation\/users\/([^/]+)\/(verify|unverify|remove-avatar|clear-profile)$/);
+    if (request.method === "POST" && moderationProfile?.[1] && moderationProfile[2]) {
+      const result = changeDemoVerification(moderationProfile[1], moderationProfile[2], await request.json());
+      return Response.json(result, { status: result.status });
+    }
+    if (request.method === "PUT" && path === "/v1/me/profile-info") {
+      const result = saveDemoProfileInfo(await request.json() as DemoProfileInfo);
+      return result ? Response.json(result) : Response.json({ code: "not_verified" }, { status: 409 });
+    }
+    if (path === "/v1/me/avatar" && ["PUT", "DELETE"].includes(request.method)) {
+      if (demoRole() === "signed-out") return problem(401);
+      const file = request.method === "PUT" ? (await request.formData() as unknown as { get(name: string): unknown }).get("file") : null;
+      if (request.method === "PUT" && !(file instanceof Blob)) return problem(400);
+      await setDemoAvatar(file instanceof Blob ? file : null);
+      return new Response(null, { status: 204 });
+    }
     const comment = path.match(/^\/v1\/events\/([^/]+)\/comments(?:\/([^/]+))?$/);
     if (comment?.[1] && ["GET", "POST", "DELETE"].includes(request.method)) {
       const body = request.method === "POST" ? (await request.json() as { body?: unknown }).body : undefined;

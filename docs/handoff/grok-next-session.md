@@ -761,3 +761,9 @@ Jest was not run.
 ## Azure MVP hosting
 
 Branch `codex/azure-mvp-hosting` adds North Europe Bicep resources, managed identity database connectivity, GHCR publishing from main and a manual Azure deployment workflow. The first rollout starts with internal ingress, runs EF migrations in a Container Apps job, then enables external HTTPS. See review 0028 for local command results and docs/operations/azure-setup.md for the operator steps. Auth0 values, moderator IDs and the hosted Expo URL are configured when setting up the environment. No Azure commands or deployments were run.
+
+### 2026-12-02 · Profiles and verification
+
+Profile photos use `PUT /v1/me/avatar` and `DELETE /v1/me/avatar`. Verified users edit public info at `PUT /v1/me/profile-info`. A host's profile is read at `GET /v1/users/{id}` subject to ADR 0015. Event links add `fromEvent` so a report includes its source event.
+
+To verify a host, open their profile from an event or open their user card in Moderation. Choose a type and label and give an audit reason. Moderator routes under `/v1/moderation/users/{id}` provide `verify`, `unverify`, `remove-avatar` and `clear-profile`. The avatar and event-photo pipelines share storage and processing limits.

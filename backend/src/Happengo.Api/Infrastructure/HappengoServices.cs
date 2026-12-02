@@ -201,7 +201,7 @@ public static class HappengoServices
 
                     foreach (var operation in path.Operations.Values)
                     {
-                        if (operation.OperationId == "UploadEventPhoto")
+                        if (operation.OperationId is "UploadEventPhoto" or "UploadCurrentUserAvatar")
                         {
                             // Document multipart without content-type routing so authorization runs before form validation.
                             operation.RequestBody = new OpenApiRequestBody
@@ -306,6 +306,9 @@ public static class HappengoServices
         var v1 = app.MapGroup("/v1");
         FriendRoutes.Map(v1);
         ProfileRoutes.Map(v1);
+        PublicProfileRoutes.Map(v1);
+        AvatarRoutes.Map(v1);
+        ProfileModerationRoutes.Map(v1);
         GetEventsInBounds.Map(v1);
         GetMyEvents.Map(v1);
         RotateShareLink.Map(v1);

@@ -1,3 +1,5 @@
+import { useRouter } from "expo-router";
+import { VerificationBadge } from "@/profiles/ProfileIdentity";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useState } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -32,6 +34,7 @@ export function MapMarkerPreview({ item, now, position, mapSize, topInset, botto
   const [cardHeight, setCardHeight] = useState(0);
   const cardRef = useAnchorRef();
   useTourAnchor("preview", cardRef);
+  const router = useRouter();
   const isEvent = item.kind === "event";
   const title = isEvent ? item.value.title : t(`incidents.categories.${item.value.category}`);
   const live = isEvent && isHappeningNow(item.value.startAt, item.value.endAt, new Date(now));
@@ -59,6 +62,12 @@ export function MapMarkerPreview({ item, now, position, mapSize, topInset, botto
           </View>
           {isEvent ? (
             <>
+              {item.value.hostVerification && item.value.hostUserId ? <Pressable accessibilityRole="link"
+                style={{ minHeight: 44, justifyContent: "center" }}
+                onPress={() => router.push({ pathname: "/users/[id]" as never, params: { id: item.value.hostUserId!, fromEvent: item.value.id } })}>
+                <Text numberOfLines={1} style={styles.meta}>{item.value.hostDisplayName}</Text>
+                <VerificationBadge verification={item.value.hostVerification} />
+              </Pressable> : null}
               <Text style={styles.meta}>{formatEventTime(item.value, t("localeCode"))}</Text>
               {address ? <Text numberOfLines={1} style={styles.meta}>{address}</Text> : null}
               {item.value.description ? <Text numberOfLines={2} style={styles.description}>{item.value.description}</Text> : null}

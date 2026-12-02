@@ -1,3 +1,5 @@
+using Happengo.Api.Identity.Profile;
+using Happengo.Api.Media;
 using Happengo.Api.Attendance;
 using Happengo.Api.Events;
 using Happengo.Api.Identity;
@@ -14,7 +16,8 @@ namespace Happengo.Api.Comments;
 
 public sealed record CreateCommentRequest(string? Body);
 public sealed record CommentResponse(Guid Id, Guid EventId, Guid AuthorUserId, string? AuthorDisplayName,
-    string? AuthorPhotoUrl, string Body, DateTimeOffset CreatedAt, CommentPhase Phase, bool CanDelete, ModerationState ModerationState);
+    string? AuthorPhotoUrl, string Body, DateTimeOffset CreatedAt, CommentPhase Phase, bool CanDelete, ModerationState ModerationState,
+    VerificationBadge? AuthorVerification = null);
 public sealed record CommentPage(IReadOnlyList<CommentResponse> Items, string? NextCursor);
 
 internal static class CommentRoutes
@@ -33,7 +36,7 @@ internal static class CommentRoutes
     }
 
     private static async Task<IResult> List(Guid eventId, string? shareToken, string? cursor, int? limit,
-        HappengoDbContext db, ViewerContext viewerContext, IClock clock, CancellationToken ct)
+        HappengoDbContext db, ViewerContext viewerContext, IClock clock, IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken ct)
     {
         var viewer = viewerContext.Viewer;
         var context = await EventAccess.FindReadableAsync(db, eventId, viewer, clock.GetCurrentInstant(), shareToken, ct);
@@ -54,14 +57,14 @@ internal static class CommentRoutes
         var rows = await query.OrderByDescending(row => row.CreatedAt).ThenByDescending(row => row.Id)
             .Take(size + 1).ToListAsync(ct);
         var visible = rows.Take(size).ToArray();
-        var authors = await UserDirectory.CommentAuthorsAsync(db, visible.Select(row => row.AuthorUserId).Distinct().ToArray(), ct);
-        var byId = authors.ToDictionary(author => author.Id);
+        var byId = await AvatarAccess.ForUsersAsync(db, visible.Select(row => row.AuthorUserId).Distinct().ToArray(),
+            viewer.UserId, clock.GetCurrentInstant(), storage, loggerFactory.CreateLogger("Happengo.Api.Identity"), ct);
         var items = visible.Select(row => Map(row, byId.GetValueOrDefault(row.AuthorUserId), viewer.UserId, context.OwnerId)).ToArray();
         return TypedResults.Ok(new CommentPage(items, rows.Count > size ? Cursor(visible[^1]) : null));
     }
 
     private static async Task<IResult> Create(Guid eventId, string? shareToken, CreateCommentRequest request,
-        HappengoDbContext db, ViewerContext viewerContext, IClock clock, CancellationToken ct)
+        HappengoDbContext db, ViewerContext viewerContext, IClock clock, IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken ct)
     {
         var viewer = viewerContext.Viewer;
         if (viewer.UserId is not Guid userId) return Problems.Unauthorized("Sign in to comment.");
@@ -93,7 +96,7 @@ internal static class CommentRoutes
         };
         db.Comments.Add(row);
         await db.SaveChangesAsync(ct);
-        var author = (await UserDirectory.CommentAuthorsAsync(db, [userId], ct)).SingleOrDefault();
+        var author = (await AvatarAccess.ForUsersAsync(db, [userId], userId, now, storage, loggerFactory.CreateLogger("Happengo.Api.Identity"), ct)).GetValueOrDefault(userId);
         return TypedResults.Created((string?)null, Map(row, author, userId, context.OwnerId));
     }
 
@@ -129,12 +132,12 @@ internal static class CommentRoutes
         return TypedResults.NoContent();
     }
 
-    private static CommentResponse Map(Comment row, CommentAuthorProfile? author, Guid? viewerId, Guid ownerId) =>
-        new(row.Id, row.EventId, row.AuthorUserId, author?.DisplayName, author?.PhotoUrl, row.Body,
+    private static CommentResponse Map(Comment row, ProfileIdentity? author, Guid? viewerId, Guid ownerId) =>
+        new(row.Id, row.EventId, row.AuthorUserId, author?.DisplayName, author?.AvatarUrl, row.Body,
             row.CreatedAt.ToDateTimeOffset(), row.Phase, viewerId == row.AuthorUserId || viewerId == ownerId,
             viewerId == row.AuthorUserId && row.HiddenAt is not null
                 ? row.HideSource == "auto_reports" ? ModerationState.UnderReview : ModerationState.Hidden
-                : ModerationState.None);
+                : ModerationState.None, author?.Verification);
 
     private static string Cursor(Comment row)
     {

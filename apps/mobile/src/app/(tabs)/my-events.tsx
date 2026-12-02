@@ -1,3 +1,4 @@
+import { VerificationBadge } from "@/profiles/ProfileIdentity";
 import { SuspendedBanner, useSuspension } from "@/auth/SuspendedBanner";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
@@ -112,6 +113,7 @@ export default function MyEventsScreen() {
                     {item.moderationState === "under_review" || item.moderationState === "hidden" ? (
                       <Text style={styles.cancelledBadge}>{t(`eventDetail.moderation.${item.moderationState}`)}</Text>
                     ) : null}
+                    <VerificationBadge verification={item.hostVerification} iconOnly />
                     {item.description ? <Text numberOfLines={2} style={styles.description}>{item.description}</Text> : null}
                     <Text style={styles.meta}>{address ?? t("discover.addressUnavailable")}</Text>
                     <Text style={styles.meta}>{formatEventTime(item, t("localeCode"))}</Text>

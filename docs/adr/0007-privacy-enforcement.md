@@ -46,3 +46,7 @@ Changes to this policy need the identity owner's CLEAR.
 ## Past events
 
 Ended events stay off Discover. My Events retains past events for the host and for attendees whose current attendance is `attending`, subject to moderation visibility.
+
+### Public host profiles
+
+[ADR 0015](0015-profiles-verification.md) permits signed-out event readers to see host identity only when the host is verified. For non-verified profiles, viewers need a qualifying readable event, friendship, ownership, or moderator access. Others receive 404. Suspended profiles are restricted to their owner and moderators.

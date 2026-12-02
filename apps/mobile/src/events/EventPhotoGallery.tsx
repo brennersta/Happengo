@@ -1,3 +1,4 @@
+import { ProfileAvatar } from "@/profiles/ProfileIdentity";
 import { FullscreenDialog } from "@/navigation/FullscreenDialog";
 import { useEffect, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
@@ -123,6 +124,7 @@ export function EventPhotoGallery({ event, shareToken, signedIn, onExpired }: {
             <EventCoverImage uri={photo.url} tag={event.tags[0]} onExpired={onExpired} resizeMode="contain" />
           </View>
           {thumbnails(true)}
+          <ProfileAvatar name={photo.uploadedByDisplayName} url={photo.uploaderAvatarUrl} />
           {photo.uploadedByDisplayName ? (signedIn && event.photosEnabled !== false
             && (!photo.canDelete || (event.isOwner && photo.uploadedByUserId !== event.hostUserId))
             ? <Pressable accessibilityRole="button" onPress={() => setAuthorOpen(!authorOpen)} style={styles.close}>

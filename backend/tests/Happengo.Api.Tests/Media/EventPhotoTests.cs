@@ -323,15 +323,7 @@ public sealed class PhotoEncoderTests
     [Fact]
     public void Jpeg_orientation_is_applied_and_metadata_is_removed()
     {
-        using var original = new SKBitmap(800, 400);
-        original.Erase(SKColors.Red);
-        using var jpeg = original.Encode(SKEncodedImageFormat.Jpeg, 82);
-        var source = jpeg.ToArray();
-        // Little-endian TIFF IFD with orientation 6 and a GPS IFD pointer.
-        var exif = Convert.FromHexString("45786966000049492A0008000000020012010300010000000600000025880400010000002600000000000000000000000000");
-        byte[] withExif = [.. source[..2], 0xff, 0xe1, 0, (byte)(exif.Length + 2), .. exif, .. source[2..]];
-
-        var result = PhotoEncoder.Encode(withExif);
+        var result = PhotoEncoder.Encode(JpegWithExif());
         Assert.NotNull(result);
         Assert.Equal(400, result.Width);
         Assert.Equal(800, result.Height);
@@ -339,6 +331,32 @@ public sealed class PhotoEncoderTests
         using var thumb = SKBitmap.Decode(result.Thumbnail);
         Assert.Equal(240, thumb.Width);
         Assert.Equal(480, thumb.Height);
+    }
+
+    [Fact]
+    public void Avatar_is_square_and_strips_exif_from_both_renditions()
+    {
+        var result = PhotoEncoder.EncodeAvatar(JpegWithExif());
+        Assert.NotNull(result);
+        foreach (var (bytes, size) in new[] { (result.Full, 512), (result.Thumbnail, 128) })
+        {
+            Assert.Equal(-1, bytes.AsSpan().IndexOf("Exif"u8));
+            using var image = SKBitmap.Decode(bytes);
+            Assert.Equal(size, image.Width);
+            Assert.Equal(size, image.Height);
+        }
+    }
+
+    private static byte[] JpegWithExif()
+    {
+        using var original = new SKBitmap(800, 400);
+        original.Erase(SKColors.Red);
+        using var jpeg = original.Encode(SKEncodedImageFormat.Jpeg, 82);
+        var source = jpeg.ToArray();
+        // Little-endian TIFF IFD with orientation 6 and a GPS IFD pointer.
+        var exif = Convert.FromHexString("45786966000049492A0008000000020012010300010000000600000025880400010000002600000000000000000000000000");
+        return [.. source[..2], 0xff, 0xe1, 0, (byte)(exif.Length + 2), .. exif, .. source[2..]];
+
     }
 
     [Fact]

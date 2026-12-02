@@ -221,7 +221,7 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
 function PointMarker({ marker, longitude, latitude, onPress }: { marker: MapMarker; longitude: number; latitude: number; onPress: () => void }) {
   return (
     <Marker key={marker.id} id={marker.id} lngLat={[longitude, latitude]} anchor="bottom" onPress={onPress}>
-              <NativeMarker title={marker.title} mainTag={marker.mainTag} tagLabel={marker.tagLabel} happeningNow={marker.happeningNow} kind={marker.kind} />
+              <NativeMarker title={marker.title} mainTag={marker.mainTag} tagLabel={marker.tagLabel} happeningNow={marker.happeningNow} kind={marker.kind} verifiedLabel={marker.verifiedLabel} />
     </Marker>
   );
 }
@@ -237,7 +237,7 @@ const styles = StyleSheet.create({
   clusterText: { fontSize: 14, fontWeight: "800" },
 });
 
-function NativeMarker({ title, mainTag, tagLabel, happeningNow, kind }: { title: string; mainTag?: string | null; tagLabel?: string | null; happeningNow?: boolean; kind?: "event" | "incident" }) {
+function NativeMarker({ title, mainTag, tagLabel, happeningNow, kind, verifiedLabel }: { title: string; mainTag?: string | null; tagLabel?: string | null; happeningNow?: boolean; kind?: "event" | "incident"; verifiedLabel?: string }) {
   const [progress] = useState(() => new Animated.Value(0));
   const [reduceMotion, setReduceMotion] = useState(false);
   useEffect(() => {
@@ -259,11 +259,13 @@ function NativeMarker({ title, mainTag, tagLabel, happeningNow, kind }: { title:
   const scale = progress.interpolate({ inputRange: [0, 1], outputRange: [1, 1.75] });
   const opacity = progress.interpolate({ inputRange: [0, 1], outputRange: [0.4, 0] });
   return (
-    <View accessible accessibilityLabel={`${title}${tagLabel || mainTag ? `, ${tagLabel || mainTag}` : ""}${happeningNow ? ", happening now" : ""}`} style={styles.markerContainer}>
+    <View accessible accessibilityLabel={`${title}${tagLabel || mainTag ? `, ${tagLabel || mainTag}` : ""}${happeningNow ? ", happening now" : ""}${verifiedLabel ? `, ${verifiedLabel}` : ""}`} style={styles.markerContainer}>
       {aura !== "none" ? <Animated.View style={[styles.aura, aura === "static" ? styles.staticAura : { transform: [{ scale }], opacity }]} /> : null}
       <View style={[styles.marker, { backgroundColor: kind === "incident" ? INCIDENT_MARKER_COLOR : EVENT_MARKER_COLOR }]}>
         <View style={styles.markerDot} />
       </View>
+      {verifiedLabel && <Text style={{ position: "absolute", top: 0, right: 2, width: 16, height: 16, borderRadius: 8,
+        textAlign: "center", fontSize: 14, lineHeight: 16, fontWeight: "700", backgroundColor: "#fff", color: "#16455d" }}>✓</Text>}
     </View>
   );
 }

@@ -1,3 +1,5 @@
+using Happengo.Api.Identity.Profile;
+using Happengo.Api.Media;
 using Happengo.Api.Identity;
 using Happengo.Api.Infrastructure;
 using Happengo.Api.Infrastructure.Auth;
@@ -15,7 +17,7 @@ public sealed record FriendInviteIssuedResponse(string Token, string Path);
 
 public sealed record FriendInvitePreviewResponse(string? DisplayName);
 
-public sealed record FriendResponse(Guid UserId, string? DisplayName, IReadOnlyList<string> Tags);
+public sealed record FriendResponse(Guid UserId, string? DisplayName, IReadOnlyList<string> Tags, string? AvatarUrl = null);
 
 public sealed record ReplaceFriendTagsRequest(IReadOnlyList<string>? Tags);
 
@@ -95,6 +97,7 @@ internal static class FriendRoutes
     private static async Task<Results<Ok<IReadOnlyList<FriendResponse>>, ProblemHttpResult>> List(
         HappengoDbContext db,
         ViewerContext viewerContext,
+        IClock clock, IEventPhotoStorage storage, ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
         if (viewerContext.Viewer.UserId is not Guid userId)
@@ -103,19 +106,19 @@ internal static class FriendRoutes
         }
 
         var friendIds = await FriendAccess.FriendIdsOf(db, userId).ToListAsync(cancellationToken);
-        var people = await UserDirectory.DisplayNamesAsync(db, friendIds, cancellationToken);
+        var people = await AvatarAccess.ForUsersAsync(db, friendIds.ToArray(), userId, clock.GetCurrentInstant(), storage, loggerFactory.CreateLogger("Happengo.Api.Identity"), cancellationToken);
         var tags = await db.FriendTags.AsNoTracking()
             .Where(tag => tag.OwnerId == userId && friendIds.Contains(tag.FriendUserId))
             .OrderBy(tag => tag.Label)
             .ToListAsync(cancellationToken);
 
-        var response = people
+        var response = people.Values
             .OrderBy(person => person.DisplayName)
             .ThenBy(person => person.Id)
             .Select(person => new FriendResponse(
                 person.Id,
                 person.DisplayName,
-                tags.Where(tag => tag.FriendUserId == person.Id).Select(tag => tag.Label).ToArray()))
+                tags.Where(tag => tag.FriendUserId == person.Id).Select(tag => tag.Label).ToArray(), person.AvatarUrl))
             .ToArray();
         return TypedResults.Ok<IReadOnlyList<FriendResponse>>(response);
     }
@@ -211,7 +214,7 @@ internal static class FriendRoutes
         HappengoDbContext db,
         ViewerContext viewerContext,
         IClock clock,
-        CancellationToken cancellationToken)
+        IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken cancellationToken)
     {
         if (viewerContext.Viewer.UserId is not Guid userId)
         {
@@ -262,7 +265,7 @@ internal static class FriendRoutes
             }
         }
 
-        return TypedResults.Ok(await OneFriendAsync(db, userId, invite.UserId, cancellationToken));
+        return TypedResults.Ok(await OneFriendAsync(db, userId, invite.UserId, clock.GetCurrentInstant(), storage, loggerFactory, cancellationToken));
     }
 
     private static async Task<Results<Ok<FriendResponse>, ProblemHttpResult>> ReplaceTags(
@@ -270,7 +273,7 @@ internal static class FriendRoutes
         ReplaceFriendTagsRequest request,
         HappengoDbContext db,
         ViewerContext viewerContext,
-        CancellationToken cancellationToken)
+        IClock clock, IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken cancellationToken)
     {
         if (viewerContext.Viewer.UserId is not Guid ownerId)
         {
@@ -308,7 +311,7 @@ internal static class FriendRoutes
         }
 
         await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok(await OneFriendAsync(db, ownerId, userId, cancellationToken));
+        return TypedResults.Ok(await OneFriendAsync(db, ownerId, userId, clock.GetCurrentInstant(), storage, loggerFactory, cancellationToken));
     }
 
     private static async Task<Results<NoContent, ProblemHttpResult>> Remove(
@@ -395,15 +398,16 @@ internal static class FriendRoutes
         HappengoDbContext db,
         Guid ownerId,
         Guid friendId,
+        Instant now, IEventPhotoStorage storage, ILoggerFactory loggerFactory,
         CancellationToken cancellationToken)
     {
-        var person = (await UserDirectory.DisplayNamesAsync(db, [friendId], cancellationToken)).Single();
+        var person = (await AvatarAccess.ForUsersAsync(db, [friendId], ownerId, now, storage, loggerFactory.CreateLogger("Happengo.Api.Identity"), cancellationToken))[friendId];
         var tags = await db.FriendTags.AsNoTracking()
             .Where(tag => tag.OwnerId == ownerId && tag.FriendUserId == friendId)
             .OrderBy(tag => tag.Label)
             .Select(tag => tag.Label)
             .ToListAsync(cancellationToken);
-        return new FriendResponse(person.Id, person.DisplayName, tags);
+        return new FriendResponse(person.Id, person.DisplayName, tags, person.AvatarUrl);
     }
 
     private static ProblemHttpResult Unauthorized(string detail) =>
