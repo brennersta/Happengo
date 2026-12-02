@@ -1074,7 +1074,11 @@ async function assertProfiles(browser) {
       buffer: readFileSync(resolve(appRoot, "public/icon-512.png")) });
     await page.getByRole("button", { name: "Remove photo", exact: true }).waitFor();
     await page.goto(`${base}${liveEventPath}?demoRole=attending`, { waitUntil: "domcontentloaded" });
-    await page.getByRole("textbox", { name: "Write a comment" }).fill("Profile avatar comment");
+    const join = page.getByRole("button", { name: "Join event", exact: true });
+    const composer = page.getByRole("textbox", { name: "Write a comment" });
+    await join.or(composer).first().waitFor();
+    if (await join.isVisible()) await join.click();
+    await composer.fill("Profile avatar comment");
     await page.getByRole("button", { name: "Post comment", exact: true }).click();
     await page.getByText("Profile avatar comment", { exact: true }).waitFor();
     await page.getByRole("img", { name: /Demo User.*profile photo/i }).waitFor();
