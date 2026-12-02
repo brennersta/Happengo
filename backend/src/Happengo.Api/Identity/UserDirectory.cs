@@ -20,12 +20,13 @@ public static class UserDirectory
         string? email,
         string? displayName,
         IReadOnlySet<string> moderatorUserIds,
-        Instant createdAt,
+        Instant now,
+        ILogger logger,
         CancellationToken cancellationToken)
     {
         var existing = await db.Users
             .Where(user => user.Issuer == issuer && user.Subject == subject)
-            .Select(user => new { user.Id, user.IsModerator })
+            .Select(user => new { user.Id, user.IsModerator, user.LastSeenAt })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (existing is not null)
@@ -36,6 +37,21 @@ public static class UserDirectory
                 await db.Users.Where(user => user.Id == existing.Id)
                     .ExecuteUpdateAsync(update => update.SetProperty(user => user.IsModerator, isModerator), cancellationToken);
             }
+            var cutoff = now - Duration.FromMinutes(5);
+            if (existing.LastSeenAt is null || existing.LastSeenAt < cutoff)
+            {
+                try
+                {
+                    await db.Users.Where(user => user.Id == existing.Id
+                            && (user.LastSeenAt == null || user.LastSeenAt < cutoff))
+                        .ExecuteUpdateAsync(update => update.SetProperty(user => user.LastSeenAt, now), cancellationToken);
+                }
+                catch (Exception exception) when (exception is not OperationCanceledException)
+                {
+                    logger.LogWarning(exception, "Could not update authenticated activity.");
+                }
+            }
+
             return existing.Id;
         }
 
@@ -47,7 +63,8 @@ public static class UserDirectory
             Email = Fit(email, 320),
             DisplayName = Fit(displayName, 200),
             IsModerator = moderatorUserIds.Contains(subject),
-            CreatedAt = createdAt,
+            CreatedAt = now,
+            LastSeenAt = now,
         };
 
         db.Users.Add(user);

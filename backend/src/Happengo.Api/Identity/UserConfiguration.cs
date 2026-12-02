@@ -21,6 +21,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(user => user.ShareAttendanceWithFriends).HasDefaultValue(true).IsRequired();
         builder.Property(user => user.IsModerator).HasDefaultValue(false).IsRequired();
 
+        builder.HasIndex(user => user.LastSeenAt);
         builder.HasIndex(user => new { user.Issuer, user.Subject }).IsUnique();
     }
 }

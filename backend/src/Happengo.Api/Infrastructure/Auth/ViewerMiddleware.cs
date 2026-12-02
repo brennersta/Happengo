@@ -11,7 +11,8 @@ internal sealed class ViewerMiddleware(RequestDelegate next)
         HappengoDbContext db,
         ViewerContext viewer,
         IClock clock,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        ILogger<ViewerMiddleware> logger)
     {
         if (context.User.Identity?.IsAuthenticated == true)
         {
@@ -30,6 +31,7 @@ internal sealed class ViewerMiddleware(RequestDelegate next)
                         .Select(value => value.Trim())
                         .ToHashSet(StringComparer.Ordinal),
                     clock.GetCurrentInstant(),
+                    logger,
                     context.RequestAborted);
                 viewer.SignIn(userId);
             }

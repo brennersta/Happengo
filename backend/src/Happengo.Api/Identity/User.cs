@@ -27,5 +27,7 @@ internal sealed class User
 
     public bool IsModerator { get; set; }
 
+    public Instant? LastSeenAt { get; set; }
+
     public Instant CreatedAt { get; set; }
 }

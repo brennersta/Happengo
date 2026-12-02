@@ -463,6 +463,10 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(8)")
                         .HasColumnName("language");
 
+                    b.Property<Instant?>("LastSeenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_seen_at");
+
                     b.Property<string>("ProfilePhotoUrl")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")
@@ -482,6 +486,9 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_users");
+
+                    b.HasIndex("LastSeenAt")
+                        .HasDatabaseName("ix_users_last_seen_at");
 
                     b.HasIndex("Issuer", "Subject")
                         .IsUnique()
