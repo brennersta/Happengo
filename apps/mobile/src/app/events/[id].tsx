@@ -1,3 +1,4 @@
+import { EventExternalLink } from "@/events/EventExternalLink";
 import { EventViewCounts } from "@/events/EventViewCounts";
 import { useEventView } from "@/events/useEventView";
 import { ProfileAvatar, VerificationBadge } from "@/profiles/ProfileIdentity";
@@ -297,6 +298,7 @@ export default function EventDetailScreen() {
               </View>
             ) : null}
             {event.description ? <Text style={styles.description}>{event.description}</Text> : null}
+            <EventExternalLink externalUrl={event.externalUrl} />
             <View style={styles.facts}>
               {detailFacts(event).map((fact) => {
                 if (fact === "when") {

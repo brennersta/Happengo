@@ -1,3 +1,4 @@
+import { parseEventExternalUrl } from "./eventExternalUrl";
 import type { components } from "@happengo/api-client";
 import type { LngLat } from "@/map/types";
 import type { EventTag } from "@/map/markerStyle";
@@ -5,6 +6,7 @@ import type { EventTag } from "@/map/markerStyle";
 export type CreateEventFormValues = {
   title: string;
   description: string;
+  externalUrl?: string;
   startDate: string;
   startTime: string;
   endDate: string;
@@ -20,7 +22,7 @@ export type CreateEventFormValues = {
 
 export type CreateEventFormResult =
   | { ok: true; request: components["schemas"]["CreateEventRequest"] }
-  | { ok: false; error: "title" | "description" | "start" | "end" | "duration" | "timeZone" | "address" | "location" | "tags" };
+  | { ok: false; error: "title" | "description" | "externalUrl" | "start" | "end" | "duration" | "timeZone" | "address" | "location" | "tags" };
 
 export function validateCreateEventForm(
   values: CreateEventFormValues,
@@ -28,6 +30,9 @@ export function validateCreateEventForm(
 ): CreateEventFormResult {
   const title = values.title.trim();
   const description = values.description.trim();
+  const externalInput = values.externalUrl?.trim();
+  const externalUrl = externalInput ? parseEventExternalUrl(externalInput) : null;
+  if (externalInput && !externalUrl) return { ok: false, error: "externalUrl" };
   const address = values.address.trim();
   if (!title || title.length > 200) return { ok: false, error: "title" };
   if (description.length > 4000) return { ok: false, error: "description" };
@@ -54,6 +59,7 @@ export function validateCreateEventForm(
     request: {
       title,
       description: description || null,
+      ...(values.externalUrl !== undefined ? { externalUrl: externalUrl?.href ?? null } : {}),
       startAt,
       endAt,
       timeZoneId: values.timeZoneId,

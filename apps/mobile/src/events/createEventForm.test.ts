@@ -69,3 +69,13 @@ test("converts and displays local date-times in the selected event timezone", ()
 test("rejects local times in a daylight-saving gap", () => {
   expect(localDateTimeToIso("2026-03-29", "03:30", "Europe/Tallinn")).toBeNull();
 });
+
+test("validates and normalizes an optional event info link", () => {
+  const withUrl = (externalUrl: string) => validateCreateEventForm({ ...formValues(), externalUrl }, now);
+  expect(withUrl(" https://Tickets.Example/show ")).toMatchObject({ ok: true, request: { externalUrl: "https://tickets.example/show" } });
+  expect(withUrl("  ")).toMatchObject({ ok: true, request: { externalUrl: null } });
+  for (const url of ["http://tickets.example", "javascript:alert(1)", "data:text/plain,hi", "https://localhost",
+    "https://127.0.0.1", "https://staff@tickets.example", "https://tickets.example/" + "a".repeat(300)]) {
+    expect(withUrl(url)).toEqual({ ok: false, error: "externalUrl" });
+  }
+});

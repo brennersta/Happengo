@@ -1,3 +1,4 @@
+import { tourStepIds } from "@/tour/tourSteps";
 import i18n, { htmlLanguage, resolveLocale } from "./index";
 import { messageKeys } from "./catalog";
 import en from "./locales/en.json";
@@ -65,21 +66,24 @@ test("the phone search count sits beside the compact placeholder", async () => {
   expect(i18n.t("discover.searchCount", { count: 1 })).toBe("· 1 event");
 });
 
-test("the first-run tour uses short sentences in both languages", async () => {
+test("the rewritten tour keeps the existing navigation labels", async () => {
   await i18n.changeLanguage("pt-BR");
-  expect(i18n.t("tour.welcome")).toBe("Este mapa mostra o que acontece perto de você.");
+  expect(i18n.t("tour.welcome")).toBe("Aqui você vê o que está acontecendo perto de você. Eventos e ocorrências aparecem como marcadores, prontos para explorar.");
   expect(i18n.t("tour.tabs")).toMatch(/Perfil/);
   expect(i18n.t("tour.next")).toBe("Próximo");
   expect(i18n.t("tour.back")).toBe("Voltar");
   expect(i18n.t("tour.skip")).toBe("Pular tour");
   expect(i18n.t("tour.replay")).toBe("Ver tour de novo");
   expect(i18n.t("tour.progress", { current: 1, total: 14 })).toBe("Passo 1 de 14");
-  expect(i18n.t("tour.gesture").length).toBeGreaterThan(10);
+  expect(i18n.t("tour.welcomeTitle")).toBe("Bem-vindo ao mapa!");
+  expect(i18n.t("tour.gestureTitle")).toBe("Explore o mapa!");
+  expect(i18n.t("tour.gesture")).toBe("Mova o mapa com um dedo e use dois dedos para aproximar ou afastar a visualização.");
+  expect(i18n.t("tour.gesturePointer")).toBe("Clique e arraste para mover o mapa. Use a roda do mouse ou os botões de zoom para aproximar ou afastar a visualização.");
   expect(i18n.t("tour.pins")).toMatch(/marcador/i);
   expect(i18n.t("tour.create")).toMatch(/criar/i);
 
   await i18n.changeLanguage("en");
-  expect(i18n.t("tour.welcome")).toBe("This map shows what is happening near you.");
+  expect(i18n.t("tour.welcome")).toBe("See what’s happening near you. Events and incidents appear as pins you can explore.");
   expect(i18n.t("tour.next")).toBe("Next");
   expect(i18n.t("tour.back")).toBe("Back");
   expect(i18n.t("tour.skip")).toBe("Skip tour");
@@ -113,14 +117,30 @@ test("Estonian catalog matches the other catalogs and uses Estonian copy", () =>
 });
 
 test("the welcome copy is separate from the existing tour", () => {
-  expect(ptBR.tour.introTitle).toBe("Descubra o que está rolando por perto");
-  expect(ptBR.tour.introBody).toBe("Encontre eventos e experiências na sua região, ou crie o seu. Explore e aproveite.");
-  expect(ptBR.tour.start).toBe("Começar o tour");
+  expect(ptBR.tour.introTitle).toBe("Sempre tem algo acontecendo!");
+  expect(ptBR.tour.introBody).toBe("Descubra eventos, experiências e lugares incríveis pertinho de você.");
+  expect(ptBR.tour.start).toBe("Vamos descobrir");
+  expect(ptBR.tour.introHint).toBe("Conheça o Happengo em poucos passos.");
+  expect(ptBR.tour.introPhotoAlt).toBe("Pessoas em um evento ao ar livre.");
   expect(ptBR.tour.skipIntro).toBe("Pular");
-  for (const key of ["introTitle", "introBody", "start", "skipIntro"] as const) {
+  for (const key of ["introTitle", "introBody", "start", "introHint", "introPhotoAlt", "skipIntro"] as const) {
     expect(en.tour[key]).toBeTruthy();
     expect(et.tour[key]).toBeTruthy();
     expect(en.tour[key]).not.toBe(ptBR.tour[key]);
     expect(et.tour[key]).not.toBe(ptBR.tour[key]);
+  }
+});
+
+test("the 14 tour steps have localized titles, bodies and existing pointer variants", () => {
+  const keys = [...tourStepIds.flatMap((id) => [id, `${id}Title`]),
+    "gesturePointer", "pinsPointer", "previewPointer", "applyPointer", "createPointer"];
+  for (const key of keys) {
+    const pt = (ptBR.tour as Record<string, string>)[key];
+    expect(pt?.trim()).toBeTruthy();
+    for (const locale of [en, et]) {
+      const copy = (locale.tour as Record<string, string>)[key];
+      expect(copy?.trim()).toBeTruthy();
+      expect(copy).not.toBe(pt);
+    }
   }
 });
