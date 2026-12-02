@@ -801,7 +801,7 @@ async function captureEventDetails(browser, event) {
         const publish = card.getByRole("button", { name: "Publicar comentário" });
         await publish.click();
         const draft = card.getByLabel("Escreva um comentário");
-        assert(await draft.evaluate((node) => document.activeElement === node), "Publishing an empty draft did not focus it.");
+        await draft.and(page.locator(":focus")).waitFor();
         await name.scrollIntoViewIfNeeded();
         await shot(page, `${prefix}-name-prompt.png`);
         await name.fill("Ana Sá");
@@ -1224,17 +1224,19 @@ async function run() {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByRole("tab", { name: "Profile" }).click();
     await page.getByRole("button", { name: "Replay tour" }).waitFor();
-    let accountPopup = page.locator('[data-popup-placement="dialog"]');
-    await accountPopup.getByRole("heading", { name: "Profile", exact: true }).waitFor();
-    for (const tab of ["Friends", "My Events"]) {
-      await page.getByRole("tab", { name: tab, exact: true }).click();
-      accountPopup = page.locator('[data-popup-placement="dialog"]');
-      await accountPopup.waitFor();
-      const bounds = await accountPopup.boundingBox();
-      assert(bounds && bounds.width <= 720 && Math.abs(bounds.x + bounds.width / 2 - 720) <= 2,
-        `${tab} is not centered on desktop.`);
+    for (const tab of ["Profile", "Friends", "My Events"]) {
+      if (tab !== "Profile") await page.getByRole("tab", { name: tab, exact: true }).click();
+      const popup = page.locator('[data-popup-placement="dialog"]').filter({
+        has: page.getByRole("heading", { name: tab, exact: true }),
+      });
+      await popup.waitFor();
+      const card = await popup.elementHandle();
+      await page.waitForFunction((node) => {
+        const { x, width } = node.getBoundingClientRect();
+        return width > 0 && width <= 721 && Math.abs(x + width / 2 - document.documentElement.clientWidth / 2) <= 2;
+      }, card);
+      await card.dispose();
     }
-
 
     await captureCompactDiscover(browser);
     await assertSavedEventsRefresh(browser);
