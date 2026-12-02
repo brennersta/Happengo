@@ -3,20 +3,20 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TextInput } from "react-native";
 import ModerationScreen from "@/app/moderation";
-import { fetchClient } from "@/api/client";
 import { GradientButton } from "@/theme/ui";
 
 const mockPush = jest.fn();
+const mockGet = jest.fn<Promise<unknown>, [string, unknown?]>();
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: mockPush }),
   usePathname: () => "/moderation",
 }));
-jest.mock("@/api/client", () => ({ fetchClient: { GET: jest.fn() } }));
+jest.mock("@/api/client", () => ({ fetchClient: { GET: (...args: [string, unknown?]) => mockGet(...args) } }));
 
 test.each([true, false])("user directory is moderator-only and supports search and profile navigation (%s)", async (isModerator) => {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false, gcTime: Infinity } } });
   client.setQueryData(["my-profile"], { id: "viewer", isModerator });
-  jest.mocked(fetchClient.GET).mockImplementation(async (path, options) => {
+  mockGet.mockImplementation(async (path, options) => {
     if (path === "/v1/moderation/users") {
       const search = (options as { params: { query: { query: string } } }).params.query.query;
       return { data: { items: search ? [{
@@ -35,7 +35,7 @@ test.each([true, false])("user directory is moderator-only and supports search a
     const button = (label: string) => renderer.root.findAllByType(GradientButton).find((node) => node.props.label === label);
     if (!isModerator) {
       expect(button("Users")).toBeUndefined();
-      expect(jest.mocked(fetchClient.GET).mock.calls.some(([path]) => path === "/v1/moderation/users")).toBe(false);
+      expect(mockGet.mock.calls.some(([path]) => path === "/v1/moderation/users")).toBe(false);
       return;
     }
     await act(async () => { button("Users")?.props.onPress(); });
@@ -43,7 +43,7 @@ test.each([true, false])("user directory is moderator-only and supports search a
     await act(async () => { search.props.onChangeText("Tallinn"); });
     await act(async () => { button("Search users")?.props.onPress(); });
     await act(async () => { await jest.runOnlyPendingTimersAsync(); });
-    expect(fetchClient.GET).toHaveBeenCalledWith("/v1/moderation/users", { params: { query: { query: "Tallinn", page: 1 } } });
+    expect(mockGet).toHaveBeenCalledWith("/v1/moderation/users", { params: { query: { query: "Tallinn", page: 1 } } });
     const link = renderer.root.findAllByProps({ accessibilityRole: "link" }).find(({ props }) => props.onPress);
     await act(async () => { link?.props.onPress(); });
     expect(mockPush).toHaveBeenCalledWith({ pathname: "/users/[id]", params: { id: "host" } });
