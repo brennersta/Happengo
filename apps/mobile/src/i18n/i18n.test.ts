@@ -1,6 +1,7 @@
 import i18n, { htmlLanguage, resolveLocale } from "./index";
 import { messageKeys } from "./catalog";
 import en from "./locales/en.json";
+import et from "./locales/et.json";
 import ptBR from "./locales/pt-BR.json";
 
 test("html lang uses the app locale, with the browser language as the fallback", () => {
@@ -96,4 +97,31 @@ test("Discover event count uses localized ICU plurals", async () => {
   await i18n.changeLanguage("pt-BR");
   expect(i18n.t("discover.eventCount", { count: 1 })).toBe("1 evento nesta área");
   expect(i18n.t("discover.eventCount", { count: 2 })).toBe("2 eventos nesta área");
+});
+
+test.each(["et", "et-EE", "et_EE"])("supports Estonian device tag %s", (tag) => {
+  expect(resolveLocale(tag)).toBe("et");
+  expect(htmlLanguage(tag)).toBe("et");
+});
+
+test("Estonian catalog matches the other catalogs and uses Estonian copy", () => {
+  expect(messageKeys(et).sort()).toEqual(messageKeys(en).sort());
+  expect(et.tabs.discover).toBe("Avasta");
+  expect(et.tags.Sports).toBe("Sport");
+  expect(et.tour.skip).toBe("Jäta tuur vahele");
+  expect(et.contact.link).toBe("Kontakt");
+  expect(et.verificationRequests.request).toBe("Taotle kinnitamist");
+});
+
+test("the welcome copy is separate from the existing tour", () => {
+  expect(ptBR.tour.introTitle).toBe("Descubra o que está rolando por perto");
+  expect(ptBR.tour.introBody).toBe("Encontre eventos e experiências na sua região, ou crie o seu. Explore e aproveite.");
+  expect(ptBR.tour.start).toBe("Começar o tour");
+  expect(ptBR.tour.skipIntro).toBe("Pular");
+  for (const key of ["introTitle", "introBody", "start", "skipIntro"] as const) {
+    expect(en.tour[key]).toBeTruthy();
+    expect(et.tour[key]).toBeTruthy();
+    expect(en.tour[key]).not.toBe(ptBR.tour[key]);
+    expect(et.tour[key]).not.toBe(ptBR.tour[key]);
+  }
 });

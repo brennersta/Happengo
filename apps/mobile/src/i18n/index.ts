@@ -7,7 +7,9 @@ import { initReactI18next } from "react-i18next";
 import en from "./locales/en.json";
 import ptBR from "./locales/pt-BR.json";
 
-export const locales = ["en", "pt-BR"] as const;
+import et from "./locales/et.json";
+
+export const locales = ["en", "pt-BR", "et"] as const;
 export type AppLocale = (typeof locales)[number];
 const localeStorageKey = "happengo.locale";
 
@@ -15,6 +17,7 @@ export function resolveLocale(languageTag: string | null | undefined): AppLocale
   if (!languageTag) return "en";
   const tag = languageTag.replaceAll("_", "-").toLowerCase();
   if (tag === "pt-br") return "pt-BR";
+  if (tag === "et" || tag.startsWith("et-")) return "et";
   if (tag === "en" || tag.startsWith("en-")) return "en";
   return "en";
 }
@@ -33,6 +36,7 @@ export const i18nReady = !i18n.isInitialized ? (() => {
   return i18n.use(ICU).use(initReactI18next).init({
     resources: {
       en: { translation: en },
+      et: { translation: et },
       "pt-BR": { translation: ptBR },
     },
     lng: resolveLocale(deviceLanguageTag()),

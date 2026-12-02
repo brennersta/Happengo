@@ -34,11 +34,25 @@ export default function ModerationScreen() {
   const [ends, setEnds] = useState<Record<string, string>>({});
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<QueueStatus>("open");
-  const [verification, setVerification] = useState(false);
+  const [section, setSection] = useState<"reports" | "verification" | "users">("reports");
+  const [userSearch, setUserSearch] = useState("");
+  const [submittedSearch, setSubmittedSearch] = useState("");
+  const [userPage, setUserPage] = useState(1);
   const [type, setType] = useState<QueueFilter>("all");
   const profile = useQuery({ ...myProfileQuery, enabled: active });
   const isModerator = profile.data?.isModerator === true;
   const summary = useQuery({ ...moderationSummaryQuery, enabled: active && isModerator });
+  const users = useQuery({
+    queryKey: ["moderation-users", submittedSearch, userPage],
+    enabled: active && isModerator && section === "users",
+    queryFn: async () => {
+      const { data } = await fetchClient.GET("/v1/moderation/users", {
+        params: { query: { query: submittedSearch, page: userPage } },
+      });
+      if (!data) throw new Error("moderation-users");
+      return data;
+    },
+  });
   const queue = useQuery({
     queryKey: ["moderation-queue", status, type],
     enabled: active && isModerator,
@@ -82,12 +96,13 @@ export default function ModerationScreen() {
     },
     onSuccess: async (_, action) => {
       await Promise.all(["moderation-queue", "moderation-summary", "my-profile", "admin-stats",
-        "event", "discover-events", "my-events", "discover-incidents", "incident", "event-comments", "moderation-suspended-users"].map((key) =>
+        "event", "discover-events", "my-events", "discover-incidents", "incident", "event-comments", "moderation-suspended-users", "moderation-users"].map((key) =>
         queryClient.invalidateQueries({ queryKey: [key] })));
       setReasons((values) => {
         const updated = { ...values };
         const context = action.kind === "suspend" ? `${action.contextTargetType}:${action.contextTargetId}:` : "";
         delete updated[`${context}${action.target}:${action.id}:${action.kind}`];
+        delete updated[`directory:${action.id}:${action.kind}`];
         return updated;
       });
     },
@@ -100,11 +115,54 @@ export default function ModerationScreen() {
       {summary.data ? <Text style={styles.meta}>{t("moderation.summary", summary.data)}</Text> : null}
       <Text style={styles.meta}>{t("verificationRequests.count", { count: summary.data?.pendingVerificationRequests ?? 0 })}</Text>
       <View style={styles.controls}>
-        <GradientButton label={t("verificationRequests.reports")} disabled={!verification} onPress={() => setVerification(false)} />
-        <GradientButton label={t("verificationRequests.title")} disabled={verification} onPress={() => setVerification(true)} />
+        <GradientButton label={t("verificationRequests.reports")} disabled={section === "reports"} onPress={() => setSection("reports")} />
+        <GradientButton label={t("verificationRequests.title")} disabled={section === "verification"} onPress={() => setSection("verification")} />
+        <GradientButton label={t("moderation.users")} disabled={section === "users"} onPress={() => setSection("users")} />
       </View>
     </> : null}
-    {isModerator && verification ? <VerificationReview /> : <>
+    {isModerator && section === "verification" ? <VerificationReview /> : isModerator && section === "users" ? <View style={styles.card}>
+      <TextInput accessibilityLabel={t("moderation.searchUsers")} placeholder={t("moderation.searchUsers")}
+        maxLength={100} style={styles.input} value={userSearch} onChangeText={setUserSearch}
+        onSubmitEditing={() => { setSubmittedSearch(userSearch.trim()); setUserPage(1); }} />
+      <GradientButton label={t("moderation.searchUsers")} onPress={() => { setSubmittedSearch(userSearch.trim()); setUserPage(1); }} />
+      {users.isPending && <ActivityIndicator />}
+      {users.isError && <GradientButton label={t("discover.retry")} onPress={() => void users.refetch()} />}
+      {users.data?.items.length === 0 && <Text style={styles.meta}>{t("moderation.noUsers")}</Text>}
+      {users.data?.items.map((user) => {
+        const name = user.displayName ?? t("comments.guest");
+        const kind = user.isSuspended ? "unsuspend" : "suspend";
+        const key = `directory:${user.userId}:${kind}`;
+        const reason = reasons[key]?.trim();
+        const until = ends[key]?.trim();
+        const validDate = !until || Number.isFinite(Date.parse(until));
+        return <View style={styles.card} key={user.userId}>
+          <Pressable accessibilityRole="link" style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8 }}
+            onPress={() => router.push({ pathname: "/users/[id]", params: { id: user.userId } })}>
+            <ProfileAvatar name={name} url={user.avatarUrl} />
+            <Text style={styles.description}>{name}</Text>
+          </Pressable>
+          <VerificationBadge verification={user.verification} />
+          <Text style={styles.meta}>{t("moderation.joined", { date: new Intl.DateTimeFormat(t("localeCode"), { dateStyle: "medium", timeZone: "Europe/Tallinn" }).format(new Date(user.createdAt)) })}</Text>
+          <Text style={styles.meta}>{t("moderation.hostedCount", { count: user.hostedEventCount })}</Text>
+          {user.isSuspended && <Text style={styles.meta}>{t("moderation.userSuspended")}</Text>}
+          {(!user.isModerator || user.isSuspended) && <>
+            <TextInput accessibilityLabel={t("moderation.reason")} placeholder={t("moderation.reasonPlaceholder")}
+              maxLength={500} style={styles.input} value={reasons[key] ?? ""}
+              onChangeText={(value) => setReasons((values) => ({ ...values, [key]: value }))} />
+            {kind === "suspend" && <TextInput accessibilityLabel={t("moderation.suspendUntil")} placeholder={t("moderation.suspendUntil")}
+              style={styles.input} value={ends[key] ?? ""} onChangeText={(value) => setEnds((values) => ({ ...values, [key]: value }))} />}
+            <GradientButton label={t(`moderation.${kind}`)} disabled={!reason || !validDate || action.isPending}
+              onPress={() => { if (reason) action.mutate({ kind, target: "user", id: user.userId, reason, until: until ? new Date(until).toISOString() : undefined }); }} />
+          </>}
+        </View>;
+      })}
+      <View style={styles.controls}>
+        <GradientButton label={t("moderation.previousPage")} disabled={userPage === 1} onPress={() => setUserPage(userPage - 1)} />
+        <GradientButton label={t("moderation.nextPage")} disabled={!users.data || userPage * users.data.pageSize >= users.data.totalCount}
+          onPress={() => setUserPage(userPage + 1)} />
+      </View>
+      {action.isError && <Text accessibilityRole="alert" style={styles.error}>{t("moderation.actionError")}</Text>}
+    </View> : <>
     {isModerator ? <>
       <View style={styles.controls}>
         {(["open", "resolved"] as const).map((value) => <GradientButton key={value} label={t(`moderation.status.${value}`)} disabled={value === status} onPress={() => setStatus(value)} />)}

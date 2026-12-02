@@ -1,3 +1,4 @@
+import { MapPopup } from "@/navigation/MapPopup";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
 import { AccessibilityInfo, Animated, findNodeHandle, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -28,13 +29,13 @@ export function DiscoverTour() {
   const map = useSyncExternalStore(discoverMapStore.subscribe, discoverMapStore.getSnapshot, discoverMapStore.getSnapshot);
   const replayNonce = useSyncExternalStore(tourSession.subscribe, tourSession.getReplayNonce, () => 0);
   const [handledReplay, setHandledReplay] = useState(replayNonce);
-  const [decision, setDecision] = useState<"pending" | "show" | "hide">("pending");
+  const [decision, setDecision] = useState<"pending" | "intro" | "show" | "hide">("pending");
   const [index, setIndex] = useState(0);
   if (replayNonce !== handledReplay) {
     setHandledReplay(replayNonce);
     if (replayNonce !== 0) {
       setIndex(0);
-      setDecision("show");
+      setDecision("intro");
     }
   }
   const [target, setTarget] = useState<{ index: number; box: Box | null; avoid: Box | null } | null>(null);
@@ -50,7 +51,7 @@ export function DiscoverTour() {
   useEffect(() => {
     let alive = true;
     void readTourSeen(tourStore()).then((seen) => {
-      if (alive) setDecision(seen ? "hide" : "show");
+      if (alive) setDecision((current) => current === "pending" ? (seen ? "hide" : "intro") : current);
     });
     return () => {
       alive = false;
@@ -172,6 +173,18 @@ export function DiscoverTour() {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [bubbleRef, dismiss, go, index, visible]);
 
+  if (decision === "intro" && onDiscover) {
+    return <MapPopup dialog="tour" reserveTabSpace={false} onClose={dismiss}>
+      <View style={{ padding: 24, gap: 14 }}>
+        <Text accessibilityRole="header" style={{ color: theme.ink, fontSize: 24, fontWeight: "700" }}>{t("tour.introTitle")}</Text>
+        <Text style={{ color: theme.ink, fontSize: 16, lineHeight: 24 }}>{t("tour.introBody")}</Text>
+        <GradientButton label={t("tour.start")} onPress={() => setDecision("show")} />
+        <Pressable accessibilityRole="button" onPress={dismiss} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+          <Text style={{ color: theme.primaryText, fontSize: 16 }}>{t("tour.skipIntro")}</Text>
+        </Pressable>
+      </View>
+    </MapPopup>;
+  }
   if (!visible) return null;
 
   const safe = {

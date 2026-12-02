@@ -63,3 +63,66 @@ test("sign out clears memory and persisted tokens", async () => {
   await expect(manager.getAccessToken()).resolves.toBeNull();
   await expect(store.get()).resolves.toBeNull();
 });
+
+test.each([["invalid_grant", null], ["network_error", "refresh"]] as const)(
+  "a %s refresh failure leaves the expected stored token",
+  async (code, expected) => {
+    const store = createMemoryRefreshTokenStore();
+    await store.set("refresh");
+    const onSessionLost = jest.fn();
+    const manager = createTokenManager({ store, onSessionLost, refresh: async () => { throw { code }; } });
+    await expect(manager.getAccessToken()).resolves.toBeNull();
+    await expect(store.get()).resolves.toBe(expected);
+    expect(onSessionLost).toHaveBeenCalledTimes(expected ? 0 : 1);
+  },
+);
+
+test("two tabs lock before reading and refreshing the shared token", async () => {
+  const store = createMemoryRefreshTokenStore();
+  await store.set("initial");
+  let previous: Promise<unknown> = Promise.resolve();
+  function lock<T>(work: () => Promise<T>): Promise<T> {
+    const next = previous.then(work);
+    previous = next;
+    return next;
+  }
+  const refresh = jest.fn(async (token: string) => ({ accessToken: "access", refreshToken: token + "-rotated", expiresAtEpochMs: now + 300_000 }));
+  const first = createTokenManager({ store, refresh, withLock: lock, now: () => now });
+  const second = createTokenManager({ store, refresh, withLock: lock, now: () => now });
+  await expect(Promise.all([first.getAccessToken(), second.getAccessToken()])).resolves.toEqual(["access", "access"]);
+  expect(refresh.mock.calls).toEqual([["initial"], ["initial-rotated"]]);
+});
+
+test("storage changes drop stale access tokens and a cross-tab clear signs out", async () => {
+  const store = createMemoryRefreshTokenStore();
+  const refresh = jest.fn(async () => ({ accessToken: "new-access", refreshToken: null, expiresAtEpochMs: now + 300_000 }));
+  const onSessionLost = jest.fn();
+  const manager = createTokenManager({ store, refresh, onSessionLost, now: () => now });
+  const first = { accessToken: "previous", refreshToken: "previous", expiresAtEpochMs: now + 300_000 };
+  await manager.establishSession(first);
+  await manager.establishSession({ ...first, refreshToken: "switched" });
+  await expect(store.get()).resolves.toBe("switched");
+  await store.set("from-other-tab");
+  manager.storageChanged(false);
+  await expect(manager.getAccessToken()).resolves.toBe("new-access");
+  expect(refresh).toHaveBeenCalledWith("from-other-tab");
+  await store.clear();
+  manager.storageChanged(true);
+  await expect(manager.getAccessToken()).resolves.toBeNull();
+  expect(onSessionLost).toHaveBeenCalledTimes(1);
+});
+
+test("invalid_grant retries once when another tab changed the stored token", async () => {
+  const store = createMemoryRefreshTokenStore();
+  await store.set("old");
+  const refresh = jest.fn(async (token: string) => {
+    if (token === "old") {
+      await store.set("rotated");
+      throw { code: "invalid_grant" };
+    }
+    return { accessToken: "restored", refreshToken: "latest", expiresAtEpochMs: now + 300_000 };
+  });
+  const manager = createTokenManager({ store, refresh, now: () => now });
+  await expect(manager.getAccessToken()).resolves.toBe("restored");
+  expect(refresh.mock.calls).toEqual([["old"], ["rotated"]]);
+});

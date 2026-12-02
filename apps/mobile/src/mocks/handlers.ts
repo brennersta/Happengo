@@ -1,3 +1,4 @@
+import { demoModerationUsers } from "./moderationUsers";
 import { demoPendingRequests, demoVerificationResponse } from "./verificationRequests";
 import { fileDemoReport } from "./demoReports";
 import { demoRole, demoWriteProblem } from "./demoRole";
@@ -207,6 +208,7 @@ export const handlers = [
     return result ? HttpResponse.json(result) : HttpResponse.json({}, { status: 409 });
   }),
   http.get("/v1/events/mine", ({ request }) => HttpResponse.json(listMyEvents(new Date(), new URL(request.url).searchParams.get("scope")))),
+  http.get("/v1/moderation/users", ({ request }) => demoModerationUsers(request)),
   http.get("/v1/moderation/suspended-users", () => HttpResponse.json(demoSuspendedUsers())),
   http.post("/v1/events/:id/photos", async ({ params, request }) => {
     const file = (await request.formData() as unknown as { get(name: string): unknown }).get("file");

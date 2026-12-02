@@ -777,3 +777,9 @@ To verify a host, open their profile from an event or open their user card in Mo
 `/contact` links to `contato@happengo.app`. In Cloudflare Email Routing, add that address and forward it to the operator's inbox. This is a dashboard step after deployment.
 
 Signed-in users submit at `POST /v1/me/verification-requests` and read the latest status at `GET /v1/me/verification-requests/latest`. The moderator queue uses `GET /v1/moderation/verification-requests` and `POST /v1/moderation/verification-requests/{id}/approve` or `/reject`. Only the moderator queue exposes proof URLs. The moderation summary has a separate pending request count.
+
+## Estonian, moderator users and web onboarding
+
+Profile supports Estonian as a client-only language preference. Discover tag counts are separate badges. The moderator user directory reads `GET /v1/moderation/users` and uses existing profile and suspension actions.
+
+The web build defaults to persistent refresh tokens. See ADR 0005 and the Auth0 checklist in the Azure setup guide. The Discover welcome and tour share the existing seen flag.

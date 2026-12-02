@@ -36,7 +36,7 @@ function ensureWhenInputStyle(): void {
 
 /** en-GB and pt-BR both present day-first dates and 24-hour times. */
 function clockLocale(language: string): string {
-  return language === "pt-BR" ? "pt-BR" : "en-GB";
+  return language === "pt-BR" ? "pt-BR" : language === "et" ? "et-EE" : "en-GB";
 }
 
 export function DateTimeField({ label, mode, value, onChange }: {

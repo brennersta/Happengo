@@ -1,3 +1,4 @@
+import { demoModerationUsers } from "./moderationUsers";
 import { demoPendingRequests, demoVerificationResponse } from "./verificationRequests";
 import { fileDemoReport } from "./demoReports";
 import { demoRole, demoWriteProblem } from "./demoRole";
@@ -265,6 +266,7 @@ export async function enableFetchMocks(): Promise<void> {
       const event = changeDemoSettings(settings[1], value);
       return event ? Response.json(event) : problem(404);
     }
+    if (path === "/v1/moderation/users" && request.method === "GET") return demoModerationUsers(request);
     if (path === "/v1/moderation/suspended-users" && request.method === "GET") return Response.json(demoSuspendedUsers());
 
     const eventEdit = path.match(/\/v1\/events\/([^/]+)$/);

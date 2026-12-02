@@ -160,12 +160,14 @@
     "language": "Idioma",
     "languageShort": {
       "en": "EN",
-      "pt-BR": "PT"
+      "pt-BR": "PT",
+      "et": "ET"
     },
     "languageError": "Não foi possível salvar sua preferência de idioma.",
     "languages": {
       "en": "English",
-      "pt-BR": "Português (Brasil)"
+      "pt-BR": "Português (Brasil)",
+      "et": "Eesti"
     }
   },
   "reports": {
@@ -238,7 +240,15 @@
     "signIn": "Entre com uma conta de moderador para abrir esta tela.",
     "removePhoto": "Remover foto",
     "uploadedBy": "Enviada por {name}",
-    "suspendUntil": "Fim da suspensão (opcional, data e hora ISO)"
+    "suspendUntil": "Fim da suspensão (opcional, data e hora ISO)",
+    "users": "Usuários",
+    "searchUsers": "Buscar usuários",
+    "noUsers": "Nenhum usuário encontrado.",
+    "joined": "Entrou em {date}",
+    "hostedCount": "Eventos organizados: {count, number}",
+    "userSuspended": "Suspenso",
+    "previousPage": "Página anterior",
+    "nextPage": "Próxima página"
   },
   "dates": {
     "today": "Hoje"
@@ -547,7 +557,11 @@
     "example": "Exemplo",
     "exampleTitle": "Exemplo · Café com música ao vivo",
     "exampleFamily": "Família (exemplo)",
-    "exampleWork": "Trabalho (exemplo)"
+    "exampleWork": "Trabalho (exemplo)",
+    "introTitle": "Descubra o que está rolando por perto",
+    "introBody": "Encontre eventos e experiências na sua região, ou crie o seu. Explore e aproveite.",
+    "start": "Começar o tour",
+    "skipIntro": "Pular"
   },
   "coverPhoto": {
     "label": "Foto de capa (opcional)",

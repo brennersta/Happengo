@@ -81,10 +81,14 @@ export function Chip({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const focus = useFocusVisible();
-  const text = typeof count === "number" ? `${label} ${count}` : label;
-  const style = [styles.chip, selected && styles.chipSelected, focus.focusVisible && focusRing(theme.focus)];
+  const text = typeof count === "number" ? `${label}, ${count}` : label;
+  const style = [styles.chip, typeof count === "number" && styles.countedChip, selected && styles.chipSelected, focus.focusVisible && focusRing(theme.focus)];
   const labelStyle = [styles.chipText, selected && styles.chipTextSelected];
-  if (!onPress) return <View style={style}><Text style={labelStyle}>{text}</Text></View>;
+  const content = <>
+    <Text style={labelStyle}>{label}</Text>
+    {typeof count === "number" && <Text style={styles.chipCount}>{count}</Text>}
+  </>;
+  if (!onPress) return <View style={style}>{content}</View>;
   return (
     <Pressable
       accessibilityRole="checkbox"
@@ -96,7 +100,7 @@ export function Chip({
       onBlur={focus.onBlur}
       style={style}
     >
-      <Text style={labelStyle}>{text}</Text>
+      {content}
     </Pressable>
   );
 }
@@ -118,6 +122,8 @@ function createStyles(theme: Palette) {
     chip: { borderRadius: 16, backgroundColor: theme.chip, paddingHorizontal: 12, paddingVertical: 7 },
     chipSelected: { backgroundColor: theme.primary },
     chipText: { color: theme.chipText, fontSize: 14, lineHeight: 20, fontWeight: "600" },
+    countedChip: { flexDirection: "row", alignItems: "center", gap: 6 },
+    chipCount: { color: theme.muted, backgroundColor: theme.surfaceMuted, overflow: "hidden", borderRadius: 12, paddingHorizontal: 6, fontSize: 14, lineHeight: 18 },
     chipTextSelected: { color: theme.onPrimary },
     cover: { width: "100%", height: "100%" },
   });

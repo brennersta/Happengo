@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Stack, ThemeProvider as NavigationThemeProvider } from "expo-router";
-import { onDisplayNameSeeded } from "@/auth/auth0";
+import { onDisplayNameSeeded, onStoredSessionLost } from "@/auth/auth0";
 import { auth } from "@/auth";
 import { SessionSignInDialog } from "@/auth/SessionSignInDialog";
 import { isDemoBuild, mocksEnabled } from "@/mocks/config";
@@ -27,6 +27,9 @@ if (!isDemoBuild()) WebBrowser.maybeCompleteAuthSession();
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({ HappengoNunito: require("../../assets/brand/Nunito-Bold.ttf") });
   const [queryClient] = useState(() => new QueryClient());
+  useEffect(() => onStoredSessionLost(() => {
+    void queryClient.resetQueries();
+  }), [queryClient]);
   const [ready, setReady] = useState(!mocksEnabled());
   const [languageReady, setLanguageReady] = useState(false);
   const demo = mocksEnabled();
