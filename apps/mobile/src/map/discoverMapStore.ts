@@ -2,6 +2,7 @@ import type { HappengoMapProps, MapFocus, MapMarker, MapPoint } from "./types";
 import { DEFAULT_MAP_VIEW, type SavedMapView } from "./mapView";
 
 export type DiscoverMapHandlers = {
+  onMapPress?: HappengoMapProps["onMapPress"];
   onMapIdle?: HappengoMapProps["onMapIdle"];
   onMarkerPress?: (id: string, point: MapPoint) => void;
   onMarkerPositionChange?: (point: MapPoint) => void;
@@ -10,6 +11,8 @@ export type DiscoverMapHandlers = {
 
 export type DiscoverMapSnapshot = {
   view: SavedMapView | null;
+  currentView: SavedMapView | null;
+  overlayOpen: boolean;
   markers: MapMarker[];
   focus: MapFocus | null;
   selectedMarkerId: string | null;
@@ -27,6 +30,8 @@ const listeners = new Set<() => void>();
 
 let snapshot: DiscoverMapSnapshot = {
   view: DEFAULT_MAP_VIEW,
+  currentView: null,
+  overlayOpen: false,
   markers: [],
   focus: null,
   selectedMarkerId: null,

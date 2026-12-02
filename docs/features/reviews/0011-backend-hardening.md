@@ -17,3 +17,7 @@
 - Reviewed code and tests in the requested backend/API/docs scope. No mobile files changed.
 - No deployment, provisioning, Azure, Terraform, or external service actions were performed.
 - Targeted `dotnet format whitespace ... --verify-no-changes --no-restore --include <changed C# files>` passed. Full-solution format verification was attempted and reported checkout-wide CRLF/LF differences; see the handoff for the exact command and outcome.
+
+## Follow-up · 2026-12-02
+
+PR #69 added `events.owner_share_token` and an owner-only GET for revealing the current token on an unlisted event. Rotation now replaces the hash and the recoverable copy. Presented tokens are still matched by SHA-256 in `share_token_hash`, and event DTOs still omit the token.

@@ -1,5 +1,5 @@
 import type { EventTag } from "@/map/markerStyle";
-import { localTimeZone } from "./createEventForm";
+import { localDateTimeToIso, localTimeZone } from "./createEventForm";
 
 export type WhenFilter = "now" | "today" | "weekend" | "next7days";
 
@@ -25,4 +25,46 @@ export function discoverQuery(bbox: string, filters: DiscoverFilters, timeZoneId
     ...(filters.happeningNow ? { happeningNow: true } : {}),
     ...(filters.when !== "now" ? { when: filters.when } : {}),
   };
+}
+
+export function discoverDateWindow(now: Date, when: WhenFilter, timeZoneId: string): { start: number; end: number } | null {
+  if (when === "now") return null;
+  let parts: Record<string, string>;
+  try {
+    parts = Object.fromEntries(new Intl.DateTimeFormat("en", {
+      timeZone: timeZoneId,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).formatToParts(now).map((part) => [part.type, part.value]));
+  } catch {
+    return null;
+  }
+
+  const date = `${parts.year}-${parts.month}-${parts.day}`;
+  const time = `${parts.hour}:${parts.minute}`;
+  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+  const plusDays = (value: string, days: number) => {
+    const target = new Date(`${value}T00:00:00Z`);
+    target.setUTCDate(target.getUTCDate() + days);
+    return `${target.getUTCFullYear()}-${String(target.getUTCMonth() + 1).padStart(2, "0")}-${String(target.getUTCDate()).padStart(2, "0")}`;
+  };
+  const toInstant = (day: string, localTime: string) => {
+    const iso = localDateTimeToIso(day, localTime, timeZoneId);
+    return iso ? Date.parse(iso) : Number.NaN;
+  };
+
+  if (when === "today") {
+    return { start: toInstant(date, "00:00"), end: toInstant(plusDays(date, 1), "00:00") };
+  }
+  if (when === "weekend") {
+    const offset = weekday === 0 ? -1 : (6 - weekday + 7) % 7;
+    const saturday = plusDays(date, offset);
+    return { start: toInstant(saturday, "00:00"), end: toInstant(plusDays(saturday, 2), "00:00") };
+  }
+  if (when === "next7days") return { start: now.getTime(), end: toInstant(plusDays(date, 7), time) + now.getTime() % 60_000 };
+  return null;
 }

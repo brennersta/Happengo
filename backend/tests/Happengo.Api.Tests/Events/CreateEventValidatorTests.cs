@@ -38,6 +38,15 @@ public sealed class CreateEventValidatorTests
     }
 
     [Fact]
+    public void Fifteen_minute_event_is_valid()
+    {
+        var request = Request() with { EndAt = Now.ToDateTimeOffset().AddMinutes(15) };
+
+        Assert.True(CreateEventValidator.TryValidate(request, Now, out var value, out var detail), detail);
+        Assert.Equal(Duration.FromMinutes(15), value!.EndAt - value.StartAt);
+    }
+
+    [Fact]
     public void Duration_over_seven_days_is_rejected()
     {
         var request = Request() with { EndAt = Now.ToDateTimeOffset().AddDays(7).AddTicks(1) };

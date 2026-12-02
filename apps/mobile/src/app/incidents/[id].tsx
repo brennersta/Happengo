@@ -59,7 +59,7 @@ export default function IncidentDetailScreen() {
   });
   const incident = incidentQuery.data;
   if (!active) return null;
-  return <MapPopup dialog="detail">
+  return <MapPopup reserveTabSpace={false} dialog="detail">
     {incidentQuery.isLoading ? <View style={styles.center}><ActivityIndicator /><Text style={styles.muted}>{t("incidents.loading")}</Text></View>
       : incidentQuery.isError || !incident ? <View style={styles.center}><Text style={styles.muted}>{t("incidents.notFound")}</Text><GradientButton label={t("discover.retry")} onPress={() => void incidentQuery.refetch()} /></View>
       : <ScrollView contentContainerStyle={styles.content}>

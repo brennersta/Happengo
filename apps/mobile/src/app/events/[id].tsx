@@ -213,7 +213,7 @@ export default function EventDetailScreen() {
 
   if (!active) return null;
   return (
-    <MapPopup dialog="detail">
+    <MapPopup reserveTabSpace={false} dialog="detail">
       {eventQuery.isLoading ? (
         <View style={styles.center}><ActivityIndicator /><Text style={styles.muted}>{t("eventDetail.loading")}</Text></View>
       ) : eventQuery.isError || !event ? (

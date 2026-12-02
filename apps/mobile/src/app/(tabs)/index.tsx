@@ -29,8 +29,7 @@ import { initialMapView } from "@/map/mapView";
 import { readSavedMapView, saveMapView } from "@/map/mapViewStorage";
 import { readGrantedDeviceLocation, requestDeviceLocation } from "@/map/deviceLocation";
 import { Wordmark } from "@/brand/Wordmark";
-import { LanguageSwitch } from "@/i18n/LanguageSwitch";
-import { brandChipPaddingX, brandChipPaddingY, chromeMotion, chromeRevealDelayMs, controlEdge, discoverChromeHidden, discoverCreateLabelFits, discoverFrame, discoverSearchCollapsed, phoneFilterBadgeVisible, phoneLayoutWidth, phoneMapChrome, safeEdge } from "@/map/discoverChrome";
+import { brandChipPaddingX, brandChipPaddingY, chromeMotion, chromeRevealDelayMs, controlEdge, discoverChromeHidden, discoverCreateLabelFits, discoverFrame, discoverSearchCollapsed, phoneFilterBadgeVisible, locateControlBottom, phoneLayoutWidth, phoneMapChrome, safeEdge } from "@/map/discoverChrome";
 import { useTheme, useThemedStyles, wordmarkVariant } from "@/theme/ThemeProvider";
 import { wideLayoutWidth, type Palette } from "@/theme/theme";
 import { Chip, GradientButton, GradientHeader } from "@/theme/ui";
@@ -67,6 +66,7 @@ export default function DiscoverScreen() {
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null);
   const [selectedMarkerPosition, setSelectedMarkerPosition] = useState<MapPoint | null>(null);
+  const [phoneHeaderHeight, setPhoneHeaderHeight] = useState(56);
   const [mapSize, setMapSize] = useState({ width: 0, height: 0 });
   const [now, setNow] = useState(() => Date.now());
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -145,6 +145,7 @@ export default function DiscoverScreen() {
       },
       zoom,
     };
+    discoverMapStore.set({ currentView: view });
     lastView.current = { ...view, orientation: { bearing: camera.bearing, pitch: camera.pitch } };
     void saveMapView(view);
   }, []);
@@ -187,7 +188,7 @@ export default function DiscoverScreen() {
   const events = tourActive ? tourEvents : realEvents;
   const incidentsQuery = useQuery({
     queryKey: ["discover-incidents", bbox],
-    enabled: !tourActive,
+    enabled: !tourActive && discoverKind !== "events",
     queryFn: async () => {
       const { data, error, response } = await fetchClient.GET("/v1/incidents", { params: { query: { bbox } } });
       if (error || !data) throw new Error(response.statusText || t("incidents.loadError"));
@@ -195,6 +196,16 @@ export default function DiscoverScreen() {
     },
     staleTime: 15_000,
   });
+  const wasDiscoverVisible = useRef(discoverVisible);
+  const { refetch: refetchEvents } = activeQuery;
+  const { refetch: refetchIncidents } = incidentsQuery;
+  useEffect(() => {
+    if (discoverVisible && !wasDiscoverVisible.current && !tourActive) {
+      void refetchEvents();
+      if (discoverKind !== "events") void refetchIncidents();
+    }
+    wasDiscoverVisible.current = discoverVisible;
+  }, [discoverKind, discoverVisible, refetchEvents, refetchIncidents, tourActive]);
   const items = mergeDiscoverItems(events, tour ? [] : incidentsQuery.data ?? [], tour ? "events" : discoverKind);
   const selectedItem = selectedMarkerId ? items.find((item) => item.kind === "event"
     ? item.value.id === selectedMarkerId
@@ -225,12 +236,19 @@ export default function DiscoverScreen() {
     tour ? tour.detailsOpen || tour.createOpen : popupOpen && showMap,
   );
   const shownDrawer = tour ? tour.filterOpen : filtersOpen;
+  const previewOpen = !tour && showMap && Boolean(selectedItem && selectedMarkerPosition);
+  const hideFloatingControls = Boolean(previewOpen || shownDrawer);
+  const overlayOpen = discoverVisible && !tour && (hideFloatingControls || showList);
+  useEffect(() => {
+    discoverMapStore.set({ overlayOpen });
+    return () => discoverMapStore.set({ overlayOpen: false });
+  }, [overlayOpen]);
   const frame = discoverFrame(width, insets, wide, false);
   const createLabel = `+ ${t("discover.create")}`;
   const showCreateText = wide || discoverCreateLabelFits(frame.contentWidth, createLabel);
   const collapseSearch = !wide && discoverSearchCollapsed(frame.contentWidth);
   const showSearchField = wide || !collapseSearch || searchOpen || tourStep === "search";
-  const holdChrome = searchFocused || filtersOpen || createOptionsOpen || tourActive;
+  const holdChrome = searchFocused || hideFloatingControls || createOptionsOpen || tourActive;
   const phoneStack = phoneMapChrome(phone && showMap && Platform.OS === "web");
   const markerKey = markerSignature(visibleMarkers);
   useEffect(() => {
@@ -273,6 +291,17 @@ export default function DiscoverScreen() {
     holdOpen: holdChrome,
     msSinceMoveEnd,
   });
+  const clearSelectedMarker = useCallback(() => {
+    setSelectedMarkerId(null);
+    setSelectedMarkerPosition(null);
+  }, []);
+  const dismissPreviewOnMap = useCallback(() => {
+    if (previewOpen && !shownDrawer) clearSelectedMarker();
+  }, [clearSelectedMarker, previewOpen, shownDrawer]);
+  function openFilters() {
+    clearSelectedMarker();
+    setFiltersOpen(true);
+  }
   const selectMarker = useCallback((id: string, point: MapPoint) => {
     if (tourSession.isActive()) return;
     setSelectedMarkerId(id);
@@ -280,16 +309,18 @@ export default function DiscoverScreen() {
   }, []);
   useEffect(() => {
     discoverMapHandlers.onMapIdle = onMapIdle;
+    discoverMapHandlers.onMapPress = dismissPreviewOnMap;
     discoverMapHandlers.onMarkerPress = selectMarker;
     discoverMapHandlers.onMarkerPositionChange = setSelectedMarkerPosition;
     discoverMapHandlers.onUserMove = phone ? onUserMove : undefined;
     return () => {
       discoverMapHandlers.onMapIdle = undefined;
+      discoverMapHandlers.onMapPress = undefined;
       discoverMapHandlers.onMarkerPress = undefined;
       discoverMapHandlers.onMarkerPositionChange = undefined;
       discoverMapHandlers.onUserMove = undefined;
     };
-  }, [onMapIdle, onUserMove, phone, selectMarker]);
+  }, [dismissPreviewOnMap, onMapIdle, onUserMove, phone, selectMarker]);
   useEffect(() => {
     discoverMapStore.set({ listOpen: mode === "list" });
     return () => discoverMapStore.set({ listOpen: false });
@@ -303,11 +334,11 @@ export default function DiscoverScreen() {
       selectedMarkerId: tourActive ? null : selectedMarkerId,
       navigationInset: showMap ? frame.zoom : null,
       largeZoomControls: phone && showMap,
-      controlsHidden: chromeHidden,
+      controlsHidden: chromeHidden || hideFloatingControls,
     });
     // `markerKey` stands in for the marker list; `frame.zoom` is a fresh object each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chromeHidden, markerKey, phone, selectedMarkerId, showMap, tourActive]);
+  }, [chromeHidden, hideFloatingControls, markerKey, phone, selectedMarkerId, showMap, tourActive]);
   const countReady = activeQuery.isFetched && (discoverKind === "events" || incidentsQuery.isFetched);
   const filterBadge = phoneFilterBadgeVisible(discoverKind, applied);
   useEffect(() => {
@@ -332,10 +363,7 @@ export default function DiscoverScreen() {
     if (!wide) setMode("map");
   }
 
-  function clearSelectedMarker() {
-    setSelectedMarkerId(null);
-    setSelectedMarkerPosition(null);
-  }
+
 
   async function locateMe() {
     setLocating(true);
@@ -377,13 +405,12 @@ export default function DiscoverScreen() {
             accessibilityRole="button"
             accessibilityLabel={activeCount ? t("discover.filtersCount", { count: activeCount }) : t("discover.filters")}
             accessibilityState={{ expanded: filtersOpen }}
-            onPress={() => setFiltersOpen(true)}
+            onPress={openFilters}
             style={styles.iconButton}
           >
             <Ionicons name="options-outline" size={18} color={theme.ink} />
             {activeCount ? <View style={styles.badge}><Text style={styles.badgeText}>{activeCount}</Text></View> : null}
           </Pressable>
-          <LanguageSwitch variant="compact" />
           <View ref={createAnchor} collapsable={false} testID="tour-create" style={styles.createWrap}>
             <GradientButton label={showCreateText ? createLabel : "+"} accessibilityLabel={t("discover.create")} accessibilityState={{ expanded: createOptionsOpen }} onPress={() => setCreateOptionsOpen((open) => !open)} />
           </View>
@@ -427,6 +454,8 @@ export default function DiscoverScreen() {
   const phoneTop = phone ? (
     <Animated.View
       pointerEvents={chromeHidden ? "none" : "box-none"}
+      testID="discover-phone-header"
+      onLayout={({ nativeEvent }) => setPhoneHeaderHeight(nativeEvent.layout.height)}
       {...discoverChromeProps()}
       style={[
         styles.phoneTop,
@@ -455,7 +484,7 @@ export default function DiscoverScreen() {
         accessibilityRole="button"
         accessibilityLabel={activeCount ? t("discover.filtersCount", { count: activeCount }) : filterBadge ? t("discover.filtersActive") : t("discover.filters")}
         accessibilityState={{ expanded: filtersOpen }}
-        onPress={() => setFiltersOpen(true)}
+        onPress={openFilters}
         style={styles.phoneIcon}
       >
         <Ionicons name="options-outline" size={22} color={theme.ink} />
@@ -463,7 +492,7 @@ export default function DiscoverScreen() {
       </Pressable>
     </Animated.View>
   ) : null;
-  const phoneControls = phone ? (
+  const phoneControls = phone && !hideFloatingControls ? (
     <Animated.View pointerEvents={chromeHidden ? "none" : "box-none"} style={[styles.phoneControls, fabMotionStyle]} {...discoverChromeProps()}>
       {showMap ? (
         <View style={[styles.phoneLocateRow, { right: frame.locateRight, bottom: safeEdge(phoneStack.locateBottom, insets.bottom, "bottom"), maxWidth: Math.max(160, width - 28 - insets.left - insets.right) }]}>
@@ -539,12 +568,13 @@ export default function DiscoverScreen() {
                 {t("tour.example")}
               </Text>
             ) : null}
-            {tour?.previewOpen && tourEvent && pinPoint ? <MapMarkerPreview item={{ kind: "event", value: tourEvent }} now={now} position={pinPoint} mapSize={mapSize} onClose={() => {}} onOpen={() => {}} /> : null}
-            {!tour && selectedItem && selectedMarkerPosition ? <MapMarkerPreview item={selectedItem} now={now} onExpired={() => void activeQuery.refetch()} position={selectedMarkerPosition} mapSize={mapSize} onClose={clearSelectedMarker} onOpen={() => {
+            {tour?.previewOpen && tourEvent && pinPoint ? <MapMarkerPreview item={{ kind: "event", value: tourEvent }} now={now} position={pinPoint} mapSize={mapSize} topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={locateControlBottom + insets.bottom} onClose={() => {}} onOpen={() => {}} /> : null}
+            {!tour && selectedItem && selectedMarkerPosition ? <MapMarkerPreview item={selectedItem} now={now} onExpired={() => void activeQuery.refetch()} position={selectedMarkerPosition} mapSize={mapSize} topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={8 + insets.bottom} onClose={clearSelectedMarker} onOpen={() => {
+              clearSelectedMarker();
               if (selectedItem.kind === "incident") router.push({ pathname: "/incidents/[id]" as never, params: { id: selectedItem.value.id } });
               else router.push({ pathname: "/events/[id]", params: { id: selectedItem.value.id } });
             }} /> : null}
-            {!phone ? <View style={[styles.locationControl, { right: frame.locateRight, bottom: frame.locateBottom, maxWidth: Math.max(160, width - 28 - insets.left - insets.right) }]}>
+            {!phone && !hideFloatingControls ? <View style={[styles.locationControl, { right: frame.locateRight, bottom: frame.locateBottom, maxWidth: Math.max(160, width - 28 - insets.left - insets.right) }]}>
               {locationDenied ? <Text accessibilityLiveRegion="polite" style={styles.locationMessage}>{t("discover.locationDenied")}</Text> : null}
               <Pressable accessibilityRole="button" accessibilityLabel={t("discover.locateMe")} disabled={locating} onPress={() => void locateMe()} style={styles.locateButton}>
                 {locating ? <ActivityIndicator size="small" color={theme.primaryText} /> : <Ionicons name="locate-outline" size={18} color={theme.primaryText} />}
@@ -562,7 +592,7 @@ export default function DiscoverScreen() {
       {showMap ? phoneControls : null}
       {showList ? (
         <View pointerEvents="auto" style={[StyleSheet.absoluteFill, styles.listOverlay]}>
-          <MapPopup onClose={() => setMode("map")}>
+          <MapPopup reserveTabSpace={Boolean(tour)} onClose={() => setMode("map")}>
             <View style={[styles.listPane, styles.listFull]} testID="tour-list-panel">
               <Text style={styles.listHeading}>{t("discover.itemsNearYou", { count: items.length })}</Text>
               {!tour && (activeQuery.isError || (discoverKind !== "events" && incidentsQuery.isError)) ? (
@@ -713,15 +743,17 @@ function FilterDrawer({
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const sheet = presentation === "sheet";
+  const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const applyRef = useAnchorRef();
   const panelRef = useAnchorRef();
   useTourAnchor("filters-panel", panelRef);
   useTourAnchor("apply", applyRef);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   return (
-    <View pointerEvents="auto" style={[styles.drawerScrim, sheet && styles.sheetScrim]} {...discoverChromeProps()}>
+    <View pointerEvents="auto" style={[styles.drawerScrim, sheet && [styles.sheetScrim, { paddingBottom: safeEdge(guided ? locateControlBottom : 0, insets.bottom, "bottom") }]]} {...discoverChromeProps()}>
       <Pressable accessibilityLabel={t("discover.closeFilters")} style={styles.scrim} onPress={onClose} />
-      <View ref={panelRef} collapsable={false} testID="filters-panel" accessibilityViewIsModal style={[styles.drawer, sheet && styles.sheet]}>
+      <View ref={panelRef} collapsable={false} testID="filters-panel" accessibilityViewIsModal style={[styles.drawer, sheet && [styles.sheet, { height: Math.min(height * 0.82, height - insets.top - (guided ? locateControlBottom + 12 : 12)) }]]}>
         <GradientHeader>
           <View style={styles.drawerHeader}>
             <Text style={styles.drawerTitle}>{t("discover.filters")}</Text>
@@ -730,7 +762,7 @@ function FilterDrawer({
             </Pressable>
           </View>
         </GradientHeader>
-        <ScrollView ref={scrollRef} style={styles.drawerScroll} contentContainerStyle={[styles.drawerBody, sheet && styles.sheetBody]}>
+        <ScrollView ref={scrollRef} style={[styles.drawerScroll, sheet && styles.sheetScroll]} contentContainerStyle={[styles.drawerBody, sheet && styles.sheetBody]}>
           {sheet && kind && onKind ? (
             <>
               <Text style={styles.section}>{t("discover.kindLabel")}</Text>
@@ -743,7 +775,6 @@ function FilterDrawer({
               </View>
             </>
           ) : null}
-          {sheet ? <LanguageSwitch /> : null}
           <Text style={styles.section} onLayout={guided ? (event) => {
             scrollRef.current?.scrollTo({ y: Math.max(0, event.nativeEvent.layout.y - 8), animated: false });
           } : undefined}>{t("discover.when")}</Text>
@@ -919,8 +950,9 @@ function createStyles(theme: Palette) {
   phoneCreateMenu: { position: "absolute", zIndex: 6 },
   dot: { position: "absolute", top: 8, right: 8, width: 10, height: 10, borderRadius: 5, backgroundColor: theme.primary, borderWidth: 2, borderColor: theme.surface },
   listContentPhone: { paddingBottom: 280 },
-  sheetScrim: { flexDirection: "column", justifyContent: "flex-end", paddingBottom: 90 },
-  sheet: { width: "100%", maxHeight: "78%", flexShrink: 1, minHeight: 0, borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: "hidden" },
+  sheetScrim: { flexDirection: "column", justifyContent: "flex-end" },
+  sheet: { width: "100%", maxHeight: "92%", flexShrink: 1, minHeight: 0, borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: "hidden" },
+  sheetScroll: { flex: 1, minHeight: 0 },
   sheetBody: { paddingBottom: 8 },
   sheetClose: { width: 44, height: 44 },
   });

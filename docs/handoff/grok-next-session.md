@@ -9,7 +9,7 @@ The notes below were written with the unvalidated Codex draft and are not the cu
 - Happening now is half-open: `startAt <= now < endAt`. The event has ended at exactly `endAt`. Map visibility uses the same end (`now < endAt`). The draft's `<= endAt` was wrong and has been removed from the API, the demo mock, and both map clients.
 - Unlisted events are never on any map, including the owner's. Brenner confirmed ADR 0007. A share link creates no persisted grant and no attendance. There is no `invited` status. This is no longer an open product decision.
 - The identity provider is Auth0. Brenner chose it on 2026-11-23. ADR 0005 is Accepted. Entra External ID remains the considered alternative. No tenant or secret exists. The client sends the OIDC `audience` parameter because that is what Auth0 requires.
-- Share tokens are stored as SHA-256 only (PR #11). Reads, including create, do not return `shareToken`. Create stores the hash and discards the plaintext, so the owner cannot yet show a share link. Returning the plaintext once belongs with event edit, which is not in this slice.
+- Event responses leave `EventResponse.ShareToken` null. Presented share tokens are matched against `share_token_hash` (SHA-256). Owners of unlisted events can retrieve a stable token with the owner-only GET share-link endpoint.
 - Attendee identity display, maximum duration (24 hours vs 7 days), incident tags and moderation, and livestream links stay open. Current behavior is unchanged: 7-day cap, count plus the existing request-id prefix, no incident tags, no livestream field.
 
 Validation commands and results for 2026-11-23 are in the section at the end of this file. That section is the source of truth for what was executed.
@@ -356,7 +356,7 @@ No identity provider is configured, so the browser did not call the real API. Th
 - Restored the half-open window everywhere the draft had used `<= endAt`, including `VisibleTo`, `HappeningNow`, the demo contract, and both maps. Merged main kept PR #11's allow-list and hashed share tokens.
 - `GET /v1/events/mine` compiles (`is` patterns are illegal in the EF expression) and returns only the caller's owned, attending, and active requested events.
 - Tag order is asserted through validation, create, database read, and direct read. The first tag is the main tag.
-- Create stores `ShareTokenHash` only. Reads still return `shareToken: null`. The plaintext is discarded, so the owner cannot show a share link until a later edit flow can issue it once.
+- Since #69, create stores a recoverable token for an unlisted event in `events.owner_share_token`. The owner-only `GET /v1/events/{eventId}/share-link` reveals it, issuing once if an older row has no recoverable copy. Event DTOs still leave `ShareToken` null, and presented tokens are looked up by SHA-256 in `share_token_hash`.
 - ADR 0005 is Proposed again. The draft's Auth0 decision was removed from the ADR, the baseline diagram, and the setup note.
 - `azure.extensions` in Terraform is `POSTGIS,PGCRYPTO`. Nothing was applied.
 
@@ -370,7 +370,7 @@ Attendee identity display, maximum duration (the code still allows 7 days), inci
 
 - Forwarded headers are opt-in (ForwardedHeaders:Enabled, default false). Configured KnownProxies and KnownNetworks are parsed strictly and copied into ForwardedHeadersOptions; defaults remain empty. Outside Development, startup fails when forwarding is enabled without at least one trusted proxy/network. UseForwardedHeaders remains before authentication and rate limiting.
 - Production-only startup guards now also apply in Staging. Both environments are covered for missing/local database settings, placeholder authority, and valid startup.
-- Added owner-only POST /v1/events/{eventId}/share-link for unlisted events. It returns the new plaintext token once, stores only its SHA-256 hash in the existing share_token_hash column, invalidates the previous token, and does not add attendance or invite/grant rows. Anonymous gets a typed 401 ProblemDetails response; non-owners and ineligible events get the existing 404 ProblemDetails. No schema change or migration was needed.
+- The owner-only `POST /v1/events/{eventId}/share-link` rotates an unlisted link. It replaces both the SHA-256 hash and, since #69, the recoverable copy, invalidating the old link without adding attendance or invites. Anonymous callers get 401. Non-owners and ineligible events get 404.
 - Regenerated api/openapi.json from the backend OpenAPI endpoint and regenerated packages/api-client/src/generated/schema.ts.
 
 ### Commands actually run

@@ -66,7 +66,7 @@ export default function ModerationScreen() {
     },
   });
   if (!active) return null;
-  return <MapPopup><ScrollView contentContainerStyle={styles.content} style={styles.screen}>
+  return <MapPopup reserveTabSpace={false}><ScrollView contentContainerStyle={styles.content} style={styles.screen}>
     {sheet ? null : <Pressable accessibilityRole="button" onPress={() => router.back()}><Text style={styles.back}>‹ {t("eventDetail.back")}</Text></Pressable>}
     <Text style={styles.title}>{t("moderation.title")}</Text>
     {!isModerator ? <Text style={styles.meta}>{t("moderation.signIn")}</Text> : queue.isLoading ? <ActivityIndicator /> : queue.isError ? <Text accessibilityRole="alert" style={styles.error}>{t("moderation.error")}</Text>

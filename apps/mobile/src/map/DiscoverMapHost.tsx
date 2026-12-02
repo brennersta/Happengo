@@ -42,6 +42,7 @@ export function DiscoverMapHost() {
           largeZoomControls={snap.largeZoomControls}
           markers={snap.markers}
           navigationInset={snap.navigationInset}
+          onMapPress={(point) => { if (plainMap) discoverMapHandlers.onMapPress?.(point); }}
           onMapIdle={(bounds, zoom, camera) => discoverMapHandlers.onMapIdle?.(bounds, zoom, camera)}
           onMarkerPositionChange={(point) => discoverMapHandlers.onMarkerPositionChange?.(point)}
           onMarkerPress={(id, point) => discoverMapHandlers.onMarkerPress?.(id, point)}

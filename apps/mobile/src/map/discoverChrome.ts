@@ -1,8 +1,14 @@
 import { Platform, type DimensionValue } from "react-native";
 import { wordmarkSize } from "@/brand/Wordmark";
 
-/** Locate control clears the floating tab bar (bottom 14 plus the pill). */
-export const locateControlBottom = 84;
+export const tabBarOffset = 14;
+export const tabPillPadding = 6;
+export const tabIconSize = 18;
+export const tabLabelHeight = 16;
+export const tabItemGap = 2;
+export const tabPillHeight = 4 * tabPillPadding + tabIconSize + tabLabelHeight + tabItemGap;
+export const locateTabGap = 16;
+export const locateControlBottom = tabBarOffset + tabPillHeight + locateTabGap;
 export const locateControlHeight = 44;
 export const zoomControlGap = 12;
 /** Round controls stay clear of the screen edge, plus any safe-area inset. */

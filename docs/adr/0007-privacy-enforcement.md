@@ -36,6 +36,7 @@ Changes to this policy need the identity owner's CLEAR.
 ## Consequences
 
 - `GET /v1/events` and event-by-id call the same filter, plus the share-token path for unlisted reads.
+- The owner-only share-link GET reveals the current unlisted token from `events.owner_share_token`. Map and direct-read visibility rules stay the same. Presented tokens are matched by SHA-256 in `share_token_hash`.
 - Unlisted events are absent from the map for every caller, including the owner. The owner reaches them from My Events.
 - Album bytes follow the same people as the past and album rules ([ADR 0008](0008-image-storage.md)).
 - Soft-hide is not part of `VisibleTo` while its audience is open ([ADR 0003](0003-data-model.md)).

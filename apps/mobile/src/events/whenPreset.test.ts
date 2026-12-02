@@ -1,6 +1,8 @@
 import { localDateTimeToIso, localTimeZone, validateCreateEventForm } from "./createEventForm";
 import {
   addMinutes,
+  DURATION_PRESETS,
+  newEventWhen,
   dateFromSlot,
   draftFromSchedule,
   freshStartNow,
@@ -17,7 +19,7 @@ test("start now plus a preset duration stays inside the existing seven-day rule"
   const now = new Date("2026-11-23T10:00:00");
   const timeZoneId = localTimeZone();
   const start = startNowSlot(now);
-  const end = addMinutes(start, 60);
+  const end = addMinutes(start, 15);
   expect(end).not.toBeNull();
   const result = validateCreateEventForm({
     title: "Choir",
@@ -138,4 +140,20 @@ test("start now without a duration chip keeps the custom end", () => {
 test("picker values stay in yyyy-mm-dd and HH:mm", () => {
   expect(slotFromDate("date", dateFromSlot("date", "2026-11-23"))).toBe("2026-11-23");
   expect(slotFromDate("time", dateFromSlot("time", "09:05"))).toBe("09:05");
+});
+
+test("new events anchor to the next minute with two hours selected", () => {
+  expect(newEventWhen(new Date(2026, 10, 23, 23, 49, 30))).toEqual({
+    choice: "now",
+    start: { date: "2026-11-23", time: "23:50" },
+    end: { date: "2026-11-24", time: "01:50" },
+    duration: 120,
+  });
+});
+
+test("supports all six durations across midnight without changing a scheduled start", () => {
+  const draft = draftFromSchedule({ startDate: "2026-11-23", startTime: "23:50", endDate: "2026-11-24", endTime: "01:50" });
+  expect(DURATION_PRESETS).toEqual([15, 30, 60, 120, 240, 360]);
+  expect(DURATION_PRESETS.map((minutes) => selectDuration(draft, minutes).end))
+    .toEqual(["00:05", "00:20", "00:50", "01:50", "03:50", "05:50"].map((time) => ({ date: "2026-11-24", time })));
 });

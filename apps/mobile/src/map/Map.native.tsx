@@ -1,3 +1,4 @@
+import { createMapPressGate } from "./mapPressGate";
 import { Camera, Map as NativeMap, Marker, type CameraRef, type MapRef } from "@maplibre/maplibre-react-native";
 import { AccessibilityInfo, Animated, StyleSheet, Text, View } from "react-native";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
@@ -14,6 +15,8 @@ const nativePinTop = nativeMarkerHeight - 18.3848 - MARKER_PIN_SIZE / 2;
 const nativeAuraPosition = centeredAuraPosition(nativePinLeft, nativePinTop);
 
 export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationInset = null, largeZoomControls: _largeZoomControls = false, controlsHidden: _controlsHidden = false, onUserMove, interactive = true, markers = [], focus = null, selectedMarkerId = null, onMapIdle, onMapPress, onMarkerPress, onMarkerPositionChange, onReady, onPinPoint }: HappengoMapProps) {
+  const [pressGate] = useState(createMapPressGate);
+  useEffect(() => () => pressGate.dispose(), [pressGate]);
   const { t } = useTranslation();
   const cameraRef = useRef<CameraRef>(null);
   const mapRef = useRef<MapRef>(null);
@@ -119,10 +122,10 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
           });
         }
       }}
-      onPress={interactive ? (event) => onMapPress?.({
-        longitude: event.nativeEvent.lngLat[0],
-        latitude: event.nativeEvent.lngLat[1],
-      }) : undefined}
+      onPress={interactive && onMapPress ? ({ nativeEvent }) => {
+        const [longitude, latitude] = nativeEvent.lngLat;
+        pressGate.map(() => onMapPress({ longitude, latitude }));
+      } : undefined}
     >
       <Camera
         ref={cameraRef}
@@ -148,6 +151,7 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
                   longitude={pin.longitude}
                   latitude={pin.latitude}
                   onPress={() => {
+                    pressGate.marker();
                     void mapRef.current?.project([pin.longitude, pin.latitude]).then(([x, y]) => {
                       onMarkerPress?.(marker.id, { x, y });
                     });
@@ -167,6 +171,7 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
               lngLat={[longitude, latitude]}
               anchor="center"
               onPress={() => {
+                pressGate.marker();
                 const target = clusterTarget(index, clusterId, region.zoom);
                 if (target.type === "zoom") {
                   setSpread(null);
@@ -201,6 +206,7 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
             longitude={longitude}
             latitude={latitude}
             onPress={() => {
+              pressGate.marker();
               void mapRef.current?.project([longitude, latitude]).then(([x, y]) => {
                 onMarkerPress?.(marker.id, { x, y });
               });
