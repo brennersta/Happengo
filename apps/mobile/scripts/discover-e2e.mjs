@@ -878,6 +878,8 @@ async function mockDetailRequests(context, appUrl, event) {
       description: null, friendsGoing: null, coverPhotoUrl: `${appUrl}/icon-512.png`,
       photos: [], photoCount: 0, canUploadPhotos: false,
     });
+    // A best-effort analytics failure must not open the sign-in prompt.
+    if (path === `/v1${liveEventPath}/views` && method === "POST") return respond({}, 401);
     if (path === `/v1${liveEventPath}`) return respond({}, 404);
     const queryToken = url.searchParams.get("shareToken") === unlistedToken;
     if (path === `/v1${liveEventPath}/comments` && method === "GET" && queryToken) return respond({ items: comments, nextCursor: null });
