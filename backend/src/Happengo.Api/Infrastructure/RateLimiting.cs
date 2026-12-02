@@ -6,6 +6,7 @@ namespace Happengo.Api.Infrastructure;
 public static class RateLimitPolicies
 {
     public const string AdminReads = "admin-reads";
+    public const string Views = "views";
     public const string Writes = "writes";
     public const string Auth = "auth";
     public const string Uploads = "uploads";
@@ -18,6 +19,7 @@ internal static class RateLimiting
     public static void AddHappengoRateLimiter(this IServiceCollection services, IConfiguration configuration)
     {
         var adminReads = ReadPolicy(configuration, "AdminReads", permitLimit: 30, windowSeconds: 60);
+        var views = ReadPolicy(configuration, "Views", permitLimit: 60, windowSeconds: 60);
         var writes = ReadPolicy(configuration, "Writes", permitLimit: 30, windowSeconds: 60);
         var auth = ReadPolicy(configuration, "Auth", permitLimit: 20, windowSeconds: 60);
         var uploads = ReadPolicy(configuration, "Uploads", permitLimit: 60, windowSeconds: 60);
@@ -47,6 +49,7 @@ internal static class RateLimiting
             };
 
             options.AddPolicy(RateLimitPolicies.AdminReads, http => Partition(http, RateLimitPolicies.AdminReads, adminReads));
+            options.AddPolicy(RateLimitPolicies.Views, http => Partition(http, RateLimitPolicies.Views, views));
             options.AddPolicy(RateLimitPolicies.Writes, http => Partition(http, RateLimitPolicies.Writes, writes));
             options.AddPolicy(RateLimitPolicies.Auth, http => Partition(http, RateLimitPolicies.Auth, auth));
             options.AddPolicy(RateLimitPolicies.Uploads, http => Partition(http, RateLimitPolicies.Uploads, uploads));

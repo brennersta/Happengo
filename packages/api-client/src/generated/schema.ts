@@ -305,7 +305,7 @@ export interface paths {
         };
         /**
          * Events in the map viewport that have not ended.
-         * @description bbox is minLng,minLat,maxLng,maxLat (SRID 4326). Uses location && ST_MakeEnvelope. Unlisted events are never returned. At most 500 events, happening-now first, then start time. truncated is true when more events matched. tags keeps events that have any of the named tags. happeningNow keeps only events with start_at <= now < end_at. when is now (default), today, weekend, or next7days. timeZoneId is an IANA time zone used for local date boundaries (default Europe/Tallinn).
+         * @description bbox is minLng,minLat,maxLng,maxLat (SRID 4326). Uses location && ST_MakeEnvelope. Unlisted events are never returned. At most 500 events, happening-now first, then start time. truncated is true when more events matched. tags keeps events that have any of the named tags. happeningNow keeps only events with start_at <= now < end_at. when is now (default), today, weekend, or next7days. timeZoneId is an IANA time zone used for local date boundaries (default Europe/Tallinn). sort is time (default) or popular.
          */
         get: operations["ListEventsInBounds"];
         put?: never;
@@ -314,6 +314,22 @@ export interface paths {
          * @description Requires authentication. StartAt and EndAt are required; StartAt cannot be in the past, EndAt must be after StartAt and in the future, and the duration cannot exceed 7 days. The owner is created as attending. The server generates the event ID and share token.
          */
         post: operations["CreateEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{id}/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["RecordEventView"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1139,6 +1155,10 @@ export interface components {
             myAttendanceStatus: null | components["schemas"]["AttendanceStatus"];
             hostVerification?: null | components["schemas"]["VerificationBadge"];
             hostAvatarUrl?: null | string;
+            /** Format: int32 */
+            previewOpenCount?: null | number;
+            /** Format: int32 */
+            pageViewCount?: null | number;
         };
         /** @enum {string} */
         EventTag: "Music" | "Sports" | "Food" | "Art" | "Family" | "Tech" | "Nightlife" | "Outdoor" | "Culture" | "Education";
@@ -1355,6 +1375,11 @@ export interface components {
             upcomingEvents: components["schemas"]["EventResponse"][];
             isSelf: boolean;
             canModerate: boolean;
+        };
+        RecordEventViewRequest: {
+            kind: null | string;
+            viewerKey?: null | string;
+            shareToken?: null | string;
         };
         RemoveAvatarRequest: {
             reason: null | string;
@@ -2262,6 +2287,7 @@ export interface operations {
                 happeningNow?: boolean;
                 when?: string;
                 timeZoneId?: string;
+                sort?: string;
             };
             header?: never;
             path?: never;
@@ -2331,6 +2357,57 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RecordEventView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": null | components["schemas"]["RecordEventViewRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

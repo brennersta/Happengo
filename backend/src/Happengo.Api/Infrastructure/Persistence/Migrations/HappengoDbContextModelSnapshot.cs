@@ -352,6 +352,54 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Happengo.Api.Events.Views.EventView", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Instant>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<LocalDate>("ViewedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("viewed_on");
+
+                    b.Property<string>("ViewerKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("viewer_key");
+
+                    b.HasKey("Id")
+                        .HasName("pk_event_views");
+
+                    b.HasIndex("EventId", "CreatedAt")
+                        .HasDatabaseName("ix_event_views_event_id_created_at");
+
+                    b.HasIndex("EventId", "Kind", "ViewerKey", "ViewedOn")
+                        .IsUnique()
+                        .HasDatabaseName("ix_event_views_event_id_kind_viewer_key_viewed_on");
+
+                    b.ToTable("event_views", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_event_views_kind", "kind IN ('preview', 'page')");
+
+                            t.HasCheckConstraint("ck_event_views_viewer_key", "char_length(viewer_key) >= 3");
+                        });
+                });
+
             modelBuilder.Entity("Happengo.Api.Friends.FriendInvite", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -1046,6 +1094,16 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_event_invited_friend_tags_events_event_id");
+                });
+
+            modelBuilder.Entity("Happengo.Api.Events.Views.EventView", b =>
+                {
+                    b.HasOne("Happengo.Api.Events.Event", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_event_views_events_event_id");
                 });
 
             modelBuilder.Entity("Happengo.Api.Friends.FriendInvite", b =>

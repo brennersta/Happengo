@@ -1,3 +1,4 @@
+using Happengo.Api.Events.Views;
 using Happengo.Api.Media;
 using Happengo.Api.Attendance;
 using Happengo.Api.Infrastructure;
@@ -26,6 +27,9 @@ internal sealed record ListEventsRequest
 
     [FromQuery(Name = "timeZoneId")]
     public string? TimeZoneId { get; init; }
+
+    [FromQuery(Name = "sort")]
+    public string? Sort { get; init; }
 }
 
 internal static class GetEventsInBounds
@@ -46,7 +50,8 @@ internal static class GetEventsInBounds
                 + "tags keeps events that have any of the named tags. "
                 + "happeningNow keeps only events with start_at <= now < end_at. "
                 + "when is now (default), today, weekend, or next7days. "
-                + "timeZoneId is an IANA time zone used for local date boundaries (default Europe/Tallinn).")
+                + "timeZoneId is an IANA time zone used for local date boundaries (default Europe/Tallinn). "
+                + "sort is time (default) or popular.")
             .Produces<EventMapResponse>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
@@ -99,8 +104,9 @@ internal static class GetEventsInBounds
             query = query.Where(e => e.StartAt < range.End && e.EndAt > range.Start);
         }
 
-        var rows = await query
-            .OrderForDiscovery(now)
+        if (request.Sort is not (null or "time" or "popular")) return Problems.InvalidDateRange("Choose a supported sort order.");
+        var ordered = request.Sort == "popular" ? EventPopularity.Order(query, db, now) : query.OrderForDiscovery(now);
+        var rows = await ordered
             .Take(EventQueries.MapResultLimit + 1)
             .ToListAsync(cancellationToken);
 
