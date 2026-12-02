@@ -5,6 +5,7 @@ import { GradientButton } from "@/theme/ui";
 import type { Palette } from "@/theme/theme";
 import { problemMessageKey } from "@/api/problemCopy";
 import type { components } from "@happengo/api-client";
+import { photoGridColumns } from "./coverPhotoGeometry";
 import { photoLimit, type useEventPhotoUploads } from "./useEventPhotoUploads";
 
 type Uploads = ReturnType<typeof useEventPhotoUploads>;
@@ -19,7 +20,7 @@ export function EventPhotoPicker({ remote, removed, onRemove, uploads, disabled 
   const { t } = useTranslation();
   const styles = useThemedStyles(createStyles);
   const { width } = useWindowDimensions();
-  const columns = width >= 480 ? 5 : 3;
+  const columns = photoGridColumns(width);
   const tiles = [
     ...remote.filter((photo) => !removed.has(photo.id)).map((photo) => ({
       key: photo.id, image: photo.thumbUrl, state: photo.moderationState, remove: () => onRemove(photo.id),
@@ -79,8 +80,8 @@ function createStyles(theme: Palette) {
     section: { gap: 8 },
     title: { color: theme.ink, fontSize: 16, fontWeight: "700" },
     meta: { color: theme.muted, fontSize: 14 },
-    grid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -4 },
-    cell: { padding: 4 },
+    grid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -3 },
+    cell: { paddingHorizontal: 3, paddingVertical: 4 },
     tile: { aspectRatio: 1, minHeight: 72, borderRadius: 10, overflow: "hidden", backgroundColor: theme.surfaceMuted },
     image: { width: "100%", height: "100%" },
     remove: { width: 44, height: 44, position: "absolute", right: 0, top: 0, backgroundColor: theme.surface, borderRadius: 10, alignItems: "center", justifyContent: "center" },

@@ -201,6 +201,30 @@ public static class HappengoServices
 
                     foreach (var operation in path.Operations.Values)
                     {
+                        if (operation.OperationId == "UploadEventPhoto")
+                        {
+                            // Document multipart without content-type routing so authorization runs before form validation.
+                            operation.RequestBody = new OpenApiRequestBody
+                            {
+                                Required = true,
+                                Content = new Dictionary<string, OpenApiMediaType>
+                                {
+                                    ["multipart/form-data"] = new()
+                                    {
+                                        Schema = new OpenApiSchema
+                                        {
+                                            Type = JsonSchemaType.Object,
+                                            Required = new HashSet<string>(StringComparer.Ordinal) { "file" },
+                                            Properties = new Dictionary<string, IOpenApiSchema>
+                                            {
+                                                ["file"] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" },
+                                            },
+                                        },
+                                    },
+                                },
+                            };
+                        }
+
                         foreach (var parameter in operation.Parameters ?? [])
                         {
                             if (operation.OperationId == "GetMyEvents" && parameter is OpenApiParameter { Name: "scope" } scope)

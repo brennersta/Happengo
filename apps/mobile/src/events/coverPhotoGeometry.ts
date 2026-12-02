@@ -8,3 +8,7 @@ export function coverResize(width: number, height: number) {
 export function validCoverSize(bytes: number) {
   return Number.isInteger(bytes) && bytes > 0 && bytes <= maxCoverBytes;
 }
+
+export function photoGridColumns(width: number) {
+  return width >= 480 ? 5 : 3;
+}

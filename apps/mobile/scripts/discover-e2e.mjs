@@ -897,7 +897,7 @@ async function assertPhotoPicker(page, width, pt, suffix) {
     }));
     const firstRow = cells.filter((cell) => Math.abs(cell.y - cells[0].y) <= 1);
     assert(firstRow.length === Math.min(total, width >= 480 ? 5 : 3), `Wrong photo picker layout at ${width}px.`);
-    assert(cells.every((cell) => cell.width >= 72 && cell.height >= 72), "A photo tile is under 72px.");
+    assert(cells.every((cell) => cell.width >= 72 && cell.height >= 72), `A photo tile is under 72px at ${suffix}: ${JSON.stringify(cells)}`);
     const remove = grid.getByRole("button", { name: pt ? "Excluir foto" : "Delete photo", exact: true }).first();
     const removeBox = await remove.boundingBox();
     assert(removeBox.width >= 44 && removeBox.height >= 44, "Photo removal target is too small.");

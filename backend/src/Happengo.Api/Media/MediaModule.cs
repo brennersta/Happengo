@@ -12,8 +12,6 @@ using NodaTime;
 
 namespace Happengo.Api.Media;
 
-public sealed record PhotoUploadForm(IFormFile File);
-
 internal static class MediaModule
 {
     private static readonly SemaphoreSlim ImageJobs = new(2, 2);
@@ -24,7 +22,7 @@ internal static class MediaModule
         group.MapPost("/events/{eventId:guid}/photos", Upload)
             .AllowAnonymous().DisableAntiforgery().RequireRateLimiting(RateLimitPolicies.Uploads)
             .WithName("UploadEventPhoto").WithTags("Media")
-            .Accepts<PhotoUploadForm>("multipart/form-data").Produces<EventResponse>(201)
+            .Produces<EventResponse>(201)
             .ProducesProblem(400).ProducesProblem(401).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409).ProducesProblem(503);
         group.MapDelete("/events/{eventId:guid}/photos/{photoId:guid}", Remove)
             .AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Uploads)

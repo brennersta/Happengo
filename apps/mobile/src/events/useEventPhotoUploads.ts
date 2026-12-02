@@ -12,17 +12,22 @@ import { updateSavedEventLists } from "./updateSavedEventLists";
 export const photoLimit = 10;
 type PendingPhoto = PreparedPhoto & { key: number; state: "ready" | "uploading" | "failed" | "done" };
 
-export function useEventPhotoUploads(shareToken?: string) {
+const editRetries = new Map<string, PreparedPhoto[]>();
+
+export function useEventPhotoUploads(shareToken?: string, editingEventId?: string | null) {
   const client = useQueryClient();
   const { t } = useTranslation();
-  const [photos, setPhotos] = useState<PendingPhoto[]>([]);
+  const [photos, setPhotos] = useState<PendingPhoto[]>(() =>
+    (editingEventId ? editRetries.get(editingEventId) ?? [] : []).map((photo, index) => ({
+      ...photo, key: index + 1, state: "failed",
+    })));
   const [progress, setProgress] = useState<{ current: number; total: number }>();
   const [error, setError] = useState<string>();
   const [picking, setPicking] = useState(false);
   const cancelled = useRef(false);
   const running = useRef(false);
   const pickInFlight = useRef(false);
-  const sequence = useRef(0);
+  const sequence = useRef(photos.length);
 
   usePreventRemove(Boolean(progress), () => setError("leave-warning"));
 
@@ -63,7 +68,12 @@ export function useEventPhotoUploads(shareToken?: string) {
   }
 
   async function upload(eventId: string, selected = photos.filter((photo) => photo.state !== "done")) {
-    if (running.current || !selected.length) return 0;
+    if (running.current) return 0;
+    if (!selected.length) {
+      if (editingEventId !== undefined) editRetries.delete(eventId);
+      return 0;
+    }
+    const retry = new Set(selected);
     cancelled.current = false;
     running.current = true;
     setError(undefined);
@@ -77,6 +87,7 @@ export function useEventPhotoUploads(shareToken?: string) {
           const updated = await uploadOne(eventId, item, shareToken, () => cancelled.current);
           store(updated);
           succeeded++;
+          retry.delete(item);
           setPhotos((items) => items.map((photo) => photo.key === item.key ? { ...photo, state: "done" } : photo));
         } catch (failure) {
           setError(failure instanceof Error ? failure.message : "upload");
@@ -84,6 +95,10 @@ export function useEventPhotoUploads(shareToken?: string) {
         }
       }
     } finally {
+      if (editingEventId !== undefined) {
+        if (retry.size) editRetries.set(eventId, [...retry].map(({ uri, bytes }) => ({ uri, bytes })));
+        else editRetries.delete(eventId);
+      }
       running.current = false;
       setProgress(undefined);
     }
@@ -99,7 +114,15 @@ export function useEventPhotoUploads(shareToken?: string) {
   }
 
   return { photos, progress, error, picking, pick, upload, remove,
-    drop: (key: number) => setPhotos((items) => items.filter((item) => item.key !== key)),
+    drop: (key: number) => {
+      const dropped = photos.find((item) => item.key === key);
+      if (editingEventId && dropped) {
+        const remaining = editRetries.get(editingEventId)?.filter((item) => item.bytes !== dropped.bytes) ?? [];
+        if (remaining.length) editRetries.set(editingEventId, remaining);
+        else editRetries.delete(editingEventId);
+      }
+      setPhotos((items) => items.filter((item) => item.key !== key));
+    },
     cancel: () => { cancelled.current = true; },
   };
 }

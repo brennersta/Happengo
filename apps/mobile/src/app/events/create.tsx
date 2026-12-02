@@ -137,7 +137,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
   const [validationError, setValidationError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<"signInRequired" | "createError" | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const uploads = useEventPhotoUploads();
+  const uploads = useEventPhotoUploads(undefined, eventId ?? null);
   const suspension = useSuspension();
   const [settings, setSettings] = useState({ photosEnabled: event?.photosEnabled ?? true, commentsEnabled: event?.commentsEnabled ?? true });
   const [removedPhotos, setRemovedPhotos] = useState<Set<string>>(new Set());

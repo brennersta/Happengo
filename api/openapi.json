@@ -2192,7 +2192,16 @@
           "content": {
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/PhotoUploadForm"
+                "required": [
+                  "file"
+                ],
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
               }
             }
           },
@@ -4122,10 +4131,6 @@
           }
         }
       },
-      "IFormFile": {
-        "type": "string",
-        "format": "binary"
-      },
       "IncidentCategory": {
         "enum": [
           "fire",
@@ -4648,17 +4653,6 @@
             "items": {
               "$ref": "#/components/schemas/PendingAttendanceRequest"
             }
-          }
-        }
-      },
-      "PhotoUploadForm": {
-        "required": [
-          "file"
-        ],
-        "type": "object",
-        "properties": {
-          "file": {
-            "$ref": "#/components/schemas/IFormFile"
           }
         }
       },

@@ -31,7 +31,7 @@ export function EventComments({ eventId, shareToken, signedIn, participating, ca
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const nameRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [reportAuthor, setReportAuthor] = useState<string>();
-  const canPost = signedIn && participating && !cancelled && enabled && !suspended;
+  const canCompose = signedIn && participating && !cancelled && enabled;
   const profile = useQuery({ ...myProfileQuery, enabled: signedIn });
   const needsName = profile.data?.displayName === null;
   const [confirmId, setConfirmId] = useState<string>();
@@ -97,16 +97,16 @@ export function EventComments({ eventId, shareToken, signedIn, participating, ca
 
   return <View style={styles.section}>
     <Text accessibilityRole="header" style={styles.heading}>{t("comments.title")}</Text>
-    {canPost ? <View style={styles.composer}>
+    {canCompose ? <View style={styles.composer}>
       {needsName && <>
         <Text style={styles.meta}>{t("comments.name")}</Text>
         <TextInput ref={nameRef} accessibilityLabel={t("comments.name")} value={name}
-          onChangeText={setName} maxLength={40} editable={!post.isPending} style={styles.nameInput} />
+          onChangeText={setName} maxLength={40} editable={!suspended && !post.isPending} style={styles.nameInput} />
       </>}
       <TextInput ref={inputRef} accessibilityLabel={t("comments.placeholder")} placeholder={t("comments.placeholder")}
         placeholderTextColor={styles.meta.color} value={draft} onChangeText={setDraft}
-        maxLength={1000} multiline editable={!post.isPending} style={styles.input} />
-      <GradientButton label={t("comments.post")} disabled={post.isPending}
+        maxLength={1000} multiline editable={!suspended && !post.isPending} style={styles.input} />
+      <GradientButton label={t("comments.post")} disabled={suspended || post.isPending}
         onPress={() => {
           if (!body) inputRef.current?.focus();
           else if (needsName && !name.trim()) nameRef.current?.focus();

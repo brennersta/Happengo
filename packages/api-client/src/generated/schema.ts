@@ -1054,8 +1054,6 @@ export interface components {
             count: number;
             names: string[];
         };
-        /** Format: binary */
-        IFormFile: string;
         /** @enum {string} */
         IncidentCategory: "fire" | "traffic_collision" | "other";
         IncidentCategoryCount: {
@@ -1186,9 +1184,6 @@ export interface components {
         };
         PendingAttendanceResponse: {
             requests: components["schemas"]["PendingAttendanceRequest"][];
-        };
-        PhotoUploadForm: {
-            file: components["schemas"]["IFormFile"];
         };
         ProblemDetails: {
             type?: null | string;
@@ -3007,7 +3002,10 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "multipart/form-data": components["schemas"]["PhotoUploadForm"];
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
             };
         };
         responses: {

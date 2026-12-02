@@ -1,3 +1,4 @@
+using Happengo.Api.Attendance;
 using Happengo.Api.Moderation;
 using Happengo.Api.Reports;
 using Microsoft.AspNetCore.Hosting;
@@ -94,6 +95,37 @@ public sealed class EventPhotoTests(ApiFactory factory) : IntegrationTest
         using var disabled = await client.SendAsync(disabledRequest);
         Assert.Equal(HttpStatusCode.Conflict, disabled.StatusCode);
         Assert.Contains("photos_disabled", await disabled.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Attendee_can_upload_inside_grace_period_and_delete_after_it_closes()
+    {
+        await factory.ResetAsync();
+        using var client = factory.CreateClient();
+        var id = await CreateEvent(client);
+        using var joined = await client.SendAsync(ApiJson.Post($"/v1/events/{id}/attendance", new JoinEventRequest(null), "attendee"));
+        Assert.Equal(HttpStatusCode.OK, joined.StatusCode);
+
+        factory.Clock.Set(TestData.Now + Duration.FromHours(26) - Duration.FromMinutes(1));
+        using var request = Upload(id, Image(SKEncodedImageFormat.Png), "attendee");
+        using var uploaded = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Created, uploaded.StatusCode);
+        var result = (await uploaded.Content.Read<EventResponse>())!;
+        var photo = Assert.Single(result.Photos);
+        Assert.True(photo.CanDelete);
+        Assert.NotEqual(result.HostUserId, photo.UploadedByUserId);
+
+        factory.Clock.Set(TestData.Now + Duration.FromHours(26) + Duration.FromSeconds(1));
+        using var lateRequest = Upload(id, Image(SKEncodedImageFormat.Png), "attendee");
+        using var late = await client.SendAsync(lateRequest);
+        Assert.Equal(HttpStatusCode.Conflict, late.StatusCode);
+        Assert.Contains("upload_window_closed", await late.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        using var recap = await client.SendAsync(ApiJson.Get($"/v1/events/{id}", "attendee"));
+        Assert.False((await recap.Content.Read<EventResponse>())!.CanUploadPhotos);
+        using var delete = await client.SendAsync(ApiJson.Delete($"/v1/events/{id}/photos/{photo.Id}", "attendee"));
+        Assert.Equal(HttpStatusCode.OK, delete.StatusCode);
+        Assert.Empty((await delete.Content.Read<EventResponse>())!.Photos);
     }
 
     [Fact]
