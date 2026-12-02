@@ -49,7 +49,8 @@ public sealed record EventResponse(
     VerificationBadge? HostVerification = null,
     string? HostAvatarUrl = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PreviewOpenCount = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PageViewCount = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PageViewCount = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExternalUrl = null);
 
 public enum ModerationState
 {
@@ -125,7 +126,8 @@ internal static class EventMapping
             MyAttendanceStatus: attendanceStatus,
             HostVerification: host?.Verification,
             HostAvatarUrl: !firstPhotoOnly && (viewerId is not null || host?.Verification is not null) ? host?.AvatarUrl : null,
-            PreviewOpenCount: viewTotals?.Preview, PageViewCount: viewTotals?.Page);
+            PreviewOpenCount: viewTotals?.Preview, PageViewCount: viewTotals?.Page,
+            ExternalUrl: firstPhotoOnly ? null : e.ExternalUrl);
 
     public static async Task<EventResponse[]> ToResponsesAsync(
         this IReadOnlyList<Event> events,

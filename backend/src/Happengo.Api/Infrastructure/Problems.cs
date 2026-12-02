@@ -31,6 +31,16 @@ internal static class Problems
             detail: detail,
             type: ProblemTypes.InvalidDateRange);
 
+    public static ProblemHttpResult InvalidExternalUrl() =>
+        TypedResults.Problem(
+            statusCode: StatusCodes.Status400BadRequest,
+            title: "Invalid event",
+            type: ProblemTypes.InvalidEvent,
+            extensions: new Dictionary<string, object?>
+            {
+                ["errors"] = new Dictionary<string, string[]> { ["externalUrl"] = ["Enter a public HTTPS URL of at most 300 characters."] },
+            });
+
     public static ProblemHttpResult InvalidEvent(string detail) =>
         TypedResults.Problem(
             statusCode: StatusCodes.Status400BadRequest,

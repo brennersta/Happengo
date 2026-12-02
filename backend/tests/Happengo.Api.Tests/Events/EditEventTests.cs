@@ -98,12 +98,55 @@ public sealed class EditEventTests(ApiFactory factory) : IntegrationTest
         Assert.Equal(ProblemTypes.InvalidEvent, (await response.Content.Read<Microsoft.AspNetCore.Mvc.ProblemDetails>())!.Type);
     }
 
-    private static async Task<EventResponse> CreateAsync(HttpClient client, string owner)
+    [Fact]
+    public async Task External_url_is_normalized_returned_in_detail_and_can_be_cleared()
+    {
+        await factory.ResetAsync();
+        using var client = factory.CreateClient();
+        var created = await CreateAsync(client, "owner", " https://Tickets.Example/show ");
+        Assert.Equal("https://tickets.example/show", created.ExternalUrl);
+        var path = $"/v1/events/{created.Id}";
+        using var detail = await client.SendAsync(ApiJson.Get(path, "owner"));
+        Assert.Equal(created.ExternalUrl, (await detail.Content.Read<EventResponse>())!.ExternalUrl);
+
+        using var updated = await client.SendAsync(ApiJson.Patch(path, EditRequest() with
+        {
+            ExternalUrl = "https://events.example/new",
+        }, "owner"));
+        Assert.Equal("https://events.example/new", (await updated.Content.Read<EventResponse>())!.ExternalUrl);
+        foreach (var value in new[] { "", (string?)null })
+        {
+            using var cleared = await client.SendAsync(ApiJson.Patch(path, EditRequest() with { ExternalUrl = value }, "owner"));
+            cleared.EnsureSuccessStatusCode();
+            Assert.Null((await cleared.Content.Read<EventResponse>())!.ExternalUrl);
+        }
+    }
+
+    [Fact]
+    public async Task Invalid_external_urls_have_a_field_error()
+    {
+        await factory.ResetAsync();
+        using var client = factory.CreateClient();
+        var created = await CreateAsync(client, "owner");
+        foreach (var url in new[] { "http://example.org", "javascript:alert(1)", "data:text/html,hi",
+                     "https://localhost", "https://192.168.1.1", "https://user:pass@example.org",
+                     "https://example.org/" + new string('a', 300) })
+        {
+            using var response = await client.SendAsync(ApiJson.Patch($"/v1/events/{created.Id}",
+                EditRequest() with { ExternalUrl = url }, "owner"));
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            using var body = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            Assert.True(body.RootElement.GetProperty("errors").TryGetProperty("externalUrl", out _));
+        }
+    }
+
+    private static async Task<EventResponse> CreateAsync(HttpClient client, string owner, string? externalUrl = null)
     {
         var create = new CreateEventRequest
         {
             Title = "Original gathering",
             Description = "Original details",
+            ExternalUrl = externalUrl,
             StartAt = TestData.Now.ToDateTimeOffset().AddHours(1),
             EndAt = TestData.Now.ToDateTimeOffset().AddHours(3),
             TimeZoneId = "Europe/Tallinn",
