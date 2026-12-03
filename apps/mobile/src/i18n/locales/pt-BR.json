@@ -311,7 +311,9 @@
       "incidents": "{count, plural, one {# ocorrência} other {# ocorrências}}",
       "mixed": "{count, plural, one {# item por perto} other {# itens por perto}}"
     },
-    "itemsNearYou": "Eventos e ocorrências próximas ({count})"
+    "itemsNearYou": "Eventos e ocorrências próximas ({count})",
+    "emptyTitle": "Nada acontecendo por aqui ainda",
+    "emptyInvite": "Que tal criar o primeiro? Um futebol, uma roda de violão, um bazar…"
   },
   "incidents": {
     "title": "Ocorrências",
@@ -451,7 +453,20 @@
       "tags": "Escolha pelo menos uma tag.",
       "externalUrl": "Informe um link HTTPS público de até 300 caracteres."
     },
-    "externalUrlLabel": "Link para mais informações"
+    "externalUrlLabel": "Link para mais informações",
+    "titleExample": "Ex.: {example}",
+    "titleExamples": {
+      "pickupFootball": "Futebol no campinho às 18h",
+      "guitarCircle": "Roda de violão na praça",
+      "garageSale": "Bazar de garagem no sábado",
+      "happyHour": "Happy hour com a galera, chega mais"
+    },
+    "suggestions": {
+      "pickupFootball": "Futebol",
+      "guitarCircle": "Roda de violão",
+      "garageSale": "Bazar de garagem",
+      "happyHour": "Happy hour"
+    }
   },
   "eventDetail": {
     "moderation": {
@@ -543,7 +558,7 @@
     "pinsPointer": "Cada marcador é um evento ou uma ocorrência por perto. Os de cor coral são eventos; os mais escuros são ocorrências. Clique neste para ver um exemplo.",
     "previewPointer": "Neste cartão você vê o essencial: o que é, quando acontece e onde. Clique nele para abrir todos os detalhes.",
     "applyPointer": "Neste exemplo, Música e os próximos sete dias já estão selecionados. Clique em Aplicar filtros para atualizar o mapa.",
-    "createPointer": "Tem um programa para compartilhar? Clique em Criar para ver como montar um evento em poucos passos.",
+    "createPointer": "Tem um programa para compartilhar? Clique em Criar para ver como montar um evento em poucos passos. Pode ser um futebol, uma roda de violão, um bazar ou um happy hour com a galera.",
     "gesture": "Mova o mapa com um dedo e use dois dedos para aproximar ou afastar a visualização.",
     "pins": "Cada marcador é um evento ou uma ocorrência por perto. Os de cor coral são eventos; os mais escuros são ocorrências. Toque neste para ver um exemplo.",
     "preview": "Neste cartão você vê o essencial: o que é, quando acontece e onde. Toque nele para abrir todos os detalhes.",
@@ -553,7 +568,7 @@
     "apply": "Neste exemplo, Música e os próximos sete dias já estão selecionados. Toque em Aplicar filtros para atualizar o mapa.",
     "results": "Pronto. Agora o mapa mostra só os eventos de música nos próximos sete dias. Você pode mudar ou limpar os filtros quando quiser.",
     "list": "Se for mais fácil do que o mapa, abra a lista. Os mesmos eventos e ocorrências por perto aparecem aqui, um abaixo do outro.",
-    "create": "Tem um programa para compartilhar? Toque em Criar para ver como montar um evento em poucos passos.",
+    "create": "Tem um programa para compartilhar? Toque em Criar para ver como montar um evento em poucos passos. Pode ser um futebol, uma roda de violão, um bazar ou um happy hour com a galera.",
     "when": "Você pode começar agora ou escolher o dia e a hora. Depois, é só definir quanto tempo o evento dura.",
     "friends": "Se quiser um evento mais reservado, use Somente amigos e convide grupos como Família ou Trabalho. Você cria essas etiquetas na aba Amigos.",
     "tabs": "Pelas abas você vai a Meus Eventos, Amigos e Perfil. No Perfil você troca o idioma do app e pode ver este tour de novo quando quiser.",

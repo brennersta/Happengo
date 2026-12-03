@@ -68,7 +68,7 @@
     "web": "node ./scripts/copy-maplibre-worker.mjs && expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test": "jest --watchAll=false && node ./scripts/discover-e2e.mjs",
+    "test": "jest --watchAll=false && node --test ./scripts/check-event-preview.mjs && node ./scripts/discover-e2e.mjs",
     "test:unit": "jest --watchAll=false",
     "test:e2e": "node ./scripts/discover-e2e.mjs",
     "export:web": "node ./scripts/copy-maplibre-worker.mjs && expo export --platform web && node ./scripts/inject-web-icons.mjs",

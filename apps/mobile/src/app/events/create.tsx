@@ -1,3 +1,5 @@
+import { useReduceMotion } from "@/theme/useReduceMotion";
+import { addSuggestionTag, showTitleSuggestions, suggestionKeys, useTitleExample } from "@/events/titleSuggestions";
 import { parseEventExternalUrl } from "@/events/eventExternalUrl";
 import { FullscreenDialog } from "@/navigation/FullscreenDialog";
 import { useRef, useState } from "react";
@@ -111,6 +113,8 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
   const initialStart = event ? eventDateTimeFields(event.startAt, event.timeZoneId) ?? { date: created.startDate, time: created.startTime } : { date: created.startDate, time: created.startTime };
   const initialEnd = event ? eventDateTimeFields(event.endAt, event.timeZoneId) ?? { date: created.endDate, time: created.endTime } : { date: created.endDate, time: created.endTime };
   const [title, setTitle] = useState(event?.title ?? "");
+  const [titleFocused, setTitleFocused] = useState(false);
+  const titleExample = useTitleExample(titleFocused, useReduceMotion(), title);
   const [description, setDescription] = useState(event?.description ?? "");
   const [externalUrl, setExternalUrl] = useState(event?.externalUrl ?? "");
   const [whenDraft, setWhenDraft] = useState(() => event ? draftFromSchedule({
@@ -335,7 +339,16 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
         {isDemo ? <Text style={styles.demoNotice}>{t("createEvent.demoNotice")}</Text> : null}
         <View style={[styles.columns, wide && styles.columnsWide]}>
           <View testID="event-create-fields" style={[styles.card, wide && styles.cardSide]}>
-            <Field label={t("createEvent.titleLabel")} value={title} onChangeText={setTitle} maxLength={200} />
+            <Field label={t("createEvent.titleLabel")} value={title} onChangeText={setTitle} maxLength={200}
+              placeholder={t("createEvent.titleExample", { example: t(`createEvent.titleExamples.${titleExample}`) })}
+              onFocus={() => setTitleFocused(true)} onBlur={() => setTitleFocused(false)} />
+            {showTitleSuggestions(editing, title) ? <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {suggestionKeys.map((key) => <GradientButton key={key} variant="tonal" label={t(`createEvent.suggestions.${key}`)}
+                onPress={() => {
+                  setTitle(t(`createEvent.titleExamples.${key}`));
+                  setTags((current) => addSuggestionTag(current, key));
+                }} />)}
+            </View> : null}
             <Field label={t("createEvent.descriptionLabel")} value={description} onChangeText={setDescription} multiline maxLength={4000} />
             <Field label={t("createEvent.externalUrlLabel")} value={externalUrl} onChangeText={setExternalUrl}
               url placeholder="https://" />
@@ -495,7 +508,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
   );
 }
 
-function Field(props: { label: string; value: string; onChangeText: (value: string) => void; multiline?: boolean; maxLength?: number; url?: boolean; placeholder?: string }) {
+function Field(props: { label: string; value: string; onChangeText: (value: string) => void; multiline?: boolean; maxLength?: number; url?: boolean; placeholder?: string; onFocus?: () => void; onBlur?: () => void }) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   return (
@@ -508,6 +521,8 @@ function Field(props: { label: string; value: string; onChangeText: (value: stri
         multiline={props.multiline}
         maxLength={props.maxLength}
         placeholder={props.placeholder}
+        onFocus={props.onFocus}
+        onBlur={props.onBlur}
         keyboardType={props.url ? "url" : undefined}
         autoCapitalize={props.url ? "none" : undefined}
         placeholderTextColor={theme.muted}

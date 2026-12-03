@@ -311,7 +311,9 @@
       "incidents": "{count, plural, one {# intsident} other {# intsidenti}}",
       "mixed": "{count, plural, one {# kirje läheduses} other {# kirjet läheduses}}"
     },
-    "itemsNearYou": "Teated ja üritused läheduses ({count})"
+    "itemsNearYou": "Teated ja üritused läheduses ({count})",
+    "emptyTitle": "Siin ei toimu veel midagi",
+    "emptyInvite": "Mis oleks, kui alustaksid ise? Jalgpall, kitarring, garaažimüük…"
   },
   "incidents": {
     "title": "Intsidendid",
@@ -451,7 +453,20 @@
       "tags": "Vali vähemalt üks silt.",
       "externalUrl": "Sisesta avalik HTTPS-link pikkusega kuni 300 märki."
     },
-    "externalUrlLabel": "Lisa info link"
+    "externalUrlLabel": "Lisa info link",
+    "titleExample": "Nt {example}",
+    "titleExamples": {
+      "pickupFootball": "Jalgpall väikesel platsil kell 18",
+      "guitarCircle": "Kitarring väljakul",
+      "garageSale": "Garaažimüük laupäeval",
+      "happyHour": "Tule sõpradega kokteiliõhtule"
+    },
+    "suggestions": {
+      "pickupFootball": "Jalgpall",
+      "guitarCircle": "Kitarring",
+      "garageSale": "Garaažimüük",
+      "happyHour": "Kokteiliõhtu"
+    }
   },
   "eventDetail": {
     "moderation": {
@@ -543,7 +558,7 @@
     "pinsPointer": "Iga märgis tähistab lähedal toimuvat üritust või intsidenti. Korallpunased märgised on üritused ja tumedamad intsidendid. Näite vaatamiseks klõpsa sellel märgisel.",
     "previewPointer": "Kaardilt näed, mis toimub, millal ja kus. Üksikasjade avamiseks klõpsa kaardil.",
     "applyPointer": "Selles näites on juba valitud muusika ja järgmised seitse päeva. Kaardi uuendamiseks klõpsa nuppu „Rakenda filtrid“.",
-    "createPointer": "Kas sul on plaan, mida tahaksid jagada? Klõpsa nuppu „Loo“ ja vaata, kuidas mõne sammuga üritus üles panna.",
+    "createPointer": "Kas sul on plaan, mida tahaksid jagada? Klõpsa nuppu „Loo“ ja vaata, kuidas mõne sammuga üritus üles panna. See võib olla jalgpall, kitarring, garaažimüük või kokteiliõhtu sõpradega.",
     "gesture": "Liiguta kaarti ühe sõrmega. Sisse või välja suumimiseks vii kaks sõrme lahku või kokku.",
     "pins": "Iga märgis tähistab lähedal toimuvat üritust või intsidenti. Korallpunased märgised on üritused ja tumedamad intsidendid. Näite vaatamiseks puuduta seda märgist.",
     "preview": "Kaardilt näed, mis toimub, millal ja kus. Üksikasjade avamiseks puuduta kaarti.",
@@ -553,7 +568,7 @@
     "apply": "Selles näites on juba valitud muusika ja järgmised seitse päeva. Kaardi uuendamiseks puuduta nuppu „Rakenda filtrid“.",
     "results": "Nüüd näed kaardil ainult järgmise seitsme päeva muusikaüritusi. Filtreid saad igal ajal muuta või tühjendada.",
     "list": "Ava nimekiri, et näha samu lähedal toimuvaid üritusi ja intsidente üksteise all.",
-    "create": "Kas sul on plaan, mida tahaksid jagada? Puuduta nuppu „Loo“ ja vaata, kuidas mõne sammuga üritus üles panna.",
+    "create": "Kas sul on plaan, mida tahaksid jagada? Puuduta nuppu „Loo“ ja vaata, kuidas mõne sammuga üritus üles panna. See võib olla jalgpall, kitarring, garaažimüük või kokteiliõhtu sõpradega.",
     "when": "Alusta kohe või vali päev ja kellaaeg. Seejärel määra, kui kaua üritus kestab.",
     "friends": "Privaatsema ürituse jaoks vali „Ainult sõpradele“ ja kutsu näiteks pere või töökaaslased. Rühmade sildid saad luua vahekaardil „Sõbrad“.",
     "tabs": "Vahekaartidelt leiad oma üritused, sõbrad ja profiili. Profiilil saad vahetada keelt ja tuuri igal ajal uuesti vaadata.",
