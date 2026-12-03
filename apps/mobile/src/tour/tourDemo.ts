@@ -1,9 +1,6 @@
-import type { DiscoverFilters } from "@/events/discoverFilters";
 import type { MapEvent } from "@/events/mapEvents";
 import type { LngLat } from "@/map/types";
-import type { TourPresentationStep } from "./tourSteps";
-
-export const tourFilters: DiscoverFilters = { tags: ["Music"], when: "now", happeningNow: false };
+import type { TourStepId } from "./tourSteps";
 
 export function exampleEvent(center: LngLat, now: number, title: string, address: string): MapEvent {
   return {
@@ -44,10 +41,9 @@ export function tourEventSet(example: MapEvent) {
   return { nearest: example, events: [example], isExample: true };
 }
 
-export function tourPresentation(step: TourPresentationStep | null) {
+export function tourPresentation(step: TourStepId | null) {
   if (!step) return null;
   return {
-    filterOpen: step === "apply",
     previewOpen: step === "preview",
     detailsOpen: step === "details",
   };

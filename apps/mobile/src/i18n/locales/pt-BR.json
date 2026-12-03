@@ -564,7 +564,6 @@
     "search": "Use a lupa para buscar um bairro, uma rua ou uma cidade. O mapa vai até o local escolhido e mostra os eventos daquela região.",
     "filters": "Use os filtros para selecionar as categorias de eventos que deseja encontrar e personalize sua experiência.",
     "create": "Tem um programa para compartilhar? Toque em Criar e descubra como publicar um evento em poucos passos. Pode ser uma partida de futebol, uma roda de violão, um bazar ou até um happy hour com a galera!",
-    "when": "Você pode publicar um evento que está acontecendo agora ou programá-lo para uma data futura. Escolha o horário de início e por quanto tempo ele ficará acontecendo.",
     "example": "Exemplo",
     "exampleTitle": "Happy hour com a galera!",
     "examplePlace": "Centro da cidade",
@@ -582,7 +581,6 @@
     "searchTitle": "Explore outros lugares!",
     "filtersTitle": "Encontre o que combina com você!",
     "createTitle": "Crie o seu evento!",
-    "whenTitle": "Quando acontece?",
     "finishTitle": "Pronto para explorar?",
     "finish": "Agora você já sabe como descobrir eventos e criar os seus próprios. Explore o mapa, encontre programas interessantes e compartilhe momentos com outras pessoas. Tem sempre algo novo para descobrir!",
     "explore": "Começar a explorar",
@@ -592,7 +590,8 @@
     "previewEventPlace": "Parque central",
     "previewEventDescription": "Uma noite de música, boas conversas e diversão. Venha participar!",
     "detailsTitle": "Explore todos os detalhes!",
-    "details": "Toque no cartão de prévia para abrir a página completa do evento. Lá você encontra a descrição, data, horário, endereço e outras informações importantes."
+    "details": "Toque no cartão de prévia para abrir a página completa do evento. Lá você encontra a descrição, data, horário, endereço e outras informações importantes.",
+    "createPlus": "Tem um programa para compartilhar? Toque em + para começar a criar um evento. Pode ser uma partida de futebol, um churrasco ou um encontro com a galera!"
   },
   "coverPhoto": {
     "label": "Foto de capa (opcional)",

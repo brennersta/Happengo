@@ -252,15 +252,15 @@ function NativeMarker({ title, mainTag, tagLabel, happeningNow, tourMarker, tour
   useEffect(() => {
     if (aura !== "pulse") { progress.stopAnimation(); progress.setValue(0); return; }
     const animation = tourHighlight
-      ? Animated.timing(progress, { toValue: 1, duration: 1500, useNativeDriver: true })
+      ? Animated.loop(Animated.timing(progress, { toValue: 1, duration: 1500, useNativeDriver: true }))
       : Animated.loop(Animated.sequence([
         Animated.timing(progress, { toValue: 1, duration: 850, useNativeDriver: true }),
         Animated.timing(progress, { toValue: 0, duration: 850, useNativeDriver: true }),
-      ]), { iterations: tourPulse ? 3 : -1 });
+      ]), { iterations: tourPulse && !tourMarker ? 3 : -1 });
     progress.setValue(0);
     animation.start();
     return () => animation.stop();
-  }, [aura, progress, tourPulse, tourHighlight]);
+  }, [aura, progress, tourPulse, tourHighlight, tourMarker]);
   const scale = progress.interpolate({ inputRange: [0, 1], outputRange: [1, 1.75] });
   const opacity = tourHighlight
     ? progress.interpolate({ inputRange: [0, 0.42, 0.48, 0.9, 1], outputRange: [0, 0, 0.55, 0, 0] })

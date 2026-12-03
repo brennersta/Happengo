@@ -7,7 +7,6 @@ export const tourStepIds = [
   "search",
   "filters",
   "create",
-  "when",
   "finish",
 ] as const;
 
@@ -22,14 +21,11 @@ export const tourTargets = {
   search: "search",
   filters: "filters",
   create: "create",
-  when: "map",
   finish: "map",
 } as const;
 
-export type TourPresentationStep = TourStepId | "apply";
-
 export type TourAnchorId = Exclude<(typeof tourTargets)[TourStepId], "pin"> | "map";
-export type TourTarget = (typeof tourTargets)[TourStepId] | "apply";
+export type TourTarget = (typeof tourTargets)[TourStepId];
 
 export function tourStepCount(): number {
   return tourStepIds.length;

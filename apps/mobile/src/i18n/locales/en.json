@@ -564,7 +564,6 @@
     "search": "Use the search bar to look up a neighborhood, street, or city. The map will take you there and show you events nearby.",
     "filters": "Use filters to choose which categories you want to see on the map.",
     "create": "Got plans to share? Tap Create to get started. It could be a pickup game, a barbecue, or a garage sale with friends!",
-    "when": "Start now or schedule for later. Choose a start time and how long the event will last.",
     "example": "Example",
     "exampleTitle": "Happy hour with friends!",
     "examplePlace": "City center",
@@ -582,7 +581,6 @@
     "searchTitle": "Explore other places!",
     "filtersTitle": "Find what you’re into!",
     "createTitle": "Create your own event!",
-    "whenTitle": "When is it happening?",
     "finishTitle": "Ready to explore?",
     "finish": "Now you know how to find events and create your own. Explore the map, find something fun, and share it with others. There’s always something new to discover!",
     "explore": "Start exploring",
@@ -592,7 +590,8 @@
     "previewEventPlace": "Central Park",
     "previewEventDescription": "An evening of music, good conversation, and fun. Come join us!",
     "detailsTitle": "See all the details!",
-    "details": "Open the preview for the full event page, including the description, date, time, and address."
+    "details": "Open the preview for the full event page, including the description, date, time, and address.",
+    "createPlus": "Got plans to share? Tap + to start creating an event. It could be a soccer game, a barbecue, or a get-together with friends!"
   },
   "coverPhoto": {
     "label": "Cover photo (optional)",
