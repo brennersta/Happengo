@@ -1,9 +1,9 @@
-import type { TourStepId } from "./tourSteps";
+import type { TourPresentationStep } from "./tourSteps";
 
 type Listener = () => void;
 
 let active = false;
-let step: TourStepId | null = null;
+let step: TourPresentationStep | null = null;
 let replayNonce = 0;
 const listeners = new Set<Listener>();
 
@@ -21,7 +21,7 @@ export const tourSession = {
   },
   isActive: () => active,
   getStep: () => step,
-  setStep(next: TourStepId | null) {
+  setStep(next: TourPresentationStep | null) {
     if (step === next) return;
     step = next;
     emit();

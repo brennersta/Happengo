@@ -1,3 +1,4 @@
+import { useReduceMotion } from "@/theme/useReduceMotion";
 import { FullscreenDialog } from "@/navigation/FullscreenDialog";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
 import { AccessibilityInfo, Animated, findNodeHandle, Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
@@ -44,11 +45,15 @@ export function DiscoverTour() {
   const bodyRef = useRef<ComponentRef<typeof Text>>(null);
   const step = tourStep(index);
   const total = tourStepCount();
+  const reduceMotion = useReduceMotion();
+  const [filterDemoOpen, setFilterDemoOpen] = useState(false);
+  const showingFilterDemo = step.id === "filters" && filterDemoOpen;
+  const targetId = showingFilterDemo ? "apply" : step.target;
   const pointer = Platform.OS === "web" && typeof window !== "undefined" && window.matchMedia?.("(pointer: fine)")?.matches;
-  const pointerCopy = step.id === "gesture" || step.id === "pins" || step.id === "preview" || step.id === "apply" || step.id === "create";
+  const pointerCopy = step.id === "gesture" || step.id === "pins" || step.id === "preview" || step.id === "create";
   const body = t(pointer && pointerCopy ? `tour.${step.id}Pointer` : `tour.${step.id}`);
   const title = t(`tour.${step.id}Title`);
-  const besidePanel = step.id === "apply" && Platform.OS === "web" && width >= phoneLayoutWidth;
+  const besidePanel = showingFilterDemo && Platform.OS === "web" && width >= phoneLayoutWidth;
   const onDiscover = isDiscoverPath(path);
   const visible = decision === "show" && onDiscover && map.ready;
 
@@ -71,15 +76,17 @@ export function DiscoverTour() {
   }, [visible]);
 
   useEffect(() => {
-    if (visible) tourSession.setStep(step.id);
-  }, [step.id, visible]);
+    if (visible) tourSession.setStep(showingFilterDemo ? "apply" : step.id);
+  }, [step.id, showingFilterDemo, visible]);
 
   const dismiss = useCallback(() => {
+    setFilterDemoOpen(false);
     setDecision("hide");
     void writeTourSeen(tourStore()).catch(() => {});
   }, []);
 
   const go = useCallback((next: number) => {
+    setFilterDemoOpen(false);
     if (next >= tourStepCount()) {
       dismiss();
       return;
@@ -92,7 +99,7 @@ export function DiscoverTour() {
     let alive = true;
     const measure = () => {
       void Promise.all([
-        measureTourTarget(step.target),
+        measureTourTarget(targetId),
         besidePanel ? measureTourAnchor("filters-panel") : null,
       ]).then(([box, avoid]) => {
         if (alive) {
@@ -118,7 +125,7 @@ export function DiscoverTour() {
       window.removeEventListener("orientationchange", measure);
       window.removeEventListener("scroll", measure, true);
     };
-  }, [visible, index, step.target, width, height, besidePanel]);
+  }, [visible, index, targetId, width, height, besidePanel]);
 
   useEffect(() => {
     if (!visible) return;
@@ -214,24 +221,25 @@ export function DiscoverTour() {
     bottom: Math.max(insets.bottom, 12),
     left: Math.max(insets.left, 12),
   };
-  const bubbleWidth = Math.min(360, Math.max(220, width - safe.left - safe.right));
+  const maxBubbleWidth = width >= phoneLayoutWidth && (step.id === "details" || step.id === "when") ? 500 : 360;
+  const bubbleWidth = Math.min(maxBubbleWidth, Math.max(220, width - safe.left - safe.right));
   const targetBox = target?.index === index ? target.box : null;
   const mapHole = step.target === "map" && targetBox ? frameMapHole(targetBox, { width, height }) : null;
   const useScreenEdge = mapHole && mapHole.y < safe.top + bubbleHeight + 12
     && mapHole.y + mapHole.height + bubbleHeight + 12 > height - safe.bottom;
   const hole = !targetBox ? null : step.target === "map"
     ? useScreenEdge ? holeFor({ x: 0, y: 0, width, height }, 0, { width, height }) : mapHole
-    : holeFor(targetBox, spotlightPad(step.target), { width, height });
+    : holeFor(targetBox, spotlightPad(targetId), { width, height });
   const placement = hole
     ? placeBubble({ hole, screen: { width, height }, bubble: { width: bubbleWidth, height: bubbleHeight }, safe })
     : { x: safe.left, y: Math.max(safe.top, height / 2 - bubbleHeight / 2) };
   const beside = besidePanel && hole && target?.index === index && target.avoid
     ? placeBubbleBeside({ hole, avoid: target.avoid, screen: { width, height }, bubble: { width: bubbleWidth, height: bubbleHeight }, safe })
     : null;
-  const position = beside ?? (step.id === "apply" && !besidePanel && hole && safe.top + bubbleHeight + 12 < hole.y
+  const position = beside ?? (showingFilterDemo && !besidePanel && hole && safe.top + bubbleHeight + 12 < hole.y
     ? { ...placement, y: safe.top }
     : placement);
-  const dim = step.id === "apply"
+  const dim = showingFilterDemo
     ? "rgba(0,0,0,0.36)"
     : theme.scheme === "dark" ? "rgba(0,0,0,0.78)" : "rgba(20,33,61,0.68)";
 
@@ -245,16 +253,21 @@ export function DiscoverTour() {
       {...(Platform.OS === "web" ? webDialogProps() : {})}
     >
       <Dim color={dim} hole={beside ? target?.avoid ?? hole : hole} width={width} height={height} />
-      {hole && step.id !== "gesture" ? (
+      {hole && step.id !== "gesture" && step.target !== "map" ? (
         <Pressable
           accessible={false}
           testID="tour-target-action"
-          onPress={() => go(index + 1)}
+          onPress={() => {
+            if (step.id === "filters" && !showingFilterDemo) setFilterDemoOpen(true);
+            else go(index + 1);
+          }}
           style={[styles.blocker, { left: hole.x, top: hole.y, width: hole.width, height: hole.height }]}
         />
       ) : null}
       {hole ? <View pointerEvents="none" testID="tour-spotlight" style={[styles.ring, { left: hole.x, top: hole.y, width: hole.width, height: hole.height, borderRadius: spotlightRadius(hole) }]} /> : null}
-      {hole && !pointer && step.id === "gesture" ? <GestureHint hole={hole} /> : null}
+      {hole && !reduceMotion && step.id === "gesture" ? <GestureHint hole={hole} pointer={pointer} color={theme.primary} /> : null}
+      {hole && !reduceMotion && ["pins", "preview", "search", "filters", "create"].includes(step.id)
+        ? <SpotlightHint key={targetId} hole={hole} color={theme.primary} hand={step.id !== "pins" && !pointer} /> : null}
       <View
         ref={bubbleRef}
         testID="tour-bubble"
@@ -272,7 +285,7 @@ export function DiscoverTour() {
         <View style={styles.actions}>
           {index > 0 ? <TourButton label={t("tour.back")} onPress={() => go(index - 1)} /> : null}
           <TourButton label={t("tour.skip")} onPress={dismiss} />
-          <TourButton label={t("tour.next")} onPress={() => go(index + 1)} primary />
+          <TourButton label={t(step.id === "finish" ? "tour.explore" : "tour.next")} onPress={() => go(index + 1)} primary />
         </View>
       </View>
     </View>
@@ -284,41 +297,46 @@ function sameBox(a: Box | null, b: Box | null): boolean {
   return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 }
 
-function GestureHint({ hole }: { hole: Box }) {
-  const [offset] = useState(() => new Animated.Value(0));
+function GestureHint({ hole, pointer, color }: { hole: Box; pointer: boolean; color: string }) {
+  const [progress] = useState(() => new Animated.Value(0));
   useEffect(() => {
-    let active = true;
-    const motion = Animated.loop(Animated.sequence([
-      Animated.timing(offset, { toValue: 34, duration: 800, useNativeDriver: false }),
-      Animated.timing(offset, { toValue: 0, duration: 600, useNativeDriver: false }),
-    ]));
-    const update = (reduce: boolean) => {
-      if (!active) return;
-      if (reduce) {
-        motion.stop();
-        offset.setValue(0);
-      } else {
-        motion.start();
-      }
-    };
-    void AccessibilityInfo.isReduceMotionEnabled().then(update);
-    const listener = AccessibilityInfo.addEventListener("reduceMotionChanged", update);
-    return () => {
-      active = false;
-      listener.remove();
-      motion.stop();
-    };
-  }, [offset]);
-  return (
-    <Animated.View pointerEvents="none" style={{
-      position: "absolute",
-      left: hole.x + hole.width / 2 - 30,
-      top: hole.y + hole.height / 2 - 24,
-      transform: [{ translateX: offset }],
-    }}>
-      <Ionicons name="hand-left" size={40} color="#FF6B4A" />
+    const animation = Animated.timing(progress, { toValue: 3, duration: 3000, useNativeDriver: Platform.OS !== "web" });
+    animation.start();
+    return () => animation.stop();
+  }, [progress]);
+  const position = { position: "absolute" as const, left: hole.x + hole.width / 2 - 16, top: hole.y + hole.height / 2 - 16 };
+  return <>
+    <Animated.View pointerEvents="none" style={[position, {
+      opacity: progress.interpolate({ inputRange: [0, 0.1, 1, 1.25, 3], outputRange: [0, 1, 1, 0, 0] }),
+      transform: [{ translateX: progress.interpolate({ inputRange: [0, 1, 3], outputRange: [-45, 45, 45] }) }],
+    }]}>
+      <Ionicons name={pointer ? "move" : "hand-left"} size={32} color={color} />
     </Animated.View>
-  );
+    {[-1, 1].map((side) => <Animated.View key={side} pointerEvents="none" style={[position, {
+      opacity: progress.interpolate({ inputRange: [0, 1.3, 1.55, 2.5, 3], outputRange: [0, 0, 1, 1, 0] }),
+      transform: [{ translateX: progress.interpolate({ inputRange: [0, 1.55, 2.5, 3], outputRange: [side * 18, side * 18, side * 52, side * 52] }) }],
+    }]}>
+      <Ionicons name={pointer ? "search" : "ellipse"} size={pointer ? 24 : 14} color={color} />
+    </Animated.View>)}
+  </>;
+}
+
+function SpotlightHint({ hole, color, hand }: { hole: Box; color: string; hand: boolean }) {
+  const [progress] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const animation = Animated.loop(Animated.timing(progress, { toValue: 1, duration: 1400, useNativeDriver: Platform.OS !== "web" }), { iterations: 3 });
+    animation.start();
+    return () => animation.stop();
+  }, [progress]);
+  return <Animated.View pointerEvents="none" style={{
+    position: "absolute", left: hole.x, top: hole.y, width: hole.width, height: hole.height,
+    borderRadius: spotlightRadius(hole), borderWidth: 2, borderColor: color,
+    opacity: progress.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 0.75, 0] }),
+    transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }],
+  }}>
+    {hand ? <Ionicons name="hand-left" size={25} color={color}
+      style={{ position: "absolute", right: 2, bottom: 1 }} /> : null}
+  </Animated.View>;
 }
 
 function TourButton({ label, onPress, primary = false }: { label: string; onPress: () => void; primary?: boolean }) {

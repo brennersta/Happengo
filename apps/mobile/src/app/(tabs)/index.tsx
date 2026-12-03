@@ -189,6 +189,14 @@ export default function DiscoverScreen() {
   const mapQuery = filtered ? filteredQuery : viewportQuery;
   const activeQuery = mode === "list" ? popularQuery : mapQuery;
   const realEvents: MapEvent[] = useMemo(() => activeQuery.data?.items ?? [], [activeQuery.data]);
+  const [tourSearchText, setTourSearchText] = useState("");
+  const [tourCategorySelected, setTourCategorySelected] = useState(false);
+  useEffect(() => {
+    if (tourStep !== "apply" || reduceMotion) return;
+    const timer = setTimeout(() => setTourCategorySelected(true), 650);
+    return () => { clearTimeout(timer); setTourCategorySelected(false); };
+  }, [reduceMotion, tourStep]);
+  const tourCategoryActive = tourStep === "apply" && (reduceMotion || tourCategorySelected);
   const [tourData, setTourData] = useState<ReturnType<typeof tourEventSet> | null>(null);
   if (tourActive && !tourData) {
     const example = exampleEvent(center, now, t("tour.exampleTitle"), t("tour.example"));
@@ -224,7 +232,17 @@ export default function DiscoverScreen() {
     ? item.value.id === selectedMarkerId
     : `incident:${item.value.id}` === selectedMarkerId) ?? null : null;
   const countSource = viewportQuery.data?.items ?? [];
-  const mapEvents = tourActive ? tourEvents : mapQuery.data?.items ?? [];
+  const showExtraPins = tourStep === "finish" || tourStep === "filters" || (tourStep === "apply" && !tourCategoryActive);
+  const tourMapEvents = showExtraPins && tourEvent ? [
+    tourEvent,
+    ...[-1, 1].map((side) => ({
+      ...tourEvent, id: `tour-example-${side}`,
+      latitude: tourEvent.latitude + side * (bounds.northEast.latitude - bounds.southWest.latitude) / 8,
+      longitude: tourEvent.longitude + side * (bounds.northEast.longitude - bounds.southWest.longitude) / 4,
+      tags: [side === 1 ? "Food" as const : "Sports" as const],
+    })),
+  ] : tourEvents;
+  const mapEvents = tourActive ? tourMapEvents : mapQuery.data?.items ?? [];
   const markers: MapMarker[] = mapEvents.map((event) => ({
     id: event.id,
     title: event.title,
@@ -232,6 +250,7 @@ export default function DiscoverScreen() {
     mainTag: event.tags[0] ?? null,
     tagLabel: event.tags[0] ? t(`tags.${event.tags[0]}`) : null,
     happeningNow: isHappeningNow(event.startAt, event.endAt, new Date(now)),
+    tourPulse: tourStep === "finish",
     verifiedLabel: event.hostVerification ? t("publicProfile.verified", { label: event.hostVerification.label }) : undefined,
   }));
   const incidentMarkers: MapMarker[] = (incidentsQuery.data ?? []).filter((incident) => incident.isActive).map((incident) => ({
@@ -242,9 +261,8 @@ export default function DiscoverScreen() {
     incidentCategory: incident.category,
   }));
   const visibleMarkers = tourActive || discoverKind === "events" ? markers : discoverKind === "incidents" ? incidentMarkers : [...markers, ...incidentMarkers];
-  const shownFilters = tour?.filterApplied ? tourFilters : applied;
-  const activeCount = shownFilters.tags.length + (shownFilters.happeningNow ? 1 : 0) + (shownFilters.when !== "now" ? 1 : 0);
-  const showList = tour ? tour.listOpen : mode === "list";
+  const activeCount = applied.tags.length + (applied.happeningNow ? 1 : 0) + (applied.when !== "now" ? 1 : 0);
+  const showList = !tourActive && mode === "list";
   const showMap = !showList;
   const emptyState = discoverEmptyState({
     tour: tourActive, kind: discoverKind, filtered, count: items.length,
@@ -287,7 +305,7 @@ export default function DiscoverScreen() {
   const phoneStack = phoneMapChrome(phone && showMap && Platform.OS === "web");
   const markerKey = markerSignature(visibleMarkers);
   useEffect(() => {
-    if (tourStep !== "pins" || !lastView.current) return;
+    if (!tourStep || !["pins", "finish"].includes(tourStep) || !lastView.current) return;
     const saved = lastView.current;
     discoverMapStore.set({ focus: { ...saved.center, ...saved.orientation, zoom: saved.zoom, duration: 0, key: Date.now() } });
   }, [tourStep]);
@@ -304,16 +322,36 @@ export default function DiscoverScreen() {
     if (tourStep !== "gesture" || reduceMotion) return;
     const saved = lastView.current ?? initialView;
     if (!saved) return;
-    const timer = setTimeout(() => {
-      discoverMapStore.set({ focus: {
-        ...saved.center,
-        longitude: saved.center.longitude + 6 / 2 ** saved.zoom,
-        zoom: saved.zoom,
-        key: Date.now(),
-      } });
-    }, 350);
-    return () => clearTimeout(timer);
+    const previewCenter = { ...saved.center, longitude: saved.center.longitude - 6 / 2 ** saved.zoom };
+    const pan = setTimeout(() => discoverMapStore.set({ focus: {
+      ...previewCenter, zoom: saved.zoom, duration: 900, key: Date.now(),
+    } }), 150);
+    const zoom = setTimeout(() => discoverMapStore.set({ focus: {
+      ...previewCenter, zoom: saved.zoom + 1, duration: 900, key: Date.now(),
+    } }), 1550);
+    return () => { clearTimeout(pan); clearTimeout(zoom); };
   }, [initialView, reduceMotion, tourStep]);
+
+  useEffect(() => {
+    if (tourStep !== "search" || reduceMotion) return;
+    const name = "Tartu";
+    const timers = Array.from(name, (_, index) =>
+      setTimeout(() => setTourSearchText(name.slice(0, index + 1)), 350 + index * 110));
+    timers.push(setTimeout(() => discoverMapStore.set({ focus: {
+      latitude: 58.378, longitude: 26.729, zoom: 12, duration: 800, key: Date.now(),
+    } }), 1050));
+    return () => {
+      timers.forEach(clearTimeout);
+      setTourSearchText("");
+      const saved = lastView.current ?? initialView;
+      if (saved) discoverMapStore.set({ focus: { ...saved.center, zoom: saved.zoom, duration: 0, key: Date.now() } });
+    };
+  }, [initialView, reduceMotion, tourStep]);
+  const tourSearchValue = reduceMotion ? "Tartu" : tourSearchText;
+  const tourSearchProps = tourStep === "search" ? {
+    value: tourSearchValue, skipSearchValue: tourSearchValue, onChangeText: () => {},
+  } : {};
+
   const viewPublished = useRef(false);
   useEffect(() => {
     if (!initialView || viewPublished.current) return;
@@ -421,7 +459,7 @@ export default function DiscoverScreen() {
   const toolbar = (
       <View style={[styles.toolbar, hideWideToolbar && { display: "none" }, showMap && [styles.toolbarFloat, { top: frame.toolbarTop, left: frame.toolbarLeft, right: frame.toolbarRight }], !showMap && styles.toolbarInline]} pointerEvents="box-none" {...discoverChromeProps()}>
         <View style={[styles.bar, wide && styles.barWide]}>
-          {wide ? <AddressSearch toolbar minimumToolbarWidth={wideList && width < 1100 ? 240 : 280} center={center} onSelect={choosePlace} tourAnchor="search" /> : null}
+          {wide ? <AddressSearch {...tourSearchProps} toolbar minimumToolbarWidth={wideList && width < 1100 ? 240 : 280} center={center} onSelect={choosePlace} tourAnchor="search" /> : null}
           {collapseSearch && !searchOpen ? (
             <Pressable accessibilityRole="button" accessibilityLabel={t("discover.searchLabel")} onPress={() => setSearchOpen(true)} style={styles.iconButton}>
               <Ionicons name="search-outline" size={18} color={theme.ink} />
@@ -451,7 +489,7 @@ export default function DiscoverScreen() {
             <GradientButton label={showCreateText ? createLabel : "+"} accessibilityLabel={t("discover.create")} accessibilityState={{ expanded: createOptionsOpen }} onPress={() => setCreateOptionsOpen((open) => !open)} />
           </View>
         </View>
-        {!wide && showSearchField ? <View style={styles.compactSearch}><AddressSearch fill autoFocus={collapseSearch && searchOpen} center={center} onSelect={choosePlace} tourAnchor="search" /></View> : null}
+        {!wide && showSearchField ? <View style={styles.compactSearch}><AddressSearch {...tourSearchProps} fill autoFocus={collapseSearch && searchOpen} center={center} onSelect={choosePlace} tourAnchor="search" /></View> : null}
         {createOptionsOpen ? (
           <View style={styles.createMenu}>
             <Text style={styles.createMenuTitle}>{t("createEvent.chooseKind")}</Text>
@@ -504,9 +542,10 @@ export default function DiscoverScreen() {
         <Image accessibilityLabel="Happengo" accessible alt="Happengo" resizeMode="contain" source={require("../../../assets/images/splash-icon.png")} style={styles.phoneMarkImage} />
       </View>
       <AddressSearch
+        {...tourSearchProps}
         pill
         fill
-        tourAnchor={tourStep === "results" ? "results" : "search"}
+        tourAnchor="search"
         center={center}
         hint={t("discover.searchCompact")}
         countLabel={countReady || tour ? t("discover.searchCount", { count: items.length }) : undefined}
@@ -607,7 +646,7 @@ export default function DiscoverScreen() {
                 {t("tour.example")}
               </Text>
             ) : null}
-            {tour?.previewOpen && tourEvent && pinPoint ? <MapMarkerPreview item={{ kind: "event", value: tourEvent }} now={now} position={pinPoint} mapSize={mapSize} topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={locateControlBottom + insets.bottom} onClose={() => {}} onOpen={() => {}} /> : null}
+            {tour?.previewOpen && tourEvent && pinPoint ? <MapMarkerPreview item={{ kind: "event", value: tourEvent }} now={now} position={pinPoint} mapSize={mapSize} topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={locateControlBottom + insets.bottom} onClose={() => {}} onOpen={() => {}} animateEntry={!reduceMotion} /> : null}
             {!tour && selectedItem && selectedMarkerPosition ? <MapMarkerPreview item={selectedItem} now={now} onExpired={() => void activeQuery.refetch()} position={selectedMarkerPosition} mapSize={mapSize} topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={8 + insets.bottom} onClose={clearSelectedMarker} onOpen={() => {
               clearSelectedMarker();
               if (selectedItem.kind === "incident") router.push({ pathname: "/incidents/[id]" as never, params: { id: selectedItem.value.id } });
@@ -672,7 +711,7 @@ export default function DiscoverScreen() {
         <FilterDrawer
           guided={Boolean(tour)}
           presentation={phone ? "sheet" : "drawer"}
-          draft={tour ? tourFilters : draft}
+          draft={tour ? (tourCategoryActive ? tourFilters : emptyDiscoverFilters) : draft}
           counts={tour ? tourEvents : countSource}
           kind={phone ? discoverKind : undefined}
           onKind={phone ? (kind) => { setDiscoverKind(kind); clearSelectedMarker(); } : undefined}
@@ -692,7 +731,7 @@ export default function DiscoverScreen() {
           }}
         />
       ) : null}
-      {tour?.createOpen ? <TourCreatePreview friends={tourStep === "friends"} /> : null}
+      {tour?.createOpen ? <TourCreatePreview /> : null}
       {tour?.detailsOpen && tourEvent ? <TourEventDetails event={tourEvent} /> : null}
     </View>
   );

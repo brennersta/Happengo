@@ -13,6 +13,7 @@ export type MapMarker = {
   mainTag?: string | null;
   tagLabel?: string | null;
   happeningNow?: boolean;
+  tourPulse?: boolean;
   verifiedLabel?: string;
   kind?: "event" | "incident";
   incidentCategory?: "fire" | "traffic_collision" | "other";

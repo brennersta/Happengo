@@ -250,7 +250,7 @@ async function assertEscapeSkips(browser) {
   try {
     await page.goto(base, { waitUntil: "domcontentloaded", timeout: 120_000 });
     await page.getByRole("button", { name: "Let’s discover" }).click();
-    await page.getByText("Step 1 of 14").waitFor({ timeout: 20_000 });
+    await page.getByText("Step 1 of 10").waitFor({ timeout: 20_000 });
     await page.keyboard.press("Escape");
     await page.getByTestId("discover-tour").waitFor({ state: "hidden" });
     await page.reload({ waitUntil: "domcontentloaded", timeout: 120_000 });
@@ -630,20 +630,20 @@ async function captureTourShots(browser) {
         colorScheme,
         emptyViewport: colorScheme === "dark",
         prefix: `tour-375-pt-${colorScheme}`,
-        steps: Array.from({ length: 14 }, (_, index) => index + 1),
+        steps: Array.from({ length: 10 }, (_, index) => index + 1),
         next: "Próximo",
         skip: "Pular tour",
         replay: "Ver tour de novo",
         profile: "Perfil",
-        progress: (step) => `Passo ${step} de 14`,
+        progress: (step) => `Passo ${step} de 10`,
       });
     }
     for (const colorScheme of ["light", "dark"]) {
       await captureTour(safari, {
         width: 390, height: 844, locale: "pt-BR", colorScheme,
-        prefix: `tour-390-pt-${colorScheme}`, steps: [4, 5, 8, 13],
+        prefix: `tour-390-pt-${colorScheme}`, steps: [4, 5, 7, 9],
         next: "Próximo", skip: "Pular tour", replay: "Ver tour de novo", profile: "Perfil",
-        progress: (step) => `Passo ${step} de 14`,
+        progress: (step) => `Passo ${step} de 10`,
       });
     }
   } finally {
@@ -652,9 +652,9 @@ async function captureTourShots(browser) {
   for (const [width, height, colorScheme] of [[1440, 900, "light"], [1440, 900, "dark"], [1024, 768, "dark"]]) {
     await captureTour(browser, {
       width, height, locale: "pt-BR", colorScheme,
-      prefix: `tour-${width}-pt-${colorScheme}`, steps: [1, 4, 5, 8, 10, 12, 13, 14],
+      prefix: `tour-${width}-pt-${colorScheme}`, steps: [1, 4, 5, 7, 8, 9, 10],
       next: "Próximo", skip: "Pular tour", replay: "Ver tour de novo", profile: "Perfil",
-      progress: (step) => `Passo ${step} de 14`,
+      progress: (step) => `Passo ${step} de 10`,
     });
   }
 }
@@ -686,7 +686,7 @@ async function captureTour(browser, options) {
       ).then((response) => response.json()));
       assert(list.items?.some(({ title }) => title === "Harbour choir"), "Expected API fixtures in the tour viewport.");
     }
-    for (let step = 1; step <= 14; step += 1) {
+    for (let step = 1; step <= 10; step += 1) {
       await page.getByText(options.progress(step)).waitFor();
       const ring = page.getByTestId("tour-spotlight");
       await ring.waitFor({ timeout: 12_000 });
@@ -698,14 +698,14 @@ async function captureTour(browser, options) {
       const visible = {
         "tour-preview": step === 4,
         "tour-details": step === 5,
-        "tour-apply": step === 8,
-        "tour-list-panel": step === 10,
-        "tour-create-form": step === 12 || step === 13,
+        "tour-apply": false,
+        "tour-list-panel": false,
+        "tour-create-form": step === 9,
       };
       for (const [id, shown] of Object.entries(visible)) {
         await page.getByTestId(id).waitFor({ state: shown ? "visible" : "hidden" });
       }
-      await delay(180);
+      await delay(320);
       if (step === 3) {
         await assertTextFits(page.getByTestId("tour-example-label"));
         await shot(page, `${options.prefix}-pins.png`);
@@ -723,17 +723,41 @@ async function captureTour(browser, options) {
           hole.y <= card.y && hole.y + hole.height >= card.y + card.height,
         `The pin preview or its cover is clipped: ${JSON.stringify({ card, cover, hole })}.`);
       }
-      if (step === 8 && options.width >= 768) await assertTourFilterPanel(page);
-      if (step === 5 || step === 13) await assertTourCard(page, options, step);
+      if (step === 6) {
+        await page.waitForFunction(() => [...document.querySelectorAll('input[role="combobox"]')].some((input) => input.value === "Tartu"));
+      }
+      if (step === 7) {
+        await page.getByTestId("tour-target-action").click();
+        await page.getByTestId("tour-apply").waitFor();
+        await page.getByText(options.progress(7)).waitFor();
+        await page.waitForFunction(() => {
+          const apply = document.querySelector('[data-testid="tour-apply"]')?.getBoundingClientRect();
+          const ring = document.querySelector('[data-testid="tour-spotlight"]')?.getBoundingClientRect();
+          return apply && ring && ring.left <= apply.left && ring.right >= apply.right && ring.top <= apply.top && ring.bottom >= apply.bottom;
+        });
+        if (options.width >= 768) {
+          await page.waitForFunction(() => {
+            const panel = document.querySelector('[data-testid="filters-panel"]')?.getBoundingClientRect();
+            const bubble = document.querySelector('[data-testid="tour-bubble"]')?.getBoundingClientRect();
+            return panel && bubble && bubble.right <= panel.left;
+          });
+          await assertTourFilterPanel(page);
+        }
+      }
+      if (step === 9) {
+        await page.getByTestId("tour-create-form").locator('input[type="date"]').waitFor();
+      }
+      if (step === 5 || step === 9) await assertTourCard(page, options, step);
       if (options.steps.includes(step)) await shot(page, `${options.prefix}-step-${step}.png`);
-      if ([3, 4, 7, 8, 9, 11].includes(step)) {
+      if ([3, 4, 7, 8].includes(step)) {
         const target = page.getByTestId("tour-target-action");
         if (options.width < 768) await target.tap();
         else await target.click();
       } else {
-        await page.getByRole("button", { name: options.next }).click();
+        await page.getByRole("button", { name: step === 10 ? "Começar a explorar" : options.next }).click();
       }
     }
+    assert(new URL(page.url()).pathname === "/", "Finishing the tour should leave the user on Discover.");
     await page.getByTestId("discover-tour").waitFor({ state: "hidden" });
     await page.locator(".maplibregl-marker[aria-label^='Exemplo']").waitFor({ state: "hidden" });
     await page.getByRole("tab", { name: options.profile }).click();
@@ -751,10 +775,11 @@ async function captureTour(browser, options) {
       await page.getByRole("tab", { name: options.profile }).click();
       await page.getByRole("button", { name: options.replay }).click();
       await page.getByRole("button", { name: "Vamos descobrir", exact: true }).click();
-      for (let step = 1; step <= 8; step += 1) {
+      for (let step = 1; step <= 7; step += 1) {
         await page.getByText(options.progress(step)).waitFor();
-        if (step < 8) await page.getByRole("button", { name: options.next }).click();
+        if (step < 7) await page.getByRole("button", { name: options.next }).click();
       }
+      await page.getByTestId("tour-target-action").click();
       await page.getByTestId("tour-apply").waitFor();
       await page.keyboard.press("Escape");
       await page.getByTestId("discover-tour").waitFor({ state: "hidden" });
@@ -800,11 +825,16 @@ async function assertTourCard(page, options, step) {
   const wide = options.width >= 768;
   assert(await shell.getAttribute("data-popup-placement") === (wide ? "dialog" : "sheet"), "Unexpected tour popup placement.");
   if (!wide) return;
+  await page.waitForFunction(() => {
+    const ring = document.querySelector('[data-testid="tour-spotlight"]')?.getBoundingClientRect();
+    const bubble = document.querySelector('[data-testid="tour-bubble"]')?.getBoundingClientRect();
+    return ring && bubble && (bubble.bottom <= ring.top || bubble.top >= ring.bottom);
+  });
   const dialog = await shell.boundingBox();
   const ring = await page.getByTestId("tour-spotlight").boundingBox();
   const bubble = await page.getByTestId("tour-bubble").boundingBox();
   assert(dialog && ring && bubble && Math.abs(dialog.x + dialog.width / 2 - options.width / 2) < 3 &&
-    !intersects(dialog, bubble), "Desktop tutorial dialog is off-center or overlaps its tooltip.");
+    !intersects(dialog, bubble), `Desktop tutorial dialog or tooltip is misplaced at step ${step}: ${JSON.stringify({ dialog, ring, bubble })}.`);
   for (const testId of ["discover-kind", "tour-results"]) {
     const chrome = await page.getByTestId(testId).first().boundingBox();
     assert(!chrome || (!intersects(chrome, ring) && !intersects(chrome, bubble)), `${testId} overlaps tour step ${step}.`);
@@ -1272,12 +1302,12 @@ async function run() {
     await page.getByRole("button", { name: "Let’s discover" }).click();
     assert(await page.evaluate(() => localStorage.getItem("happengo.discover-tour")) !== "seen", "Starting the tour marked it seen.");
     await page.getByTestId("discover-tour").waitFor({ timeout: 20_000 });
-    await page.getByText("Step 1 of 14").waitFor();
+    await page.getByText("Step 1 of 10").waitFor();
     await page.getByRole("button", { name: "Next" }).click();
-    await page.getByText("Step 2 of 14").waitFor();
-    await page.getByRole("heading", { name: "Explore the map!" }).waitFor();
+    await page.getByText("Step 2 of 10").waitFor();
+    await page.getByRole("heading", { name: "Explore what’s around you!" }).waitFor();
     await page.getByRole("button", { name: "Back" }).click();
-    await page.getByText("Step 1 of 14").waitFor();
+    await page.getByText("Step 1 of 10").waitFor();
     await page.getByRole("button", { name: "Skip tour" }).click();
     await page.getByTestId("discover-tour").waitFor({ state: "hidden" });
     await page.reload({ waitUntil: "domcontentloaded", timeout: 120_000 });
