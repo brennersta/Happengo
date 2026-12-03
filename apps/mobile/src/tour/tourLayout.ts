@@ -1,3 +1,5 @@
+export const guidedFilterFooterHeight = 112;
+
 export type Box = { x: number; y: number; width: number; height: number };
 export type SafeInsets = { top: number; right: number; bottom: number; left: number };
 
