@@ -265,7 +265,7 @@ function NativeMarker({ title, mainTag, tagLabel, happeningNow, tourMarker, tour
   const opacity = tourHighlight
     ? progress.interpolate({ inputRange: [0, 0.42, 0.48, 0.9, 1], outputRange: [0, 0, 0.55, 0, 0] })
     : progress.interpolate({ inputRange: [0, 1], outputRange: [0.4, 0] });
-  const pinScale = progress.interpolate({ inputRange: [0, 0.55, 1], outputRange: [1, 1.25, 1] });
+  const pinScale = progress.interpolate({ inputRange: [0, 0.55, 1], outputRange: [1, 1.14, 1] });
   return (
     <View accessible accessibilityLabel={`${title}${tagLabel || mainTag ? `, ${tagLabel || mainTag}` : ""}${happeningNow ? ", happening now" : ""}${verifiedLabel ? `, ${verifiedLabel}` : ""}`} style={styles.markerContainer}>
       {aura !== "none" ? <Animated.View style={[styles.aura, tourPulse && { backgroundColor: tourMarker ? tourPreviewColors.coral : EVENT_MARKER_COLOR }, aura === "static" ? styles.staticAura : { transform: [{ scale }], opacity }]} /> : null}

@@ -59,7 +59,7 @@ export function createWebMarker(
     wrapper.style.transformOrigin = "center bottom";
     wrapper.animate([
       { transform: "scale(1)", offset: 0 },
-      { transform: "scale(1.25)", offset: 0.55 },
+      { transform: "scale(1.14)", offset: 0.55 },
       { transform: "scale(1)", offset: 1 },
     ], { duration: 1500, easing: "ease-in-out" });
     aura.animate([

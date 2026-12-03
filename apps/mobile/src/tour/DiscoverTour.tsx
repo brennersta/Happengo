@@ -246,6 +246,10 @@ export function DiscoverTour() {
     ? { ...placement, y: safe.top }
     : placement);
   const selectedPin = previewLesson && target?.index === index ? target.avoid : null;
+  const selectedPinHole = selectedPin ? holeFor(selectedPin, 6, { width, height }) : null;
+  const separatePinHole = selectedPinHole && hole &&
+    (selectedPinHole.y >= hole.y + hole.height || selectedPinHole.y + selectedPinHole.height <= hole.y)
+    ? selectedPinHole : null;
   const dim = markerLesson ? "rgba(21,21,21,0.70)" : showingFilterDemo
     ? "rgba(0,0,0,0.36)"
     : theme.scheme === "dark" ? "rgba(0,0,0,0.78)" : "rgba(20,33,61,0.68)";
@@ -259,7 +263,7 @@ export function DiscoverTour() {
       testID="discover-tour"
       {...(Platform.OS === "web" ? webDialogProps() : {})}
     >
-      <Dim color={dim} hole={besidePanel && beside ? sideAvoid ?? hole : hole} width={width} height={height} />
+      <Dim color={dim} extraHole={separatePinHole} hole={besidePanel && beside ? sideAvoid ?? hole : hole} width={width} height={height} />
       {hole && step.id !== "gesture" && step.target !== "map" ? (
         <Pressable
           accessible={false}
@@ -298,7 +302,7 @@ export function DiscoverTour() {
             ))}
           </View>
           <Text testID="tour-progress" accessibilityLabel={t("tour.progress", { current: index + 1, total })}
-            style={[styles.progress, markerLesson && styles.lessonText]}>{t("tour.progress", { current: index + 1, total })}</Text>
+            style={[styles.progress, markerLesson && styles.lessonProgress]}>{t("tour.progress", { current: index + 1, total })}</Text>
           <View style={styles.primaryAction}>
             {markerLesson ? (
               <Pressable accessibilityRole="button" onPress={() => go(index + 1)} style={styles.lessonPrimary}>
@@ -376,13 +380,13 @@ function TourButton({ label, onPress, markerLesson }: { label: string; onPress: 
   </Pressable>;
 }
 
-function Dim({ hole, color, width, height }: { hole: Box | null; color: string; width: number; height: number }) {
+function Dim({ hole, extraHole, color, width, height }: { hole: Box | null; extraHole?: Box | null; color: string; width: number; height: number }) {
   if (!hole) return <View pointerEvents="auto" style={[StyleSheet.absoluteFill, { backgroundColor: color }]} />;
   return (
     <>
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <Svg width={width} height={height}>
-          <Path d={roundedCutout(hole, width, height)} fill={color} fillRule="evenodd" />
+          <Path d={roundedCutout(hole, width, height, extraHole)} fill={color} fillRule="evenodd" />
         </Svg>
       </View>
       <View pointerEvents="auto" style={{ position: "absolute", left: 0, top: 0, right: 0, height: hole.y }} />
@@ -430,6 +434,7 @@ function createStyles(theme: Palette) {
     lessonBubble: { backgroundColor: lessonColors.background, borderColor: lessonColors.footer },
     lessonTitle: { color: lessonColors.text },
     lessonText: { color: lessonColors.secondary },
+    lessonProgress: { color: lessonColors.secondary, textTransform: "uppercase" },
     lessonFooter: { backgroundColor: lessonColors.footer },
     lessonSegmentActive: { backgroundColor: lessonColors.coral },
     lessonPrimary: { backgroundColor: lessonColors.coral, borderRadius: 10, paddingHorizontal: 16, minHeight: 44, justifyContent: "center" },

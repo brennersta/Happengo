@@ -1232,14 +1232,14 @@ async function captureModerationMetrics(browser) {
           assert(await page.getByRole("button", { name: pt ? /Adicionar fotos/ : /Add photos/ }).count() === 0, "A stranger can add photos.");
           await noOverflow("Gallery");
           await shot(page, `event-gallery-${suffix}.png`);
-          const galleryTrigger = width >= 768 ? (pt ? "Abrir galeria de fotos" : "Open photo gallery") : (pt ? "1 de 9" : "1 of 9");
+          const galleryTrigger = width >= 768 ? (pt ? "Abrir galeria de fotos" : "Open photo gallery") : (pt ? "1 de 10" : "1 of 10");
           await gallery.getByRole("button", { name: galleryTrigger, exact: true }).first().click();
           const lightbox = page.getByTestId("event-photo-lightbox");
           await lightbox.getByRole("button", { name: pt ? "Denunciar foto" : "Report photo", exact: true }).waitFor();
           await lightbox.getByRole("button", { name: pt ? "Próxima" : "Next", exact: true }).click();
-          await lightbox.getByText(pt ? "2 de 9" : "2 of 9", { exact: true }).waitFor();
-          await lightbox.getByRole("button", { name: pt ? "10 de 9" : "10 of 9", exact: true }).click();
-          await lightbox.getByText(pt ? "10 de 9" : "10 of 9", { exact: true }).waitFor();
+          await lightbox.getByText(pt ? "2 de 10" : "2 of 10", { exact: true }).waitFor();
+          await lightbox.getByRole("button", { name: pt ? "10 de 10" : "10 of 10", exact: true }).click();
+          await lightbox.getByText(pt ? "10 de 10" : "10 of 10", { exact: true }).waitFor();
           await shot(page, `event-lightbox-${suffix}.png`);
           await page.keyboard.press("Escape");
           await lightbox.waitFor({ state: "hidden" });
