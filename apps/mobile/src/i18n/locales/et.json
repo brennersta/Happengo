@@ -312,6 +312,7 @@
       "mixed": "{count, plural, one {# kirje läheduses} other {# kirjet läheduses}}"
     },
     "itemsNearYou": "Teated ja üritused läheduses ({count})",
+    "dismissEmptyInvite": "Sulge ürituse soovitus",
     "emptyTitle": "Siin ei toimu veel midagi",
     "emptyInvite": "Mis oleks, kui alustaksid ise? Jalgpall, kitarring, garaažimüük…"
   },

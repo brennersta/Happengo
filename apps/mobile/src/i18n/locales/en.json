@@ -312,6 +312,7 @@
       "mixed": "{count, plural, one {# nearby item} other {# nearby items}}"
     },
     "itemsNearYou": "Nearby reports and events ({count})",
+    "dismissEmptyInvite": "Dismiss event suggestion",
     "emptyTitle": "Nothing happening here yet",
     "emptyInvite": "Why not start something? A pickup game, a guitar circle, a garage sale…"
   },
