@@ -241,7 +241,7 @@ export default function DiscoverScreen() {
     tourEvent,
     ...[-1, 1].map((side) => ({
       ...tourEvent, id: `tour-example-${side}`,
-      latitude: tourEvent.latitude + side * (bounds.northEast.latitude - bounds.southWest.latitude) / 8,
+      latitude: tourEvent.latitude + (tourStep === "pins" ? 1 : side) * (bounds.northEast.latitude - bounds.southWest.latitude) / 8,
       longitude: tourEvent.longitude + side * (bounds.northEast.longitude - bounds.southWest.longitude) / 4,
       tags: [side === 1 ? "Food" as const : "Sports" as const],
     })),
