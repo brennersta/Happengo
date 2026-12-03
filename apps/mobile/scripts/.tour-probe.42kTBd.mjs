@@ -1,0 +1,1461 @@
+/**
+ * Phone-width regression for the Discover map and filter sheet.
+ * Starts the demo web app, then checks that map pins render and the filter
+ * sheet can be tapped. Set SCREENSHOT_DIR to also save 375, 390, 1024, and 1440 shots.
+ */
+import { spawn } from "node:child_process";
+import { createRequire } from "node:module";
+import { mkdirSync, readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { setTimeout as delay } from "node:timers/promises";
+import { chromium, webkit } from "playwright";
+
+const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const port = Number(process.env.E2E_PORT ?? 8095);
+const base = process.env.E2E_BASE_URL ?? `http://127.0.0.1:${port}`;
+const screenshotDir = process.env.SCREENSHOT_DIR;
+const liveEventPath = "/events/00000000-0000-4000-8000-000000000001";
+const unlistedToken = "fixture-share-token";
+const incidentPath = "/incidents/00000000-0000-4000-8000-000000000202";
+const require = createRequire(import.meta.url);
+const workerSource = readFileSync(require.resolve("maplibre-gl/dist/maplibre-gl-worker.mjs"));
+
+if (!process.env.E2E_BASE_URL && process.platform !== "win32") {
+  const { execSync } = await import("node:child_process");
+  try {
+    const pids = execSync("ps -eo pid,cmd", { encoding: "utf8" })
+      .split("\n")
+      .filter((line) => line.includes(`expo start --web --port ${port}`) && !line.includes("ps -eo"))
+      .map((line) => line.trim().split(/\s+/)[0]);
+    for (const pid of pids) process.kill(Number(pid), "SIGKILL");
+  } catch {
+    // Nothing was listening.
+  }
+}
+
+function startExpo(port, demo) {
+  const processHandle = spawn(process.execPath, [require.resolve("expo/bin/cli"), "start", "--web", "--port", String(port)], {
+    cwd: appRoot,
+    env: {
+      ...process.env,
+      CI: "1",
+      EXPO_NO_TELEMETRY: "1",
+      EXPO_PUBLIC_DEMO_MODE: String(demo),
+      ...(demo ? {} : { EXPO_PUBLIC_API_MOCK: "false", EXPO_PUBLIC_API_URL: "http://localhost:5080" }),
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let log = "";
+  for (const stream of [processHandle.stdout, processHandle.stderr]) {
+    stream.on("data", (chunk) => { log += chunk.toString(); });
+  }
+  return { processHandle, getLog: () => log };
+}
+
+const server = process.env.E2E_BASE_URL ? null : startExpo(port, true);
+
+async function waitForServer(url, server) {
+  const deadline = Date.now() + 120_000;
+  while (Date.now() < deadline) {
+    if (server?.processHandle.exitCode != null) {
+      throw new Error(`Expo exited ${server.processHandle.exitCode} before the server was ready.\n${server.getLog().slice(-2000)}`);
+    }
+    try {
+      const response = await fetch(url);
+      if (response.ok) return;
+    } catch {
+      // Metro is still booting.
+    }
+    await delay(500);
+  }
+  throw new Error(`Timed out waiting for ${url}.\n${server?.getLog().slice(-2000) ?? ""}`);
+}
+
+async function launchBrowser() {
+  const shared = { args: ["--no-sandbox", "--disable-dev-shm-usage"] };
+  try {
+    return await chromium.launch({ ...shared, channel: "chrome" });
+  } catch {
+    try {
+      return await chromium.launch(shared);
+    } catch {
+      const { execFileSync } = await import("node:child_process");
+      execFileSync("pnpm", ["exec", "playwright", "install", "chromium"], { cwd: appRoot, stdio: "inherit" });
+      return chromium.launch(shared);
+    }
+  }
+}
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+async function prepare(page) {
+  await page.route("https://tiles.openfreemap.org/styles/positron", route => route.fulfill({ json: { version: 8, sources: {}, layers: [] }, headers: { "Access-Control-Allow-Origin": "*" } }));
+  await page.route("**/maplibre-gl-worker.mjs", (route) => {
+    route.fulfill({
+      status: 200,
+      contentType: "application/javascript",
+      body: workerSource,
+    });
+  });
+}
+
+async function openDiscover(page, width, height) {
+  await page.setViewportSize({ width, height });
+  await page.goto(base, { waitUntil: "domcontentloaded", timeout: 120_000 });
+  await page.waitForSelector("canvas.maplibregl-canvas", { timeout: 45_000 });
+  await page.waitForSelector(".maplibregl-marker", { timeout: 45_000 });
+  const covered = await page.evaluate(({ width, height }) => [...document.querySelectorAll("div")].some((el) => {
+    const style = getComputedStyle(el);
+    const rect = el.getBoundingClientRect();
+    return style.backgroundColor === "rgb(242, 242, 242)" && rect.width > width * 0.8 && rect.height > height * 0.6;
+  }), { width, height });
+  assert(!covered, `The navigation background still covers the map at ${width}x${height}.`);
+  const markers = await page.locator(".maplibregl-marker").count();
+  assert(markers > 0, "Expected Discover map pins.");
+}
+
+async function openFilters(page) {
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  const today = page.getByRole("checkbox", { name: /^Today/ });
+  const colorOf = () => page.evaluate(() => {
+    const chip = [...document.querySelectorAll("[role='checkbox']")].find((el) => (el.getAttribute("aria-label") || "").startsWith("Today"));
+    return chip ? getComputedStyle(chip).backgroundColor : "";
+  });
+  const before = await colorOf();
+  await today.click({ timeout: 10_000 });
+  const after = await colorOf();
+  assert(before !== "" && before !== after, `The Today filter did not toggle (${before} -> ${after}).`);
+  const apply = page.getByRole("button", { name: "Apply Filters" });
+  await apply.waitFor({ state: "visible" });
+  const box = await apply.boundingBox();
+  assert(box, "Apply Filters has no box.");
+  const viewport = page.viewportSize();
+  assert(box.y >= 0 && box.y + box.height <= viewport.height + 1, `Apply Filters is outside the viewport (${box.y}, ${box.height}, viewport ${viewport.height}).`);
+  const hit = await page.evaluate(({ x, y }) => {
+    const el = document.elementFromPoint(x, y);
+    const control = el?.closest?.("[role='button']");
+    return control?.textContent ?? "";
+  }, { x: box.x + box.width / 2, y: box.y + Math.min(box.height / 2, 12) });
+  assert(hit.includes("Apply Filters"), `Apply Filters is covered. Hit "${hit}".`);
+  return apply;
+}
+
+async function assertEstonianFilters(browser) {
+  const page = await browser.newPage({ viewport: { width: 320, height: 740 }, locale: "en" });
+  try {
+    await page.addInitScript(() => localStorage.setItem("happengo.discover-tour", "seen"));
+    await prepare(page);
+    await page.goto(`${base}/profile`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("radio", { name: "Eesti" }).click();
+    await page.getByRole("tab", { name: "Avasta", exact: true }).click();
+    assert(await page.locator("html").getAttribute("lang") === "et", "The Estonian language was not applied to the page.");
+    await page.getByRole("button", { name: /^Filtrid/ }).click();
+    const chip = page.getByRole("checkbox", { name: /^Sport, [0-9]+$/ });
+    await chip.click();
+    assert(await chip.getAttribute("aria-checked") === "true", "The sports filter is not checked.");
+    assert(await chip.getByText("Sport", { exact: true }).isVisible(), "The selected sports label is missing.");
+    assert(await chip.getByText(/^\d+$/).isVisible(), "The sports count badge is missing.");
+  } finally {
+    await page.close();
+  }
+}
+
+async function assertCompactWelcome(browser) {
+  const context = await browser.newContext({ viewport: { width: 360, height: 640 }, locale: "pt-BR", isMobile: true });
+  try {
+    await context.addInitScript(() => localStorage.setItem("happengo.locale", "pt-BR"));
+    const page = await context.newPage();
+    await prepare(page);
+    await page.goto(base, { waitUntil: "domcontentloaded" });
+    const card = page.getByTestId("welcome-card");
+    await card.getByRole("heading", { name: "Sempre tem algo acontecendo!" }).waitFor();
+    assert(await page.locator("html").getAttribute("translate") === "no", "Browser translation can rewrite localized welcome copy.");
+    await card.getByText("happengo", { exact: true }).waitFor();
+    const skip = card.getByRole("button", { name: "Pular", exact: true });
+    for (const node of [card, card.getByRole("button", { name: "Vamos descobrir" }), card.getByTestId("welcome-hint"), skip]) {
+      const box = await node.boundingBox();
+      assert(box && box.y >= 0 && box.y + box.height <= 640, "Welcome content overflows the 360×640 viewport.");
+    }
+    await page.setViewportSize({ width: 320, height: 340 });
+    await skip.scrollIntoViewIfNeeded();
+    const shortBox = await skip.boundingBox();
+    assert(shortBox && shortBox.y >= 0 && shortBox.y + shortBox.height <= 340, "Skip is clipped on a short viewport.");
+    await skip.click();
+    assert(await page.evaluate(() => localStorage.getItem("happengo.discover-tour")) === "seen", "Welcome skip did not persist.");
+  } finally { await context.close(); }
+}
+
+async function assertDismissibleMapInvite(browser) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 670 }, colorScheme: "dark" });
+  try {
+    await prepare(page);
+    await page.addInitScript(() => {
+      localStorage.setItem("happengo.locale", "en");
+      localStorage.setItem("happengo.discover-tour", "seen");
+      localStorage.setItem("happengo.last-map-view", JSON.stringify({
+        center: { latitude: 38.7223, longitude: -9.1393 }, zoom: 12,
+      }));
+    });
+    await page.goto(base, { waitUntil: "domcontentloaded" });
+    const invite = page.getByTestId("map-empty-invite");
+    const list = page.getByRole("button", { name: "List", exact: true });
+    await invite.getByText("How about a barbecue or a pickup game with friends?", { exact: true }).waitFor();
+    await list.waitFor();
+    const cardBox = await invite.boundingBox();
+    const listBox = await list.boundingBox();
+    assert(cardBox && listBox && cardBox.x + cardBox.width + 8 <= listBox.x, "The empty map card overlaps the list button.");
+    await invite.getByRole("button", { name: "Dismiss event suggestion" }).click();
+    await invite.waitFor({ state: "hidden" });
+    await list.click();
+    await page.getByTestId("tour-list-panel").getByRole("heading", { name: "No events here yet" }).waitFor();
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await list.waitFor();
+    assert(!(await invite.isVisible()), "The dismissed map invitation reappeared after switching views.");
+  } finally { await page.close(); }
+}
+
+async function assertSimpleIncidentCreate(browser) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 670 } });
+  try {
+    await prepare(page);
+    await page.addInitScript(() => {
+      localStorage.setItem("happengo.locale", "en");
+      localStorage.setItem("happengo.discover-tour", "seen");
+    });
+    await page.goto(`${base}/incidents/create`, { waitUntil: "domcontentloaded" });
+    const picker = page.getByRole("button", { name: "Choose a point on the map" });
+    await picker.waitFor();
+    await page.getByRole("textbox", { name: "What can people nearby see?" }).fill("Tree blocking the street");
+    await page.getByRole("combobox").waitFor();
+    const map = page.getByTestId("incident-create-map");
+    assert(!(await map.isVisible()), "The incident map picker opened by default.");
+    await picker.click();
+    await map.waitFor();
+    await picker.click();
+    await map.waitFor({ state: "hidden" });
+    assert(await page.getByRole("textbox", { name: "What can people nearby see?" }).inputValue() === "Tree blocking the street",
+      "Collapsing the map changed the report description.");
+  } finally { await page.close(); }
+}
+
+async function assertEscapeSkips(browser) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await context.addInitScript(() => {
+    localStorage.setItem("happengo.locale", "en");
+  });
+  const page = await context.newPage();
+  await prepare(page);
+  try {
+    await page.goto(base, { waitUntil: "domcontentloaded", timeout: 120_000 });
+    await page.getByRole("button", { name: "Let’s discover" }).click();
+    await page.getByText("Step 1 of 10").waitFor({ timeout: 20_000 });
+    await page.keyboard.press("Escape");
+    await page.getByTestId("discover-tour").waitFor({ state: "hidden" });
+    await page.reload({ waitUntil: "domcontentloaded", timeout: 120_000 });
+    await page.waitForSelector("canvas.maplibregl-canvas", { timeout: 45_000 });
+    await delay(600);
+    assert(await page.getByTestId("discover-tour").count() === 0, "Escape did not keep the tour skipped.");
+    await page.evaluate(() => localStorage.removeItem("happengo.discover-tour"));
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "Skip", exact: true }).click();
+    assert(await page.evaluate(() => localStorage.getItem("happengo.discover-tour")) === "seen", "Skipping the welcome did not persist.");
+    assert(!(await page.getByTestId("discover-tour").isVisible()), "Skipping the welcome started the tour.");
+  } finally {
+    await context.close();
+  }
+}
+
+async function assertTextFits(label, container = label) {
+  await label.waitFor();
+  const bounds = await container.boundingBox();
+  assert(bounds, "Missing text container bounds.");
+  assert(await label.evaluate((node, box) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const rects = [...range.getClientRects()];
+    return rects.length > 0 && rects.every((rect) =>
+      rect.left >= box.x - 1 && rect.right <= box.x + box.width + 1 &&
+      rect.top >= box.y - 1 && rect.bottom <= box.y + box.height + 1 &&
+      rect.left >= -1 && rect.right <= window.innerWidth + 1);
+  }, bounds), `Text is clipped: ${await label.textContent()}`);
+}
+
+async function assertDurationGrid(page, width, pt) {
+  const advanced = page.getByTestId("event-create-advanced");
+  await advanced.waitFor();
+  assert(await advanced.getAttribute("aria-expanded") === "false", "Advanced event settings opened by default.");
+  assert(await page.getByTestId("create-when").isVisible(), "Timing controls should be visible on the basic form.");
+  assert(!(await page.getByTestId("event-photo-grid").isVisible()), "The photo picker is visible on the basic form.");
+  assert(await page.getByTestId("event-create-map").isVisible(), "The map picker should be visible on the basic form.");
+  if (width >= 1024) {
+    assert(await page.getByTestId("event-create-tags").count() === 0, "Desktop tags have a disclosure button.");
+    assert(await page.getByTestId("event-create-tag-options").getByRole("checkbox").count() === 10, "Desktop should show all ten tags.");
+  }
+  const mode = page.getByTestId("create-when");
+  const now = mode.getByRole("radio", { name: pt ? "Começar agora" : "Start now", exact: true });
+  await now.waitFor();
+  assert(await now.getAttribute("aria-checked") === "true", "The create form did not default to Start now.");
+  const grid = page.getByTestId("create-durations");
+  const chips = ["15m", "30m", "1h", "2h", "4h", "6h"].map((name) =>
+    grid.getByRole("checkbox", { name, exact: true }));
+  await chips[0].scrollIntoViewIfNeeded();
+  const bounds = await grid.boundingBox();
+  const boxes = await Promise.all(chips.map((chip) => chip.boundingBox()));
+  assert(bounds && boxes.every((box) => box && box.x >= bounds.x - 1 && box.x + box.width <= bounds.x + bounds.width + 1),
+    "A duration chip overflowed its grid.");
+  for (const row of [boxes.slice(0, 3), boxes.slice(3)]) {
+    assert(row.every((box) => Math.abs(box.y - row[0].y) <= 1) &&
+      row.every((box, index) => !index || box.x >= row[index - 1].x + row[index - 1].width - 1), "Expected three chips in each duration row.");
+  }
+  assert(boxes[3].y >= boxes[0].y + boxes[0].height - 1, "The duration chips did not form two rows.");
+  assert(await chips[3].getAttribute("aria-checked") === "true", "Expected 2h to be selected by default.");
+  assert(await page.locator("[data-tab-bar]").count() === 0, "The tab bar is visible on Create.");
+  await shot(page, `create-default-${width}-${pt ? "pt-BR" : "en"}-${await page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")}.png`);
+  await mode.getByRole("radio", { name: pt ? "Agendar para depois" : "Schedule for later" }).click();
+  await page.locator('input[type="date"]').first().waitFor();
+}
+
+async function assertFilterSheet(page, pt, prefix) {
+  const panel = page.getByTestId("filters-panel");
+  await panel.waitFor();
+  const box = await panel.boundingBox();
+  assert(box && box.height >= page.viewportSize().height * 0.5, "The phone filter sheet is too short.");
+  assert(await panel.getByRole("radiogroup", { name: pt ? "Idioma" : "Language" }).count() === 0, "Filters contain an app language picker.");
+  assert(await page.locator("[data-tab-bar]").count() === 0, "The tab bar overlays the filter sheet.");
+  const apply = panel.getByRole("button", { name: pt ? "Aplicar filtros" : "Apply Filters" });
+  const clear = panel.getByRole("button", { name: pt ? "Limpar tudo" : "Clear all" });
+  const applyBox = await apply.boundingBox();
+  const clearBox = await clear.boundingBox();
+  assert(applyBox && clearBox && clearBox.y + clearBox.height <= box.y + box.height + 1, "The filter footer is clipped.");
+  await panel.getByRole("checkbox", { name: pt ? /^Música/ : /^Music/ }).scrollIntoViewIfNeeded();
+  await panel.getByRole("switch", { name: pt ? "Acontecendo agora" : "Happening now" }).scrollIntoViewIfNeeded();
+  const after = await apply.boundingBox();
+  assert(after && Math.abs(after.y - applyBox.y) <= 1, "The filter footer moved when tags were scrolled.");
+  await shot(page, `filters-expanded-${prefix}.png`);
+}
+
+async function assertPhonePreview(page, pt, prefix) {
+  const marker = (title) => page.locator(`.maplibregl-marker[aria-label^="${title}"]`);
+  const markers = ["Preview north", "Preview south"];
+  await page.evaluate(async (titles) => {
+    const now = Date.now();
+    for (const [index, title] of titles.entries()) {
+      const response = await fetch("http://localhost:5080/v1/events", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          title, startAt: new Date(now + 60_000).toISOString(), endAt: new Date(now + 7_200_000).toISOString(),
+          timeZoneId: "Europe/Tallinn", address: "Tallinn", longitude: 24.7536,
+          latitude: index ? 59.383 : 59.476, tags: ["Music"], visibility: "public", approvalMode: "open",
+        }),
+      });
+      if (!response.ok) throw new Error(`Fixture create failed: ${response.status}`);
+      if (index === 0) {
+        const { id } = await response.json();
+        const image = await fetch("/icon-512.png").then((response) => response.blob());
+        for (let photo = 0; photo < 10; photo += 1) {
+          const form = new FormData();
+          form.append("file", image, `preview-${photo}.png`);
+          const upload = await fetch(`http://localhost:5080/v1/events/${id}/photos`, { method: "POST", body: form });
+          if (!upload.ok) throw new Error(`Preview photo fixture failed: ${upload.status}`);
+        }
+      }
+    }
+  }, markers);
+  const trackViews = prefix === "390-en-light";
+  if (trackViews) {
+    await page.evaluate(() => {
+      sessionStorage.setItem("demoRole", "stranger");
+      window.eventViewReceipts = [];
+      const original = window.fetch;
+      window.fetch = async (input, init) => {
+        const request = new Request(input instanceof Request ? input.clone() : input, init);
+        const path = new URL(request.url).pathname;
+        const body = request.method === "POST" && path.endsWith("/views") ? await request.clone().json() : null;
+        const response = await original(input, init);
+        if (body && response.status === 204) window.eventViewReceipts.push({ path, kind: body.kind });
+        return response;
+      };
+    });
+  }
+  await page.getByTestId("tour-filters").click();
+  await page.getByRole("checkbox", { name: pt ? /^Música/ : /^Music/ }).click();
+  await page.getByRole("button", { name: pt ? "Aplicar filtros" : "Apply Filters" }).click();
+  await marker(markers[0]).click();
+  const preview = page.getByTestId("tour-preview");
+  await preview.getByText(markers[0], { exact: true }).waitFor();
+  await preview.getByText("+9", { exact: true }).waitFor();
+  assert(await preview.getByTestId("event-preview-cover").locator("img").count() === 1, "The preview exposed more than its cover.");
+  const view = preview.getByRole("button", { name: pt ? "Ver evento" : "View Event", exact: true });
+  await view.click({ trial: true });
+  const tabBar = page.locator("[data-tab-bar]");
+  await tabBar.waitFor({ state: "hidden" });
+  for (const control of [page.getByTestId("tour-create"), page.getByTestId("tour-list"),
+    page.getByRole("button", { name: pt ? "Usar minha localização" : "Locate me", exact: true }),
+    page.locator(".maplibregl-ctrl-zoom-in")]) await control.waitFor({ state: "hidden" });
+  const mapBox = await page.getByTestId("tour-map").boundingBox();
+  const header = await page.getByTestId("discover-phone-header").boundingBox();
+  const card = await preview.boundingBox();
+  assert(mapBox && header && card && card.y > header.y + header.height &&
+    card.y + card.height <= mapBox.y + mapBox.height, "Preview overlaps the search header or map bottom.");
+  await shot(page, `preview-${prefix}.png`);
+  await marker(markers[1]).click();
+  await preview.getByText(markers[1], { exact: true }).waitFor();
+  assert(await preview.getByText("+9", { exact: true }).count() === 0, "A marker without a gallery showed another event's count.");
+  const background = await page.locator("canvas.maplibregl-canvas").evaluate((canvas) => {
+    const box = canvas.getBoundingClientRect();
+    for (let y = box.top + 75; y < box.bottom - 15; y += 20) {
+      for (let x = box.left + 15; x < box.right - 15; x += 20) {
+        if (document.elementFromPoint(x, y) === canvas) return { x, y };
+      }
+    }
+    return null;
+  });
+  assert(background, "Could not find a map background tap target.");
+  await page.mouse.click(background.x, background.y);
+  await preview.waitFor({ state: "hidden" });
+  await tabBar.waitFor();
+  await marker(markers[0]).click();
+  await view.click();
+  await page.waitForURL(/\/events\//);
+  await tabBar.waitFor({ state: "hidden" });
+  if (trackViews) {
+    const eventId = new URL(page.url()).pathname.split("/").at(-1);
+    await page.waitForFunction((id) => ["preview", "page"].every((kind) =>
+      window.eventViewReceipts.some((receipt) => receipt.path === `/v1/events/${id}/views` && receipt.kind === kind)), eventId);
+    await page.evaluate(() => sessionStorage.setItem("demoRole", "host"));
+    await page.goBack();
+    if (!(await view.isVisible())) await marker(markers[0]).click();
+    await view.click();
+    await page.getByText("Preview opens: 1", { exact: true }).waitFor();
+    await page.getByText("Page views: 1", { exact: true }).waitFor();
+    await page.evaluate(() => sessionStorage.removeItem("demoRole"));
+  }
+
+  await page.goBack();
+  await page.getByTestId("tour-filters").waitFor();
+  await tabBar.waitFor();
+}
+
+async function captureCompactDiscover(browser) {
+  for (const [width, locale, labels, colorScheme = "light"] of [
+    [320, "pt-BR", ["Descobrir", "Meus Eventos", "Amigos", "Perfil"]],
+    [360, "pt-BR", ["Descobrir", "Meus Eventos", "Amigos", "Perfil"]],
+    [320, "en", ["Discover", "My Events", "Friends", "Profile"]],
+    [360, "en", ["Discover", "My Events", "Friends", "Profile"]],
+    [390, "pt-BR", ["Descobrir", "Meus Eventos", "Amigos", "Perfil"], "dark"],
+    [390, "pt-BR", ["Descobrir", "Meus Eventos", "Amigos", "Perfil"]],
+    [390, "en", ["Discover", "My Events", "Friends", "Profile"]],
+  ]) {
+    const context = await browser.newContext({ viewport: { width, height: 844 }, isMobile: true, hasTouch: true, colorScheme });
+    try {
+      await context.addInitScript((language) => {
+        if (!localStorage.getItem("happengo.locale")) localStorage.setItem("happengo.locale", language);
+      }, locale);
+      const page = await context.newPage();
+      await prepare(page);
+      await page.goto(base, { waitUntil: "domcontentloaded", timeout: 120_000 });
+      const pt = locale === "pt-BR";
+      const next = page.getByRole("button", { name: pt ? "Próximo" : "Next", exact: true });
+      const tour = page.getByTestId("discover-tour");
+      await page.getByRole("button", { name: pt ? "Vamos descobrir" : "Let’s discover", exact: true }).click();
+      await tour.waitFor({ timeout: 45_000 });
+      await next.click();
+      await next.click();
+      const label = page.getByTestId("tour-example-label");
+      assert(await label.textContent() === (pt ? "Exemplo" : "Example"), "Wrong example label.");
+      await assertTextFits(label);
+      await shot(page, `tour-pins-${width}-${locale}.png`);
+      await page.keyboard.press("Escape");
+      await tour.waitFor({ state: "hidden" });
+      for (const name of labels) {
+        const tab = page.getByRole("tab", { name, exact: true });
+        const text = tab.getByText(name, { exact: true });
+        await assertTextFits(text, tab);
+        assert(await text.evaluate((node) => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          return range.getClientRects().length === 1 && node.scrollWidth <= node.clientWidth;
+        }), `Tab ${name} wraps or truncates.`);
+      }
+      const prefix = `${width}-${locale}-${colorScheme}`;
+      const locate = page.getByRole("button", { name: pt ? "Usar minha localização" : "Locate me", exact: true });
+      const locateBox = await locate.boundingBox();
+      const pill = await page.getByTestId("tour-tabs").boundingBox();
+      assert(locateBox && pill && pill.y - (locateBox.y + locateBox.height) >= 15.9, "Locate is too close to the tab bar.");
+      const zoom = await page.locator(".maplibregl-ctrl-zoom-out").boundingBox();
+      const create = await page.getByTestId("tour-create").boundingBox();
+      const list = await page.getByTestId("tour-list").boundingBox();
+      assert(zoom && create && list && zoom.y + zoom.height < locateBox.y &&
+        create.y + create.height < zoom.y && list.y + list.height < create.y, "Phone map controls overlap.");
+      await shot(page, `discover-locate-${prefix}.png`);
+      const filters = page.getByTestId("tour-filters");
+      await filters.click();
+      await assertFilterSheet(page, pt, prefix);
+      await page.getByRole("checkbox", { name: pt ? /^Hoje/ : /^Today/ }).click();
+      await page.getByRole("button", { name: pt ? "Aplicar filtros" : "Apply Filters" }).click();
+      const badge = filters.getByText("1", { exact: true });
+      await assertTextFits(badge, badge.locator(".."));
+      await shot(page, `discover-tabs-and-badge-${width}-${locale}.png`);
+      await filters.click();
+      await page.getByRole("button", { name: pt ? "Limpar tudo" : "Clear all" }).click();
+      await assertPhonePreview(page, pt, prefix);
+      for (const name of [labels[1], labels[2], labels[3]]) {
+        await page.getByRole("tab", { name, exact: true }).click();
+        await page.getByTestId("tour-tabs").waitFor();
+      }
+      const language = page.getByRole("radiogroup", { name: pt ? "Idioma" : "Language" });
+      await language.waitFor();
+      if (width === 320 && !pt) {
+        await language.getByRole("radio", { name: /Portugu/ }).click();
+        await page.getByRole("tab", { name: "Perfil", exact: true }).waitFor();
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await page.getByRole("tab", { name: "Perfil", exact: true }).waitFor();
+        await page.getByRole("radiogroup", { name: "Idioma" }).getByRole("radio", { name: /English|Inglês/ }).click();
+      }
+      if (width !== 360) {
+        await page.goto(`${base}/events/create`, { waitUntil: "domcontentloaded" });
+        await assertDurationGrid(page, width, pt);
+      }
+    } finally {
+      await context.close();
+    }
+  }
+}
+
+async function assertSavedEventsRefresh(browser) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const center = { longitude: 24.9, latitude: 59.45 };
+  let searchCenter;
+  try {
+    await context.addInitScript((center) => {
+      localStorage.setItem("happengo.locale", "en");
+      localStorage.setItem("happengo.discover-tour", "seen");
+      if (!sessionStorage.getItem("test-viewport")) {
+        localStorage.setItem("happengo.last-map-view", JSON.stringify({ center, zoom: 12 }));
+        sessionStorage.setItem("test-viewport", "true");
+      }
+    }, center);
+    const page = await context.newPage();
+    await prepare(page);
+    await page.route("https://photon.komoot.io/api/**", (route) => {
+      const url = new URL(route.request().url());
+      searchCenter = { longitude: Number(url.searchParams.get("lon")), latitude: Number(url.searchParams.get("lat")) };
+      return route.fulfill({
+        json: { features: [{ geometry: { coordinates: [center.longitude, center.latitude] }, properties: { name: "Test Square" } }] },
+        headers: { "Access-Control-Allow-Origin": "*" },
+      });
+    });
+    await page.goto(base, { waitUntil: "domcontentloaded" });
+    await page.getByTestId("tour-create").waitFor();
+    await page.locator(".maplibregl-ctrl-zoom-in").click();
+    await page.waitForFunction(() => {
+      const view = JSON.parse(localStorage.getItem("happengo.last-map-view") ?? "null");
+      return view?.zoom >= 12.9 && Math.abs(view.center.longitude - 24.9) < 0.001;
+    });
+    const mapMarker = (title) => page.locator(`.maplibregl-marker[aria-label^="${title}"]`);
+    for (const [title, unlisted] of [["Viewport public event", false], ["Viewport unlisted event", true]]) {
+      await page.getByTestId("tour-create").click();
+      await page.getByRole("button", { name: "Create an event", exact: true }).click();
+      await page.getByRole("textbox", { name: "Event name" }).fill(title);
+      const tagPicker = page.getByTestId("event-create-tags");
+      const tagOptions = page.getByTestId("event-create-tag-options");
+      assert(await tagPicker.getAttribute("aria-expanded") === "false", "The tag picker opened by default.");
+      assert(!(await tagOptions.isVisible()), "Unselected tags were shown on the basic form.");
+      await tagPicker.click();
+      await tagOptions.getByRole("checkbox", { name: "Music", exact: true }).click();
+      await tagPicker.click();
+      await tagOptions.getByText(/^Music/).waitFor();
+      assert(await tagOptions.getByRole("checkbox").count() === 0, "The collapsed summary still shows tag options.");
+      if (unlisted) {
+        await page.getByTestId("event-create-advanced").click();
+        await page.getByRole("button", { name: "Who can find this event?", exact: true }).click();
+        await page.getByRole("button", { name: "Unlisted", exact: true }).click();
+      }
+      const location = page.getByTestId("event-create-location");
+      await location.getByTestId("event-create-map").waitFor();
+      assert(await location.locator(".maplibregl-marker").count() === 0, "Create picked a pin automatically.");
+      await location.getByRole("combobox").fill("Test Square");
+      await location.getByRole("button", { name: "Test Square" }).click();
+      const address = location.getByRole("combobox");
+      await location.locator(".maplibregl-marker").waitFor();
+      await address.fill("");
+      await location.locator(".maplibregl-marker").waitFor({ state: "hidden" });
+      await address.fill("Test Square");
+      await location.getByRole("button", { name: "Test Square" }).click();
+      await address.fill("Test Square, 1500");
+      await location.locator(".maplibregl-marker").waitFor();
+      assert(searchCenter && Math.abs(searchCenter.longitude - center.longitude) < 0.002 &&
+        Math.abs(searchCenter.latitude - center.latitude) < 0.002, "Create search did not inherit the Discover camera.");
+      if (!unlisted) {
+        await page.getByTestId("event-create-advanced").click();
+        const chooser = page.waitForEvent("filechooser");
+        await page.getByRole("button", { name: "Add photo", exact: true }).click();
+        await (await chooser).setFiles({ name: "event-photo.png", mimeType: "image/png",
+          buffer: readFileSync(resolve(appRoot, "public/icon-512.png")) });
+        await page.getByText("Photos · 1/10", { exact: true }).waitFor();
+      }
+      await page.getByRole("button", { name: "Create event", exact: true }).click();
+      if (!unlisted) await page.getByTestId("event-photo-gallery").waitFor();
+      await page.getByRole("button", { name: "Share", exact: true }).waitFor();
+      await page.getByText("Test Square, 1500", { exact: true }).waitFor();
+      await page.getByRole("button", { name: "Close", exact: true }).last().click();
+      await page.getByTestId("tour-tabs").waitFor();
+      if (unlisted) assert(await mapMarker(title).count() === 0, "An unlisted event appeared on Discover.");
+      else await mapMarker(title).waitFor();
+      await page.getByTestId("tour-list").click();
+      const discover = page.getByTestId("tour-list-panel");
+      await discover.getByText("Viewport public event", { exact: true }).waitFor();
+      assert(await discover.getByText("Viewport unlisted event", { exact: true }).count() === 0, "An unlisted event appeared in the Discover list.");
+      await page.getByRole("button", { name: "Close", exact: true }).last().click();
+      await page.getByRole("tab", { name: "My Events", exact: true }).click();
+      await page.getByText(title, { exact: true }).waitFor();
+      await page.getByRole("tab", { name: "Discover", exact: true }).click();
+    }
+  } finally {
+    await context.close();
+  }
+}
+
+async function captureTourShots(browser) {
+  const safari = await webkit.launch();
+  try {
+    for (const colorScheme of ["light", "dark"]) {
+      await captureTour(safari, {
+        width: 375,
+        height: 812,
+        locale: "pt-BR",
+        colorScheme,
+        emptyViewport: colorScheme === "dark",
+        prefix: `tour-375-pt-${colorScheme}`,
+        steps: Array.from({ length: 10 }, (_, index) => index + 1),
+        next: "Próximo",
+        skip: "Pular tour",
+        replay: "Ver tour de novo",
+        profile: "Perfil",
+        progress: (step) => `Passo ${step} de 10`,
+      });
+    }
+    for (const colorScheme of ["light", "dark"]) {
+      await captureTour(safari, {
+        width: 390, height: 844, locale: "pt-BR", colorScheme,
+        prefix: `tour-390-pt-${colorScheme}`, steps: [4, 5, 7, 9],
+        next: "Próximo", skip: "Pular tour", replay: "Ver tour de novo", profile: "Perfil",
+        progress: (step) => `Passo ${step} de 10`,
+      });
+    }
+  } finally {
+    await safari.close();
+  }
+  for (const [width, height, colorScheme] of [[1440, 900, "light"], [1440, 900, "dark"], [1024, 768, "dark"]]) {
+    await captureTour(browser, {
+      width, height, locale: "pt-BR", colorScheme,
+      prefix: `tour-${width}-pt-${colorScheme}`, steps: [1, 4, 5, 7, 8, 9, 10],
+      next: "Próximo", skip: "Pular tour", replay: "Ver tour de novo", profile: "Perfil",
+      progress: (step) => `Passo ${step} de 10`,
+    });
+  }
+}
+async function captureTour(browser, options) {
+  const context = await browser.newContext({
+    viewport: { width: options.width, height: options.height },
+    colorScheme: options.colorScheme,
+    isMobile: options.width < 768,
+    hasTouch: options.width < 768,
+  });
+  await context.addInitScript(({ locale, emptyViewport }) => {
+    localStorage.setItem("happengo.locale", locale);
+    if (emptyViewport) {
+      localStorage.setItem("happengo.last-map-view", JSON.stringify({
+        center: { latitude: 38.7223, longitude: -9.1393 }, zoom: 12,
+      }));
+    }
+  }, { locale: options.locale, emptyViewport: Boolean(options.emptyViewport) });
+  const page = await context.newPage();
+  await prepare(page);
+  try {
+    await page.goto(base, { waitUntil: "domcontentloaded", timeout: 120_000 });
+    await page.waitForSelector("canvas.maplibregl-canvas", { timeout: 45_000 });
+    await page.getByRole("button", { name: "Vamos descobrir", exact: true }).click();
+    await page.getByText(options.progress(1)).waitFor({ timeout: 20_000 });
+    if (!options.emptyViewport) {
+      const list = await page.evaluate(() => fetch(
+        "http://localhost:5080/v1/events?bbox=24.6,59.3,25.0,59.6&timeZoneId=Europe%2FTallinn",
+      ).then((response) => response.json()));
+      assert(list.items?.some(({ title }) => title === "Harbour choir"), "Expected API fixtures in the tour viewport.");
+    }
+    for (let step = 1; step <= 10; step += 1) {
+      await page.getByText(options.progress(step)).waitFor();
+      const bubble = page.getByTestId("tour-bubble");
+      const heading = bubble.getByRole("heading");
+      const progress = bubble.getByTestId("tour-progress");
+      const titleColor = await heading.evaluate((node) => getComputedStyle(node).color);
+      assert(titleColor === (options.colorScheme === "dark" ? "rgb(255, 156, 134)" : "rgb(194, 65, 42)"),
+        `Expected an orange tour title, got ${titleColor}.`);
+      const [headingBox, progressBox] = await Promise.all([heading.boundingBox(), progress.boundingBox()]);
+      assert(headingBox && progressBox && progressBox.y >= headingBox.y + headingBox.height, "Tour progress is above the heading.");
+      const footer = bubble.getByTestId("tour-footer");
+      const track = footer.getByTestId("tour-progress-track");
+      assert(await track.locator(":scope > *").count() === 10, "Expected ten tour progress segments.");
+      const primary = footer.getByRole("button", { name: step === 10 ? "Começar a explorar" : options.next });
+      const [trackBox, primaryBox, footerBox] = await Promise.all([track.boundingBox(), primary.boundingBox(), footer.boundingBox()]);
+      assert(trackBox && primaryBox && footerBox && trackBox.y <= progressBox.y &&
+        progressBox.y + progressBox.height <= primaryBox.y &&
+        Math.abs(primaryBox.x + primaryBox.width / 2 - footerBox.x - footerBox.width / 2) <= 2,
+        "Expected centered tour progress and primary action in the footer.");
+      if (step === 2) await page.getByTestId("tour-pinch-hand").waitFor({ state: "attached" });
+      if (step === 10) {
+        assert(await footer.getByRole("button").count() === 1, "The final tutorial card should have one action.");
+        if (options.width === 375) {
+          await page.setViewportSize({ width: 320, height: options.height });
+          await assertTextFits(primary.getByText("Começar a explorar", { exact: true }), primary);
+          await page.setViewportSize({ width: options.width, height: options.height });
+        }
+      }
+      const ring = page.getByTestId("tour-spotlight");
+      await ring.waitFor({ timeout: 12_000 });
+      const rect = await ring.boundingBox();
+      assert(rect && rect.x >= 7 && rect.y >= 7 &&
+        rect.x + rect.width <= options.width - 7 &&
+        rect.y + rect.height <= options.height - 7,
+      `Spotlight is outside the viewport at step ${step}: ${JSON.stringify(rect)}.`);
+      const visible = {
+        "tour-preview": step === 4,
+        "tour-details": step === 5,
+        "tour-apply": false,
+        "tour-list-panel": false,
+        "tour-create-form": step === 9,
+      };
+      for (const [id, shown] of Object.entries(visible)) {
+        await page.getByTestId(id).waitFor({ state: shown ? "visible" : "hidden" });
+      }
+      await delay(320);
+      if (step === 3) {
+        await assertTextFits(page.getByTestId("tour-example-label"));
+        await shot(page, `${options.prefix}-pins.png`);
+      }
+      if (step === 3 && options.emptyViewport) {
+        await page.locator(".maplibregl-marker[aria-label^='Exemplo']").waitFor();
+      }
+      if (step === 4) {
+        await page.getByTestId("tour-preview").getByText("Exemplo · Café com música ao vivo", { exact: true }).waitFor();
+        const card = await page.getByTestId("tour-preview").boundingBox();
+        const cover = await page.getByTestId("event-preview-cover").boundingBox();
+        const hole = await ring.boundingBox();
+        assert(card && cover && hole && cover.height >= 120 && Math.abs(cover.y - card.y) < 3 &&
+          cover.width >= card.width - 3 && card.y + card.height <= options.height - 70 &&
+          hole.y <= card.y && hole.y + hole.height >= card.y + card.height,
+        `The pin preview or its cover is clipped: ${JSON.stringify({ card, cover, hole })}.`);
+      }
+      if (step === 6) {
+        await page.waitForFunction(() => [...document.querySelectorAll('input[role="combobox"]')].some((input) => input.value === "Tartu"));
+      }
+      if (step === 7) {
+        await page.getByTestId("tour-target-action").click();
+        await page.getByTestId("tour-apply").waitFor();
+        await page.getByText(options.progress(7)).waitFor();
+        await page.waitForFunction(() => {
+          const apply = document.querySelector('[data-testid="tour-apply"]')?.getBoundingClientRect();
+          const ring = document.querySelector('[data-testid="tour-spotlight"]')?.getBoundingClientRect();
+          return apply && ring && ring.left <= apply.left && ring.right >= apply.right && ring.top <= apply.top && ring.bottom >= apply.bottom;
+        });
+        if (options.width >= 768) {
+          await page.waitForFunction(() => {
+            const panel = document.querySelector('[data-testid="filters-panel"]')?.getBoundingClientRect();
+            const bubble = document.querySelector('[data-testid="tour-bubble"]')?.getBoundingClientRect();
+            return panel && bubble && bubble.right <= panel.left;
+          });
+          await assertTourFilterPanel(page);
+        }
+      }
+      if (step === 9) {
+        await page.getByTestId("tour-create-form").locator('input[type="date"]').waitFor();
+      }
+      if (step === 5 || step === 9) await assertTourCard(page, options, step);
+      if (options.steps.includes(step)) await shot(page, `${options.prefix}-step-${step}.png`);
+      if ([3, 4, 7, 8].includes(step)) {
+        const target = page.getByTestId("tour-target-action");
+        if (options.width < 768) await target.tap();
+        else await target.click();
+      } else {
+        await page.getByRole("button", { name: step === 10 ? "Começar a explorar" : options.next }).click();
+      }
+    }
+    assert(new URL(page.url()).pathname === "/", "Finishing the tour should leave the user on Discover.");
+    await page.getByTestId("discover-tour").waitFor({ state: "hidden" });
+    await page.locator(".maplibregl-marker[aria-label^='Exemplo']").waitFor({ state: "hidden" });
+    await page.getByRole("tab", { name: options.profile }).click();
+    await page.getByRole("button", { name: options.replay }).waitFor();
+    await delay(400);
+    await shot(page, `${options.prefix}-profile.png`);
+    if (options.width !== 375) await captureCreate(page, options);
+    if (options.width === 1440 && options.colorScheme === "light") {
+      await page.getByRole("button", { name: "Fechar", exact: true }).last().click();
+      await page.getByRole("button", { name: /^Filtros/ }).click();
+      const apply = page.getByRole("button", { name: "Aplicar filtros" });
+      const readToday = () => page.getByRole("checkbox", { name: /^Hoje/ }).evaluate((chip) => getComputedStyle(chip).backgroundColor);
+      const beforeReplay = await readToday();
+      await apply.click();
+      await page.getByRole("tab", { name: options.profile }).click();
+      await page.getByRole("button", { name: options.replay }).click();
+      await page.getByRole("button", { name: "Vamos descobrir", exact: true }).click();
+      for (let step = 1; step <= 7; step += 1) {
+        await page.getByText(options.progress(step)).waitFor();
+        if (step < 7) await page.getByRole("button", { name: options.next }).click();
+      }
+      await page.getByTestId("tour-target-action").click();
+      await page.getByTestId("tour-apply").waitFor();
+      await page.keyboard.press("Escape");
+      await page.getByTestId("discover-tour").waitFor({ state: "hidden" });
+      await page.getByTestId("tour-apply").waitFor({ state: "hidden" });
+      await page.getByRole("button", { name: /^Filtros/ }).click();
+      const afterReplay = await readToday();
+      assert(afterReplay === beforeReplay, `The selected Today chip changed after tour replay: ${beforeReplay} → ${afterReplay}.`);
+    }
+  } catch (error) {
+    await shot(page, `${options.prefix}-failure.png`).catch(() => {});
+    throw error;
+  } finally {
+    await context.close();
+  }
+}
+
+function intersects(a, b) {
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+}
+
+async function assertTourFilterPanel(page) {
+  const panel = page.getByTestId("filters-panel");
+  const heading = panel.getByText("Quando", { exact: true });
+  const [panelBox, bubbleBox, applyRing] = await Promise.all([
+    panel.boundingBox(),
+    page.getByTestId("tour-bubble").boundingBox(),
+    page.getByTestId("tour-spotlight").boundingBox(),
+  ]);
+  assert(panelBox && bubbleBox && applyRing && !intersects(bubbleBox, panelBox) &&
+    !intersects(bubbleBox, applyRing), "The Apply tooltip overlaps the filter panel or spotlight.");
+  assert(await heading.evaluate((node) => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    const top = document.elementFromPoint(x + width / 2, y + height / 2);
+    return node.contains(top);
+  }), "The Quando heading is covered.");
+  const apply = await panel.getByTestId("tour-apply").boundingBox();
+  assert(apply && intersects(apply, applyRing), "Apply is outside its spotlight.");
+}
+
+async function assertTourCard(page, options, step) {
+  const section = page.getByTestId(step === 5 ? "tour-details" : "tour-create-form");
+  const shell = section.locator(step === 5 ? "xpath=ancestor::*[@data-popup-placement]" : "[data-popup-placement]");
+  const wide = options.width >= 768;
+  assert(await shell.getAttribute("data-popup-placement") === (wide ? "dialog" : "sheet"), "Unexpected tour popup placement.");
+  if (!wide) return;
+  await page.waitForFunction(() => {
+    const ring = document.querySelector('[data-testid="tour-spotlight"]')?.getBoundingClientRect();
+    const bubble = document.querySelector('[data-testid="tour-bubble"]')?.getBoundingClientRect();
+    return ring && bubble && (bubble.bottom <= ring.top || bubble.top >= ring.bottom || bubble.right <= ring.left);
+  });
+  const dialog = await shell.boundingBox();
+  const ring = await page.getByTestId("tour-spotlight").boundingBox();
+  const bubble = await page.getByTestId("tour-bubble").boundingBox();
+  assert(dialog && ring && bubble && Math.abs(dialog.x + dialog.width / 2 - options.width / 2) < 3 &&
+    !intersects(dialog, bubble), `Desktop tutorial dialog or tooltip is misplaced at step ${step}: ${JSON.stringify({ dialog, ring, bubble })}.`);
+  for (const testId of ["discover-kind", "tour-results"]) {
+    const chrome = await page.getByTestId(testId).first().boundingBox();
+    assert(!chrome || (!intersects(chrome, ring) && !intersects(chrome, bubble)), `${testId} overlaps tour step ${step}.`);
+  }
+  const title = section.getByTestId("tour-card-title");
+  const titleBox = await title.boundingBox();
+  assert(titleBox && titleBox.x >= ring.x && titleBox.y >= ring.y &&
+    titleBox.x + titleBox.width <= ring.x + ring.width && titleBox.y + titleBox.height <= ring.y + ring.height &&
+    await title.evaluate((node) => node.scrollWidth <= node.clientWidth), "The highlighted title is clipped.");
+}
+
+async function captureCreate(page, options) {
+  await page.goto(`${base}/events/create`, { waitUntil: "domcontentloaded", timeout: 120_000 });
+  await assertDurationGrid(page, options.width, options.locale === "pt-BR");
+  const schedule = page.getByText(options.locale === "pt-BR" ? "Agendar para depois" : "Schedule for later", { exact: true });
+  const wide = options.width >= 1024;
+  const shell = page.locator(`[data-popup-placement="${wide ? "dialog" : "sheet"}"]`);
+  const box = await shell.boundingBox();
+  assert(box && (!wide || (box.width >= 880 && Math.abs(box.x + box.width / 2 - options.width / 2) < 3)), "Create did not open in the expected shell.");
+  const fields = await page.getByTestId("event-create-fields").boundingBox();
+  const location = await page.getByTestId("event-create-location").boundingBox();
+  assert(fields && location && (wide ? location.x >= fields.x + fields.width && Math.abs(location.y - fields.y) < 3
+    : Math.abs(location.x - fields.x) < 3 && location.y >= fields.y + fields.height), "Create columns are not arranged as expected.");
+  for (const type of ["date", "time"]) {
+    const input = page.locator(`input[type="${type}"]`).first();
+    await input.waitFor();
+    assert(await input.inputValue(), `Create ${type} has no value.`);
+    const field = await input.boundingBox();
+    assert(field && field.width >= (type === "date" ? 144 : 110) && field.x >= box.x && field.x + field.width <= box.x + box.width,
+      `Create ${type} field is clipped: ${JSON.stringify(field)}.`);
+  }
+  if (wide) {
+    const later = await schedule.boundingBox();
+    assert(later && later.height < 25, "Schedule for later wraps in the desktop form.");
+  }
+  await page.locator('input[type="time"]').last().scrollIntoViewIfNeeded();
+  const footer = await page.getByTestId("event-create-footer").boundingBox();
+  assert(footer && footer.y >= 0 && footer.y + footer.height <= options.height - 6,
+    `The create footer is outside the safe area: ${JSON.stringify(footer)}.`);
+  await shot(page, `${options.prefix}-create.png`);
+}
+
+async function captureEventDetails(browser, event) {
+  const authPort = port + 1;
+  const authBase = `http://127.0.0.1:${authPort}`;
+  const authServer = startExpo(authPort, false);
+  try {
+    await waitForServer(authBase, authServer);
+    for (const [width, height, colorScheme] of [
+      [1440, 900, "light"], [1440, 900, "dark"], [1024, 768, "dark"], [390, 844, "light"], [390, 844, "dark"],
+    ]) {
+      const prefix = `detail-${width}-pt-${colorScheme}`;
+      const context = await browser.newContext({ viewport: { width, height }, colorScheme, isMobile: width < 768, hasTouch: width < 768 });
+      try {
+        await context.addInitScript(() => {
+          localStorage.setItem("happengo.locale", "pt-BR");
+          localStorage.setItem("happengo.discover-tour", "seen");
+          Object.defineProperty(navigator, "clipboard", { value: {
+            writeText: async (text) => sessionStorage.setItem("fixture-copied-link", text),
+          } });
+        });
+        const page = await context.newPage();
+        await prepare(page);
+        await mockDetailRequests(context, authBase, event);
+        const eventUrl = `${authBase}${liveEventPath}?shareToken=${unlistedToken}`;
+        await page.goto(eventUrl, { waitUntil: "domcontentloaded", timeout: 120_000 });
+        const card = page.locator("[data-popup-placement]");
+        await card.getByText(event.title, { exact: true }).waitFor({ timeout: 45_000 });
+        assert(await card.getAttribute("data-popup-placement") === (width >= 768 ? "dialog" : "sheet"),
+          `Wrong detail placement at ${width}px.`);
+        const box = await card.boundingBox();
+        assert(box && (width < 768 || Math.abs(box.x + box.width / 2 - width / 2) <= 2),
+          `The detail dialog is off-center at ${width}px.`);
+        const signIn = card.getByRole("button", { name: "Entrar", exact: true });
+        await signIn.waitFor();
+        assert(await signIn.count() === 1, "Expected exactly one sign-in button in event detail.");
+        const comment = card.getByText("Ensaio aberto para todos.");
+        await comment.waitFor();
+        await card.getByRole("button", { name: "Compartilhar", exact: true }).click();
+        await card.getByText("Link do evento copiado", { exact: true }).waitFor();
+        await card.getByText("Qualquer pessoa com este link pode ver o evento.", { exact: true }).waitFor();
+        assert(await page.evaluate(() => sessionStorage.getItem("fixture-copied-link")) === eventUrl, "The copied unlisted link lost its token.");
+        await shot(page, `${prefix}-share-toast.png`);
+        await signIn.scrollIntoViewIfNeeded();
+        await shot(page, `${prefix}-signed-out-unlisted.png`);
+        await signIn.click();
+        const join = card.getByRole("button", { name: "Participar do evento", exact: true });
+        await join.waitFor();
+        assert(page.url() === eventUrl, "Sign-in lost the unlisted event link.");
+        const mark = card.getByRole("button", { name: "Tenho interesse", exact: true });
+        const unmark = card.getByRole("button", { name: "Remover interesse", exact: true });
+        const counts = (number) => card.getByText(
+          `0 pessoas participando · ${number === 1 ? "1 pessoa interessada" : "0 pessoas interessadas"}`, { exact: true },
+        );
+        await counts(0).waitFor();
+        await mark.click();
+        await counts(1).waitFor();
+        await card.getByText("Interesse registrado", { exact: true }).waitFor();
+        await unmark.scrollIntoViewIfNeeded();
+        await shot(page, `${prefix}-interested.png`);
+        await unmark.click();
+        await counts(0).waitFor();
+        await card.getByText("Interesse removido", { exact: true }).waitFor();
+        const cover = card.locator('img[src*="icon-512.png"]').first();
+        await cover.waitFor();
+        await cover.evaluate((node) => node.scrollIntoView({ block: "start" }));
+        const coverBox = await cover.boundingBox();
+        assert(coverBox && coverBox.y + coverBox.height > box.y + 44 && coverBox.y < box.y + box.height,
+          `The cover is not reachable at ${width}px.`);
+        await shot(page, `${prefix}-cover.png`);
+        await comment.evaluate((node) => node.scrollIntoView({ block: "end", inline: "nearest" }));
+        const commentBox = await comment.boundingBox();
+        assert(commentBox && commentBox.y >= box.y && commentBox.y + commentBox.height <= box.y + box.height + 1,
+          `The first comment is clipped at ${width}px.`);
+        await shot(page, `${prefix}.png`);
+        await join.click();
+        await card.getByText("Presença confirmada", { exact: true }).waitFor();
+        await mark.waitFor({ state: "hidden" });
+        const name = card.getByLabel("Seu nome nos comentários", { exact: true });
+        await name.waitFor();
+        await name.scrollIntoViewIfNeeded();
+        const publish = card.getByRole("button", { name: "Publicar comentário" });
+        await publish.click();
+        const draft = card.getByLabel("Escreva um comentário");
+        await draft.and(page.locator(":focus")).waitFor();
+        await name.scrollIntoViewIfNeeded();
+        await shot(page, `${prefix}-name-prompt.png`);
+        await name.fill("Ana Sá");
+        await draft.fill("Até logo!");
+        await publish.click();
+        await card.getByText("Até logo!", { exact: true }).waitFor();
+        await card.getByText("Ana Sá", { exact: true }).waitFor();
+        await shot(page, `${prefix}-comments.png`);
+
+        // A fresh document has no in-memory Auth0 session.
+        await page.goto(`${authBase}${incidentPath}`, { waitUntil: "domcontentloaded", timeout: 120_000 });
+        await card.getByText("Entre para votar ou denunciar este incidente.", { exact: true }).waitFor();
+        assert(await card.getByRole("button", { name: "Entrar", exact: true }).count() === 1, "Expected one incident sign-in.");
+        assert(await card.getByText("Entre para denunciar", { exact: true }).count() === 0, "Incident showed a report-only sign-in.");
+        await shot(page, `${prefix}-incident-signed-out.png`);
+      } finally {
+        await context.close();
+      }
+    }
+  } finally {
+    authServer.processHandle.kill("SIGTERM");
+  }
+}
+
+async function mockDetailRequests(context, appUrl, event) {
+  const mockIssuer = "https://login.happengo.app";
+  await context.route(`${mockIssuer}/**`, async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/.well-known/openid-configuration") return route.fulfill({ json: {
+      authorization_endpoint: `${mockIssuer}/authorize`, token_endpoint: `${mockIssuer}/oauth/token`,
+    }, headers: { "Access-Control-Allow-Origin": "*" } });
+    if (url.pathname === "/authorize") {
+      const redirect = new URL(appUrl);
+      redirect.searchParams.set("code", "fixture-code");
+      redirect.searchParams.set("state", url.searchParams.get("state"));
+      return route.fulfill({ status: 302, headers: { location: redirect.href } });
+    }
+    return route.fulfill({ json: { access_token: "fixture-access", token_type: "Bearer", expires_in: 3600 },
+      headers: { "Access-Control-Allow-Origin": "*" } });
+  });
+
+  let attending = false;
+  let interested = false;
+  let displayName = null;
+  const attendance = () => ({ status: attending ? "attending" : "none", attendingCount: attending ? 1 : 0 });
+  const profile = () => ({ id: "fixture-user", displayName, shareAttendanceWithFriends: true, isModerator: false });
+  const comments = [{
+    id: "fixture-comment", authorUserId: "fixture-author", authorDisplayName: "Bruno", authorPhotoUrl: null, body: "Ensaio aberto para todos.",
+    createdAt: new Date().toISOString(), phase: "during", canDelete: false,
+  }];
+  await context.route("http://localhost:5080/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname;
+    const method = request.method();
+    const headers = {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Headers": "authorization,content-type",
+      "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
+    };
+    const respond = (json, status = 200) => route.fulfill({ status, headers, json });
+    if (method === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (path === "/v1/events") return respond({ items: [event] });
+    if (path === "/v1/incidents") return respond({ items: [] });
+    if (path === `/v1${incidentPath}`) return respond({
+      id: incidentPath.split("/").at(-1), category: "traffic_collision", description: "Incidente de teste",
+      address: "Tallinn", isActive: true, isReporter: false, myVote: null,
+      latitude: 59.437, longitude: 24.7536, createdAt: new Date().toISOString(),
+      lastConfirmedAt: new Date().toISOString(), stillThereCount: 1, goneCount: 0,
+    });
+    if (path === `/v1/events/shared/${unlistedToken}`) return respond({
+      ...event, visibility: "unlisted", attendingCount: attending ? 1 : 0,
+      interestedCount: interested ? 1 : 0, isInterested: interested,
+      description: null, friendsGoing: null, coverPhotoUrl: `${appUrl}/icon-512.png`,
+      photos: [], photoCount: 0, canUploadPhotos: false,
+    });
+    // A best-effort analytics failure must not open the sign-in prompt.
+    if (path === `/v1${liveEventPath}/views` && method === "POST") return respond({}, 401);
+    if (path === `/v1${liveEventPath}`) return respond({}, 404);
+    const queryToken = url.searchParams.get("shareToken") === unlistedToken;
+    if (path === `/v1${liveEventPath}/comments` && method === "GET" && queryToken) return respond({ items: comments, nextCursor: null });
+    if (await request.headerValue("authorization") !== "Bearer fixture-access") return respond({}, 401);
+    if (path === `/v1${liveEventPath}/attendance/me` && queryToken) return respond(attendance());
+    if (path === `/v1${liveEventPath}/interest` && queryToken && !attending && ["PUT", "DELETE"].includes(method)) {
+      interested = method === "PUT";
+      return route.fulfill({ status: 204, headers });
+    }
+    if (path === `/v1${liveEventPath}/attendance` && method === "POST" && request.postDataJSON().shareToken === unlistedToken) {
+      attending = true;
+      interested = false;
+      return respond(attendance());
+    }
+    if (path === "/v1/me") return respond(profile());
+    if (path === "/v1/me/display-name" && method === "PUT") {
+      displayName = request.postDataJSON().displayName;
+      return respond(profile());
+    }
+    if (path === `/v1${liveEventPath}/comments` && method === "POST" && attending && displayName && queryToken) {
+      const comment = { ...comments[0], id: "new-comment", authorDisplayName: displayName,
+        body: request.postDataJSON().body, canDelete: true };
+      comments.unshift(comment);
+      return respond(comment, 201);
+    }
+    return respond({}, 404);
+  });
+}
+
+async function shot(page, name) {
+  if (!screenshotDir) return;
+  mkdirSync(screenshotDir, { recursive: true });
+  await page.screenshot({ path: resolve(screenshotDir, name) });
+}
+
+async function assertPhotoPicker(page, width, pt, suffix) {
+  await page.getByTestId("event-create-advanced").click();
+  const title = page.getByText(pt ? "Fotos · 0/10" : "Photos · 0/10", { exact: true });
+  await title.waitFor();
+  await title.scrollIntoViewIfNeeded();
+  await shot(page, `photo-picker-empty-${suffix}.png`);
+  const add = page.getByRole("button", { name: pt ? "Adicionar foto" : "Add photo", exact: true });
+  const image = readFileSync(resolve(appRoot, "public/icon-512.png"));
+  const grid = page.getByTestId("event-photo-grid");
+  const tiles = grid.getByTestId("event-photo-tile");
+  for (const [amount, total] of [[4, 4], [6, 10]]) {
+    const chooser = page.waitForEvent("filechooser");
+    await add.click();
+    await (await chooser).setFiles(Array.from({ length: amount }, (_, item) => ({
+      name: `fixture-${item}.png`, mimeType: "image/png", buffer: image,
+    })));
+    await page.getByText(pt ? `Fotos · ${total}/10` : `Photos · ${total}/10`, { exact: true }).waitFor();
+    assert(await tiles.count() === total, "Photo picker count did not match selected files.");
+    const cells = await tiles.evaluateAll((elements) => elements.map((node) => {
+      const { x, y, width, height } = node.getBoundingClientRect();
+      return { x, y, width, height };
+    }));
+    const firstRow = cells.filter((cell) => Math.abs(cell.y - cells[0].y) <= 1);
+    assert(firstRow.length === Math.min(total, width >= 480 ? 5 : 3), `Wrong photo picker layout at ${width}px.`);
+    assert(cells.every((cell) => cell.width >= 72 && cell.height >= 72), `A photo tile is under 72px at ${suffix}: ${JSON.stringify(cells)}`);
+    const remove = grid.getByRole("button", { name: pt ? "Excluir foto" : "Delete photo", exact: true }).first();
+    const removeBox = await remove.boundingBox();
+    assert(removeBox.width >= 44 && removeBox.height >= 44, "Photo removal target is too small.");
+    await shot(page, `photo-picker-${total}-${suffix}.png`);
+  }
+  assert(await add.count() === 0 || await add.isDisabled(), "Photo picker allows adding at 10/10.");
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "Photo picker overflows.");
+}
+
+async function captureModerationMetrics(browser) {
+  for (const [width, height] of [[1440, 900], [390, 844], [360, 800], [320, 740]]) {
+    for (const colorScheme of ["light", "dark"]) {
+      for (const locale of width === 390 || width === 320 ? ["pt-BR", "en"] : ["pt-BR"]) {
+        const pt = locale === "pt-BR";
+        const context = await browser.newContext({ viewport: { width, height }, colorScheme, isMobile: width < 500, hasTouch: width < 500 });
+        try {
+          await context.addInitScript(({ locale }) => {
+            localStorage.setItem("happengo.locale", locale);
+            localStorage.setItem("happengo.discover-tour", "seen");
+          }, { locale });
+          const page = await context.newPage();
+          await prepare(page);
+          const suffix = `${width}-${colorScheme}-${locale}`;
+          const noOverflow = async (label) => {
+            assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${label} overflows at ${suffix}`);
+          };
+
+          await page.goto(`${base}/admin-stats?demoRole=moderator`, { waitUntil: "domcontentloaded" });
+          const online = page.getByTestId("stats-online");
+          await online.getByText("7", { exact: true }).waitFor();
+          assert(await page.getByTestId("admin-day-bar").count() === 30, "Expected 30 Tallinn day bars.");
+          await page.getByText("≤15m", { exact: true }).waitFor();
+          await page.getByText(">6h", { exact: true }).waitFor();
+          await page.getByText(pt ? "Denúncias em aberto por tipo" : "Open reports by target type", { exact: true }).waitFor();
+          assert(await page.getByTestId("tour-tabs").count() === 0, "Admin stats showed the tab bar.");
+          await noOverflow("Admin stats");
+          await shot(page, `admin-stats-${suffix}.png`);
+
+          await page.goto(`${base}/moderation`, { waitUntil: "domcontentloaded" });
+          await page.getByText("This comment is awaiting review.", { exact: true }).waitFor();
+          await page.getByText(pt ? "Ocultado automaticamente" : "Auto-hidden", { exact: true }).first().waitFor();
+          assert(await page.getByTestId("tour-tabs").count() === 0, "Moderation showed the tab bar.");
+          const reportedEvent = page.getByTestId("moderation-card-event-demo-event-1");
+          const dismissLabel = pt ? "Dispensar denúncias" : "Dismiss reports";
+          const dismiss = reportedEvent.getByRole("button", { name: dismissLabel, exact: true });
+          assert(await dismiss.isDisabled(), "Moderation submitted without a reason.");
+          assert((await dismiss.boundingBox()).height >= 44, "Moderation action target is too small.");
+          await noOverflow("Moderation");
+          await shot(page, `moderation-open-${suffix}.png`);
+          const exerciseDismissal = width === 1440 && colorScheme === "light";
+          if (exerciseDismissal) {
+            await reportedEvent.getByRole("textbox", { name: new RegExp(`^${dismissLabel}`) }).fill("Reviewed");
+            await dismiss.click();
+            await reportedEvent.waitFor({ state: "hidden" });
+          }
+          const resolved = page.getByRole("button", { name: pt ? "Resolvidas" : "Resolved", exact: true });
+          await resolved.click();
+          if (exerciseDismissal) {
+            await reportedEvent.waitFor();
+            assert(await reportedEvent.getByText(pt ? "Ocultado automaticamente" : "Auto-hidden", { exact: true }).count() === 0,
+              "Dismissal did not restore the reported event.");
+          }
+          await shot(page, `moderation-resolved-${suffix}.png`);
+
+          await page.goto(`${base}/my-events`, { waitUntil: "domcontentloaded" });
+          const hosted = page.getByRole("tab", { name: pt ? "Criados" : "Created", exact: true });
+          const participated = page.getByRole("tab", { name: pt ? "Participei" : "Participated", exact: true });
+          await hosted.waitFor();
+          assert(await hosted.getAttribute("aria-selected") === "true", "Created is not selected by default.");
+          assert((await hosted.boundingBox()).height >= 44 && (await participated.boundingBox()).height >= 44, "My Events segments are too small.");
+          await page.getByText("Hosted photo recap", { exact: true }).waitFor();
+          await shot(page, `my-events-created-${suffix}.png`);
+          await participated.click();
+          await page.getByText("Harbour photo recap", { exact: true }).waitFor();
+          assert(await page.getByText("Hosted photo recap", { exact: true }).count() === 0, "Participated showed a hosted-only event.");
+          await noOverflow("My Events");
+          await shot(page, `my-events-participated-${suffix}.png`);
+          await page.getByText("Harbour photo recap", { exact: true }).click();
+          await page.getByTestId("event-photo-gallery").waitFor();
+          await page.getByRole("button", { name: pt ? /Adicionar fotos/ : /Add photos/ }).waitFor();
+
+          await page.goto(`${base}${liveEventPath}?demoRole=stranger`, { waitUntil: "domcontentloaded" });
+          const gallery = page.getByTestId("event-photo-gallery");
+          await gallery.waitFor();
+          assert(await page.getByRole("button", { name: pt ? /Adicionar fotos/ : /Add photos/ }).count() === 0, "A stranger can add photos.");
+          await noOverflow("Gallery");
+          await shot(page, `event-gallery-${suffix}.png`);
+          const galleryTrigger = width >= 768 ? (pt ? "Abrir galeria de fotos" : "Open photo gallery") : (pt ? "1 de 10" : "1 of 10");
+          await gallery.getByRole("button", { name: galleryTrigger, exact: true }).first().click();
+          const lightbox = page.getByTestId("event-photo-lightbox");
+          await lightbox.getByRole("button", { name: pt ? "Denunciar foto" : "Report photo", exact: true }).waitFor();
+          await lightbox.getByRole("button", { name: pt ? "Próxima" : "Next", exact: true }).click();
+          await lightbox.getByText(pt ? "2 de 10" : "2 of 10", { exact: true }).waitFor();
+          await lightbox.getByRole("button", { name: pt ? "10 de 10" : "10 of 10", exact: true }).click();
+          await lightbox.getByText(pt ? "10 de 10" : "10 of 10", { exact: true }).waitFor();
+          await shot(page, `event-lightbox-${suffix}.png`);
+          await page.keyboard.press("Escape");
+          await lightbox.waitFor({ state: "hidden" });
+
+          if (width === 390 && locale === "en" && colorScheme === "light") {
+            const recap = "/events/demo-past-attended";
+            for (const [role, shouldUpload] of [["host", true], ["attending", true], ["interested", false], ["stranger", false], ["signed-out", false]]) {
+              // The live public event stays readable for every demo role, and the recap is readable for attendees.
+              const target = shouldUpload ? recap : liveEventPath;
+              await page.goto(`${base}${target}?demoRole=${role}`, { waitUntil: "domcontentloaded" });
+              await page.getByTestId("event-photo-gallery").waitFor();
+              const add = page.getByRole("button", { name: /Add photos/ });
+              if (shouldUpload) await add.waitFor();
+              else assert(await add.count() === 0, `Add photos was visible for ${role}.`);
+              await shot(page, `photo-role-${role}.png`);
+            }
+            await page.goto(`${base}${recap}?demoRole=attending&demoClock=after`, { waitUntil: "domcontentloaded" });
+            await page.getByTestId("event-photo-gallery").waitFor();
+            assert(await page.getByRole("button", { name: /Add photos/ }).count() === 0, "The upload window stayed open.");
+          }
+
+          await page.goto(`${base}/admin-stats?demoRole=stranger`, { waitUntil: "domcontentloaded" });
+          await page.getByText(pt ? /modera/ : /moderator/i).last().waitFor();
+          assert(await page.getByTestId("stats-online").count() === 0, "A non-moderator can see admin data.");
+
+          if (colorScheme === "light") {
+            await page.goto(`${base}/events/create?demoRole=host`, { waitUntil: "domcontentloaded" });
+            await assertPhotoPicker(page, width, pt, suffix);
+          }
+
+          await page.goto(`${base}/profile?demoRole=host&demoSuspended=1`, { waitUntil: "domcontentloaded" });
+          await page.getByText(pt ? /Sua conta está suspensa/ : /Your account is suspended/).waitFor();
+          await shot(page, `suspended-profile-${suffix}.png`);
+        } finally {
+          await context.close();
+        }
+      }
+    }
+  }
+}
+
+async function assertProfiles(browser) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    await context.addInitScript(() => {
+      localStorage.setItem("happengo.locale", "en");
+      localStorage.setItem("happengo.discover-tour", "seen");
+    });
+    const page = await context.newPage();
+    await prepare(page);
+    await page.goto(`${base}${liveEventPath}?demoRole=attending`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("link", { name: /Demo Host/ }).click();
+    await page.getByText("Upcoming events", { exact: true }).waitFor();
+    assert(new URL(page.url()).searchParams.get("fromEvent") === liveEventPath.split("/").at(-1), "Host profile lost the source event.");
+    await page.getByText("Restaurant", { exact: true }).waitFor();
+    await page.getByRole("link", { name: /Harbour choir/ }).waitFor();
+    for (const [width, height] of [[320, 740], [390, 844], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Profile overflows at ${width}px.`);
+    }
+    await page.getByRole("button", { name: "Report profile (photo, name or info)", exact: true }).click();
+    await page.getByRole("button", { name: "Spam or scam", exact: true }).click();
+    await page.getByText(/Thanks.*report/i).waitFor();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${base}/profile?demoRole=attending`, { waitUntil: "domcontentloaded" });
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Change photo", exact: true }).click();
+    await (await chooser).setFiles({ name: "avatar.png", mimeType: "image/png",
+      buffer: readFileSync(resolve(appRoot, "public/icon-512.png")) });
+    await page.getByRole("button", { name: "Remove photo", exact: true }).waitFor();
+    await page.goto(`${base}${liveEventPath}?demoRole=attending`, { waitUntil: "domcontentloaded" });
+    const join = page.getByRole("button", { name: "Join event", exact: true });
+    const composer = page.getByRole("textbox", { name: "Write a comment" });
+    await join.or(composer).first().waitFor();
+    if (await join.isVisible()) await join.click();
+    await composer.fill("Profile avatar comment");
+    await page.getByRole("button", { name: "Post comment", exact: true }).click();
+    await page.getByText("Profile avatar comment", { exact: true }).waitFor();
+    await page.getByRole("img", { name: /Demo User.*profile photo/i }).waitFor();
+  } finally {
+    await context.close();
+  }
+}
+
+async function assertDesktopSearch(page, width, minimum, maximum = 520) {
+  const input = page.getByRole("combobox", { name: "Search for a place" });
+  const box = await input.boundingBox();
+  assert(box && box.width >= minimum - 1 && box.width <= maximum + 1,
+    `Search at ${width}px measured ${box?.width}px (expected ${minimum}–${maximum}px).`);
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    `Discover overflows horizontally at ${width}px.`);
+  console.log(`Discover search at ${width}px: ${Math.round(box.width)}px`);
+}
+
+async function run() {
+  await waitForServer(base, server);
+  const browser = await launchBrowser();
+  const page = await browser.newPage();
+  await page.addInitScript(() => {
+    localStorage.setItem("happengo.locale", "en");
+  });
+  await prepare(page);
+  try {
+    await openDiscover(page, 390, 844);
+    await page.getByRole("heading", { name: "There’s always something happening!" }).waitFor();
+    await page.getByRole("button", { name: "Let’s discover" }).click();
+    assert(await page.evaluate(() => localStorage.getItem("happengo.discover-tour")) !== "seen", "Starting the tour marked it seen.");
+    await page.getByTestId("discover-tour").waitFor({ timeout: 20_000 });
+    await page.getByText("Step 1 of 10").waitFor();
+    await page.getByRole("button", { name: "Next" }).click();
+    await page.getByText("Step 2 of 10").waitFor();
+    await page.getByRole("heading", { name: "Explore what’s around you!" }).waitFor();
+    await page.getByRole("button", { name: "Back" }).click();
+    await page.getByText("Step 1 of 10").waitFor();
+    await page.getByRole("button", { name: "Skip tour" }).click();
+    await page.getByTestId("discover-tour").waitFor({ state: "hidden" });
+    await page.reload({ waitUntil: "domcontentloaded", timeout: 120_000 });
+    await page.waitForSelector("canvas.maplibregl-canvas", { timeout: 45_000 });
+    await page.waitForSelector(".maplibregl-marker", { timeout: 45_000 });
+    await delay(600);
+    assert(await page.getByTestId("discover-tour").count() === 0, "The tour showed again after Skip.");
+
+    await assertEscapeSkips(browser);
+    await assertDismissibleMapInvite(browser);
+    await assertSimpleIncidentCreate(browser);
+    await assertCompactWelcome(browser);
+    await assertEstonianFilters(browser);
+
+    const search = page.getByRole("combobox", { name: "Search for a place" });
+    await search.click();
+    await search.fill("Kadriorg");
+    assert((await search.inputValue()) === "Kadriorg", "The Discover search field did not accept text.");
+    await search.fill("");
+
+    await page.getByRole("button", { name: "List" }).click();
+    await page.getByText(/Nearby reports and events/).waitFor();
+    await page.locator("[data-tab-bar]").waitFor({ state: "hidden" });
+    await page.getByRole("button", { name: "Close" }).first().click();
+    await page.waitForSelector("canvas.maplibregl-canvas");
+
+    await openFilters(page);
+    await page.getByRole("button", { name: "Close filters" }).click();
+
+    if (screenshotDir) {
+      await openDiscover(page, 375, 812);
+      await shot(page, "discover-map-375.png");
+      await openFilters(page);
+      await shot(page, "discover-filters-375.png");
+      await page.getByRole("button", { name: "Close filters" }).click();
+    }
+
+    for (const [width, height, minimum] of [[1024, 768, 280], [1440, 900, 480]]) {
+      await openDiscover(page, width, height);
+      await assertDesktopSearch(page, width, minimum);
+      await page.getByTestId("tour-list").click();
+      await assertDesktopSearch(page, width, width === 1024 ? 240 : 280);
+      await page.getByRole("combobox", { name: "Search for a place" }).click();
+      await page.getByRole("button", { name: "Close", exact: true }).first().click();
+    }
+    await openDiscover(page, 1440, 900);
+    assert(await page.getByRole("radiogroup", { name: "Language" }).count() === 0, "The desktop toolbar contains a language picker.");
+    await shot(page, "discover-map-1440.png");
+    await openFilters(page);
+    await shot(page, "discover-filters-1440.png");
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${base}${liveEventPath}`, { waitUntil: "domcontentloaded", timeout: 120_000 });
+    await page.getByText("Harbour choir", { exact: true }).waitFor({ timeout: 20_000 });
+    await page.waitForSelector("[data-map-popup]");
+    await page.waitForFunction(() => performance.getEntriesByType("resource").some((entry) => /openfreemap\.org.+\.(pbf|png|webp|jpg)/.test(entry.name)), { timeout: 15_000 }).catch(() => {});
+    await delay(400);
+    const scrim = await page.evaluate(() => {
+      const popup = document.querySelector("[data-map-popup]");
+      if (!popup) return false;
+      return [...popup.querySelectorAll("div")].some((el) => {
+        const style = getComputedStyle(el);
+        const rect = el.getBoundingClientRect();
+        return rect.width > 200 && rect.height > 200 && style.backgroundColor.includes("0.45");
+      });
+    });
+    assert(scrim, "The event popup scrim is missing.");
+    assert(await page.locator("canvas.maplibregl-canvas").count() > 0, "The Discover map unmounted under the event popup.");
+    await shot(page, "discover-event-popup-1440.png");
+    const detailFixture = await page.evaluate((path) => fetch(`http://localhost:5080/v1${path}`)
+      .then((response) => response.json()), liveEventPath);
+
+    if (screenshotDir) {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto(`${base}${liveEventPath}`, { waitUntil: "domcontentloaded", timeout: 120_000 });
+      await page.getByText("Harbour choir", { exact: true }).waitFor({ timeout: 20_000 });
+      await page.waitForFunction(() => performance.getEntriesByType("resource").some((entry) => /openfreemap\.org.+\.(pbf|png|webp|jpg)/.test(entry.name)), { timeout: 15_000 }).catch(() => {});
+      await shot(page, "discover-event-popup-375.png");
+    }
+
+    await page.getByRole("button", { name: "Close" }).last().click();
+    await page.waitForSelector("canvas.maplibregl-canvas");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole("tab", { name: "Profile" }).click();
+    await page.getByRole("button", { name: "Replay tour" }).waitFor();
+    for (const tab of ["Profile", "Friends", "My Events"]) {
+      if (tab !== "Profile") await page.getByRole("tab", { name: tab, exact: true }).click();
+      const popup = page.locator('[data-popup-placement="dialog"]').filter({
+        has: page.getByText(tab, { exact: true }),
+      });
+      await popup.waitFor();
+      const card = await popup.elementHandle();
+      await page.waitForFunction((node) => {
+        const { x, width } = node.getBoundingClientRect();
+        return width > 0 && width <= 721 && Math.abs(x + width / 2 - document.documentElement.clientWidth / 2) <= 2;
+      }, card);
+      await card.dispose();
+    }
+
+    await captureCompactDiscover(browser);
+    await assertSavedEventsRefresh(browser);
+    await assertProfiles(browser);
+    await captureTourShots(browser);
+    await captureEventDetails(browser, detailFixture);
+    await captureModerationMetrics(browser);
+  } catch (error) {
+    if (screenshotDir) await page.screenshot({ path: resolve(screenshotDir, "discover-e2e-failure.png") }).catch(() => {});
+    throw error;
+  } finally {
+    await browser.close();
+  }
+}
+
+try {
+  await waitForServer(base, server); const browser = await launchBrowser(); try { for (const [width, height] of [[375,812],[1024,768],[1440,900]]) await captureTour(browser, { width, height, locale: "pt-BR", colorScheme:"dark", emptyViewport:true, prefix:"probe", steps:[], next:"Próximo", profile:"Perfil", replay:"Ver tour de novo", progress:(step)=>"Passo "+step+" de 10" }); } finally { await browser.close(); }
+  console.log("Discover map and filter regressions passed.");
+} catch (error) {
+  console.error(error);
+  process.exitCode = 1;
+} finally {
+  server?.processHandle.kill("SIGTERM");
+  await delay(300);
+  if (server?.processHandle.exitCode === null) server.processHandle.kill("SIGKILL");
+}

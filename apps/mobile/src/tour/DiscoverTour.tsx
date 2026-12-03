@@ -233,8 +233,10 @@ export function DiscoverTour() {
   const placement = hole
     ? placeBubble({ hole, screen: { width, height }, bubble: { width: bubbleWidth, height: bubbleHeight }, safe })
     : { x: safe.left, y: Math.max(safe.top, height / 2 - bubbleHeight / 2) };
-  const beside = besidePanel && hole && target?.index === index && target.avoid
-    ? placeBubbleBeside({ hole, avoid: target.avoid, screen: { width, height }, bubble: { width: bubbleWidth, height: bubbleHeight }, safe })
+  const besideTiming = Platform.OS === "web" && width >= 1000 && height <= 820 && step.id === "when";
+  const sideAvoid = besidePanel && target?.index === index ? target.avoid : besideTiming ? hole : null;
+  const beside = hole && sideAvoid
+    ? placeBubbleBeside({ hole, avoid: sideAvoid, screen: { width, height }, bubble: { width: bubbleWidth, height: bubbleHeight }, safe })
     : null;
   const position = beside ?? (showingFilterDemo && !besidePanel && hole && safe.top + bubbleHeight + 12 < hole.y
     ? { ...placement, y: safe.top }
@@ -252,7 +254,7 @@ export function DiscoverTour() {
       testID="discover-tour"
       {...(Platform.OS === "web" ? webDialogProps() : {})}
     >
-      <Dim color={dim} hole={beside ? target?.avoid ?? hole : hole} width={width} height={height} />
+      <Dim color={dim} hole={besidePanel && beside ? sideAvoid ?? hole : hole} width={width} height={height} />
       {hole && step.id !== "gesture" && step.target !== "map" ? (
         <Pressable
           accessible={false}
@@ -281,16 +283,24 @@ export function DiscoverTour() {
       >
         <Text accessibilityRole="header" nativeID="discover-tour-title" style={styles.title}>{title}</Text>
         <Text ref={bodyRef} accessibilityLiveRegion="polite" style={styles.body}>{body}</Text>
-        {step.id === "finish" ? (
-          <GradientButton label={t("tour.explore")} onPress={dismiss} tall />
-        ) : (
-          <View testID="tour-actions" style={styles.actions}>
-            {index > 0 ? <TourButton label={t("tour.back")} onPress={() => go(index - 1)} /> : null}
-            <TourButton label={t("tour.skip")} onPress={dismiss} />
-            <TourButton label={t("tour.next")} onPress={() => go(index + 1)} primary />
+        <View testID="tour-footer" style={styles.footer}>
+          <View testID="tour-progress-track" style={styles.progressTrack} accessible={false}>
+            {Array.from({ length: total }, (_, segment) => (
+              <View key={segment} style={[styles.progressSegment, segment <= index && styles.progressSegmentActive]} />
+            ))}
           </View>
-        )}
-        <Text testID="tour-progress" style={styles.progress}>{t("tour.progress", { current: index + 1, total })}</Text>
+          <Text testID="tour-progress" accessibilityLabel={t("tour.progress", { current: index + 1, total })}
+            style={styles.progress}>{t("tour.progress", { current: index + 1, total })}</Text>
+          <View style={styles.primaryAction}>
+            <GradientButton label={t(step.id === "finish" ? "tour.explore" : "tour.next")} onPress={() => go(index + 1)} />
+          </View>
+          {step.id !== "finish" ? (
+            <View testID="tour-actions" style={styles.actions}>
+              {index > 0 ? <TourButton label={t("tour.back")} onPress={() => go(index - 1)} /> : null}
+              <TourButton label={t("tour.skip")} onPress={dismiss} />
+            </View>
+          ) : null}
+        </View>
       </View>
     </View>
   );
@@ -356,10 +366,10 @@ function SpotlightHint({ hole, color, hand }: { hole: Box; color: string; hand: 
   </Animated.View>;
 }
 
-function TourButton({ label, onPress, primary = false }: { label: string; onPress: () => void; primary?: boolean }) {
+function TourButton({ label, onPress }: { label: string; onPress: () => void }) {
   const styles = useThemedStyles(createStyles);
-  return <Pressable accessibilityRole="button" onPress={onPress} style={[styles.action, primary && styles.actionPrimary]}>
-    <Text style={[styles.actionText, primary && styles.actionTextPrimary]}>{label}</Text>
+  return <Pressable accessibilityRole="button" onPress={onPress} style={styles.action}>
+    <Text style={styles.actionText}>{label}</Text>
   </Pressable>;
 }
 
@@ -392,11 +402,14 @@ function createStyles(theme: Palette) {
     host: { ...StyleSheet.absoluteFill, zIndex: 40 },
     blocker: { position: "absolute", backgroundColor: "transparent" },
     ring: { position: "absolute", borderWidth: 3, borderColor: "#FF6B4A" },
-    actions: { flexDirection: "row", gap: 6 },
-    action: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: "center", paddingHorizontal: 4, paddingVertical: 6, borderRadius: 10, backgroundColor: theme.primarySubtle },
-    actionPrimary: { backgroundColor: theme.primary },
-    actionText: { color: theme.primaryText, fontSize: 14, lineHeight: 20, fontWeight: "700", textAlign: "center" },
-    actionTextPrimary: { color: theme.onPrimary },
+    footer: { backgroundColor: theme.surface, borderRadius: 12, padding: 8, gap: 4 },
+    progressTrack: { flexDirection: "row", gap: 4 },
+    progressSegment: { flex: 1, height: 4, borderRadius: 2, backgroundColor: theme.muted },
+    progressSegmentActive: { backgroundColor: theme.primary },
+    primaryAction: { alignSelf: "center", maxWidth: "100%" },
+    actions: { flexDirection: "row", justifyContent: "center", gap: 12 },
+    action: { minWidth: 44, minHeight: 44, justifyContent: "center", paddingHorizontal: 6 },
+    actionText: { color: theme.muted, fontSize: 14, lineHeight: 20, fontWeight: "700", textAlign: "center" },
     bubble: {
       position: "absolute",
       gap: 12,

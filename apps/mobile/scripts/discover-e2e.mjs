@@ -696,17 +696,24 @@ async function captureTour(browser, options) {
         `Expected an orange tour title, got ${titleColor}.`);
       const [headingBox, progressBox] = await Promise.all([heading.boundingBox(), progress.boundingBox()]);
       assert(headingBox && progressBox && progressBox.y >= headingBox.y + headingBox.height, "Tour progress is above the heading.");
-      const buttons = await bubble.getByRole("button").all();
-      const buttonBoxes = await Promise.all(buttons.map((button) => button.boundingBox()));
-      assert(buttonBoxes.length && buttonBoxes.every((box) => box && Math.abs(box.y - buttonBoxes[0].y) <= 1),
-        "Tour actions wrapped onto another row.");
+      const footer = bubble.getByTestId("tour-footer");
+      const track = footer.getByTestId("tour-progress-track");
+      assert(await track.locator(":scope > *").count() === 10, "Expected ten tour progress segments.");
+      const primary = footer.getByRole("button", { name: step === 10 ? "Começar a explorar" : options.next });
+      assert(await footer.evaluate((node) => {
+        const track = node.querySelector('[data-testid="tour-progress-track"]').getBoundingClientRect();
+        const progress = node.querySelector('[data-testid="tour-progress"]').getBoundingClientRect();
+        const primary = node.querySelector('[role="button"]').getBoundingClientRect();
+        const footer = node.getBoundingClientRect();
+        return track.y <= progress.y && progress.bottom <= primary.y &&
+          Math.abs(primary.x + primary.width / 2 - footer.x - footer.width / 2) <= 2;
+      }), "Expected centered tour progress and primary action in the footer.");
       if (step === 2) await page.getByTestId("tour-pinch-hand").waitFor({ state: "attached" });
       if (step === 10) {
-        assert(buttons.length === 1, "The final tutorial card should have one action.");
+        assert(await footer.getByRole("button").count() === 1, "The final tutorial card should have one action.");
         if (options.width === 375) {
           await page.setViewportSize({ width: 320, height: options.height });
-          const finish = bubble.getByRole("button", { name: "Começar a explorar" });
-          await assertTextFits(finish.getByText("Começar a explorar", { exact: true }), finish);
+          await assertTextFits(primary.getByText("Começar a explorar", { exact: true }), primary);
           await page.setViewportSize({ width: options.width, height: options.height });
         }
       }
@@ -850,7 +857,7 @@ async function assertTourCard(page, options, step) {
   await page.waitForFunction(() => {
     const ring = document.querySelector('[data-testid="tour-spotlight"]')?.getBoundingClientRect();
     const bubble = document.querySelector('[data-testid="tour-bubble"]')?.getBoundingClientRect();
-    return ring && bubble && (bubble.bottom <= ring.top || bubble.top >= ring.bottom);
+    return ring && bubble && (bubble.bottom <= ring.top || bubble.top >= ring.bottom || bubble.right <= ring.left);
   });
   const dialog = await shell.boundingBox();
   const ring = await page.getByTestId("tour-spotlight").boundingBox();
