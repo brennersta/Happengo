@@ -106,6 +106,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
   const router = useRouter();
   const sheet = usePopupSheet();
   const editing = event !== null;
+  const [tagsOpen, setTagsOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(editing);
   const [mapOpen, setMapOpen] = useState(editing);
   const eventId = event?.id;
@@ -346,9 +347,14 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
               placeholder={t("createEvent.titleExample", { example: t(`createEvent.titleExamples.${titleExample}`) })}
               onFocus={() => setTitleFocused(true)} onBlur={() => setTitleFocused(false)} />
             <SuspendedBanner suspension={suspension} />
-            <Text style={styles.label}>{t("createEvent.tags")}</Text>
-            <View style={styles.chips}>
-              {EVENT_TAGS.map((tag) => {
+            <Pressable testID="event-create-tags" accessibilityRole="button"
+              accessibilityLabel={t("createEvent.tags")} accessibilityState={{ expanded: tagsOpen }} aria-expanded={tagsOpen}
+              onPress={() => setTagsOpen((open) => !open)} style={styles.disclosure}>
+              <Text style={[styles.label, styles.disclosureCopy]}>{t("createEvent.tags")}</Text>
+              <Ionicons name={tagsOpen ? "chevron-up" : "chevron-down"} size={20} color={theme.ink} />
+            </Pressable>
+            {tagsOpen || tags.length > 0 ? <View style={styles.chips} testID="event-create-tag-options">
+              {(tagsOpen ? EVENT_TAGS : tags).map((tag) => {
                 const selected = tags.includes(tag);
                 const label = t(`tags.${tag}`);
                 return (
@@ -356,11 +362,11 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
                     key={tag}
                     label={selected && tags[0] === tag ? `${label} · ${t("createEvent.mainType")}` : label}
                     selected={selected}
-                    onPress={() => setTags((current) => selected ? current.filter((item) => item !== tag) : [...current, tag])}
+                    onPress={tagsOpen ? () => setTags((current) => selected ? current.filter((item) => item !== tag) : [...current, tag]) : undefined}
                   />
                 );
               })}
-            </View>
+            </View> : null}
             {validationError === "tags" ? <Text accessibilityRole="alert" style={styles.error}>{t("createEvent.errors.tags")}</Text> : null}
           </View>
           <View testID="event-create-location" style={[styles.card, wide && styles.cardSide]}>

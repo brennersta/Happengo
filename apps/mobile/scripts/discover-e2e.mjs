@@ -551,7 +551,15 @@ async function assertSavedEventsRefresh(browser) {
       await page.getByTestId("tour-create").click();
       await page.getByRole("button", { name: "Create an event", exact: true }).click();
       await page.getByRole("textbox", { name: "Event name" }).fill(title);
-      await page.getByRole("checkbox", { name: "Music", exact: true }).click();
+      const tagPicker = page.getByTestId("event-create-tags");
+      const tagOptions = page.getByTestId("event-create-tag-options");
+      assert(await tagPicker.getAttribute("aria-expanded") === "false", "The tag picker opened by default.");
+      assert(!(await tagOptions.isVisible()), "Unselected tags were shown on the basic form.");
+      await tagPicker.click();
+      await tagOptions.getByRole("checkbox", { name: "Music", exact: true }).click();
+      await tagPicker.click();
+      await tagOptions.getByText(/^Music/).waitFor();
+      assert(await tagOptions.getByRole("checkbox").count() === 0, "The collapsed summary still shows tag options.");
       if (unlisted) {
         await page.getByTestId("event-create-advanced").click();
         await page.getByRole("button", { name: "Who can find this event?", exact: true }).click();
