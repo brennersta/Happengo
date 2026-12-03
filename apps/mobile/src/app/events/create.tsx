@@ -100,6 +100,7 @@ function EditEventStatus({ message }: { message: string }) {
 }
 
 function CreateEventForm({ event }: { event: components["schemas"]["EventResponse"] | null }) {
+  const theme = useTheme();
   const { t, i18n } = useTranslation();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
