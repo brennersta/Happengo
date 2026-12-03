@@ -30,7 +30,7 @@ test("a mixed cluster is navy and an incident cluster stays distinct", () => {
   expect(clusterGroup(3, 0)).toBe("events");
   expect(clusterGroup(0, 2)).toBe("incidents");
   expect(clusterGroup(1, 1)).toBe("mixed");
-  expect(clusterColors("events").fill).toBe("#FF6B4A");
+  expect(clusterColors("events").fill).toBe("#FF7628");
   expect(clusterColors("events").text).toBe("#14213D");
   expect(clusterColors("incidents").fill).toBe("#C2410C");
   expect(clusterColors("mixed").fill).toBe("#14213D");

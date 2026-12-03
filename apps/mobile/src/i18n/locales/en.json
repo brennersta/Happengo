@@ -313,7 +313,8 @@
     },
     "itemsNearYou": "Nearby reports and events ({count})",
     "dismissEmptyInvite": "Dismiss event suggestion",
-    "emptyMapHint": "No events here yet. Try another area.",
+    "emptyMapHint": "No events nearby.",
+    "emptyMapCreate": "Create one?",
     "emptyTitle": "No events here yet",
     "emptyInvite": "How about a barbecue or a pickup game with friends?"
   },
@@ -554,11 +555,11 @@
     "welcome": "This map shows events and experiences happening near you.",
     "gesturePointer": "Click and drag to move the map. Use the scroll wheel or the zoom buttons to zoom in or out.",
     "pinsPointer": "Each pin shows an event near you. Click this one to find out more!",
-    "previewPointer": "Click a pin to learn more about the event and find out how to join.",
+    "previewPointer": "Click a pin to see what the event is, when it’s happening, and where.",
     "createPointer": "Got plans to share? Click Create to get started. It could be a pickup game, a barbecue, or a garage sale with friends!",
     "gesture": "Drag the map with one finger. Use two fingers to zoom in or out and take a closer look.",
     "pins": "Each pin shows an event near you. Tap this one to find out more!",
-    "preview": "Tap a pin to learn more about the event and find out how to join.",
+    "preview": "Tap a pin to see what the event is, when it’s happening, and where.",
     "search": "Use the search bar to look up a neighborhood, street, or city. The map will take you there and show you events nearby.",
     "filters": "Use filters to choose which categories you want to see on the map.",
     "create": "Got plans to share? Tap Create to get started. It could be a pickup game, a barbecue, or a garage sale with friends!",
@@ -576,7 +577,7 @@
     "welcomeTitle": "It all starts here!",
     "gestureTitle": "Explore what’s around you!",
     "pinsTitle": "What are these pins?",
-    "previewTitle": "Discover the details!",
+    "previewTitle": "Get a quick preview!",
     "searchTitle": "Explore other places!",
     "filtersTitle": "Find what you’re into!",
     "createTitle": "Create your own event!",
@@ -588,7 +589,9 @@
     "previewEventName": "Live music",
     "previewEventTime": "Today at 6:30 PM",
     "previewEventPlace": "Central Park",
-    "previewEventDescription": "An evening of music, good conversation, and fun. Come join us!"
+    "previewEventDescription": "An evening of music, good conversation, and fun. Come join us!",
+    "detailsTitle": "See all the details!",
+    "details": "Open the preview for the full event page, including the description, date, time, and address."
   },
   "coverPhoto": {
     "label": "Cover photo (optional)",
