@@ -30,4 +30,7 @@ console.log(`Web icons linked in dist/index.html (base ${base || "/"})`);
 if (process.env.EXPO_PUBLIC_API_URL === "https://api.happengo.app" && process.env.EXPO_PUBLIC_DEMO_MODE !== "true") {
   const worker = resolve(dirname(fileURLToPath(import.meta.url)), "event-preview-worker.mjs");
   writeFileSync(resolve(dirname(distIndex), "_worker.js"), readFileSync(worker));
+  writeFileSync(resolve(dirname(distIndex), "_routes.json"), JSON.stringify({
+    version: 1, include: ["/events/*"], exclude: [],
+  }) + "\n");
 }
