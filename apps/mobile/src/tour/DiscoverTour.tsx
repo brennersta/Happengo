@@ -306,6 +306,8 @@ export function DiscoverTour() {
         ) : <Text ref={bodyRef} accessibilityLiveRegion="polite" style={[styles.body, markerLesson && styles.lessonText]}>{body}</Text>}
         <View testID="tour-footer" style={[styles.footer, markerLesson && styles.lessonFooter]}>
           <View testID="tour-progress-track" style={styles.progressTrack} accessibilityRole="progressbar"
+            aria-valuemin={0} aria-valuemax={total} aria-valuenow={index + 1}
+            aria-valuetext={t("tour.progress", { current: index + 1, total })}
             accessibilityValue={{ min: 0, max: total, now: index + 1, text: t("tour.progress", { current: index + 1, total }) }}>
             {Array.from({ length: total }, (_, segment) => (
               <View key={segment} style={[styles.progressSegment, segment <= index && (markerLesson ? styles.lessonSegmentActive : styles.progressSegmentActive)]} />
