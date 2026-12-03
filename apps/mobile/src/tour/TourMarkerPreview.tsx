@@ -50,7 +50,7 @@ export function TourMarkerPreview({ pin, mapSize, topInset, bottomInset }: {
 }
 
 const styles = StyleSheet.create({
-  layer: { ...StyleSheet.absoluteFillObject, zIndex: 3 },
+  layer: { ...StyleSheet.absoluteFill, zIndex: 3 },
   card: { borderRadius: 16, overflow: "hidden", backgroundColor: colors.card, borderWidth: 1, borderColor: colors.footer },
   content: { padding: 12, gap: 5 },
   category: { color: colors.coral, fontWeight: "800", fontSize: 14, lineHeight: 20 },
