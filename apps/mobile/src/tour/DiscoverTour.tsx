@@ -3,7 +3,7 @@ import { FullscreenDialog } from "@/navigation/FullscreenDialog";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
 import { AccessibilityInfo, Animated, findNodeHandle, Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import Svg, { Path } from "react-native-svg";
+import Svg, { G, Path } from "react-native-svg";
 import { usePathname } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -279,14 +279,18 @@ export function DiscoverTour() {
         style={[styles.bubble, { left: position.x, top: position.y, width: beside?.width ?? bubbleWidth }]}
         {...(Platform.OS === "web" ? { tabIndex: -1 as const } : {})}
       >
-        <Text style={styles.progress}>{t("tour.progress", { current: index + 1, total })}</Text>
         <Text accessibilityRole="header" nativeID="discover-tour-title" style={styles.title}>{title}</Text>
         <Text ref={bodyRef} accessibilityLiveRegion="polite" style={styles.body}>{body}</Text>
-        <View style={styles.actions}>
-          {index > 0 ? <TourButton label={t("tour.back")} onPress={() => go(index - 1)} /> : null}
-          <TourButton label={t("tour.skip")} onPress={dismiss} />
-          <TourButton label={t(step.id === "finish" ? "tour.explore" : "tour.next")} onPress={() => go(index + 1)} primary />
-        </View>
+        {step.id === "finish" ? (
+          <GradientButton label={t("tour.explore")} onPress={dismiss} tall />
+        ) : (
+          <View testID="tour-actions" style={styles.actions}>
+            {index > 0 ? <TourButton label={t("tour.back")} onPress={() => go(index - 1)} /> : null}
+            <TourButton label={t("tour.skip")} onPress={dismiss} />
+            <TourButton label={t("tour.next")} onPress={() => go(index + 1)} primary />
+          </View>
+        )}
+        <Text testID="tour-progress" style={styles.progress}>{t("tour.progress", { current: index + 1, total })}</Text>
       </View>
     </View>
   );
@@ -299,10 +303,17 @@ function sameBox(a: Box | null, b: Box | null): boolean {
 
 function GestureHint({ hole, pointer, color }: { hole: Box; pointer: boolean; color: string }) {
   const [progress] = useState(() => new Animated.Value(0));
+  const [spread, setSpread] = useState(0);
   useEffect(() => {
-    const animation = Animated.timing(progress, { toValue: 3, duration: 3000, useNativeDriver: Platform.OS !== "web" });
+    const listener = progress.addListener(({ value }) => {
+      setSpread(Math.max(0, Math.min(1, (value - 1.55) / 0.95)));
+    });
+    const animation = Animated.timing(progress, { toValue: 3, duration: 3000, useNativeDriver: false });
     animation.start();
-    return () => animation.stop();
+    return () => {
+      progress.removeListener(listener);
+      animation.stop();
+    };
   }, [progress]);
   const position = { position: "absolute" as const, left: hole.x + hole.width / 2 - 16, top: hole.y + hole.height / 2 - 16 };
   return <>
@@ -312,12 +323,18 @@ function GestureHint({ hole, pointer, color }: { hole: Box; pointer: boolean; co
     }]}>
       <Ionicons name={pointer ? "move" : "hand-left"} size={32} color={color} />
     </Animated.View>
-    {[-1, 1].map((side) => <Animated.View key={side} pointerEvents="none" style={[position, {
+    <Animated.View testID="tour-pinch-hand" pointerEvents="none" style={[position, {
+      left: position.left - 19, top: position.top - 20,
       opacity: progress.interpolate({ inputRange: [0, 1.3, 1.55, 2.5, 3], outputRange: [0, 0, 1, 1, 0] }),
-      transform: [{ translateX: progress.interpolate({ inputRange: [0, 1.55, 2.5, 3], outputRange: [side * 18, side * 18, side * 52, side * 52] }) }],
     }]}>
-      <Ionicons name={pointer ? "search" : "ellipse"} size={pointer ? 24 : 14} color={color} />
-    </Animated.View>)}
+      <Svg width={70} height={72} viewBox="0 0 70 72">
+        <G stroke={color} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" fill="none">
+          <Path d="M25 51 C25 60 31 64 38 67 L49 67 C55 60 57 52 57 44 L57 32 Q57 26 52 27 Q48 27 48 33 L48 37 L48 27 Q48 22 43 23 Q39 24 39 29 L39 39 M25 51 L24 44" />
+          <Path transform={`rotate(${35 * spread} 36 42)`} d="M36 42 Q33 34 31 25 L29 17 Q28 12 23 13 Q19 14 20 19 L24 35" />
+          <Path transform={`rotate(${-27 * spread} 24 51)`} d="M24 51 L17 43 Q12 38 14 33 Q16 29 21 32 L27 38" />
+        </G>
+      </Svg>
+    </Animated.View>
   </>;
 }
 
@@ -340,7 +357,10 @@ function SpotlightHint({ hole, color, hand }: { hole: Box; color: string; hand: 
 }
 
 function TourButton({ label, onPress, primary = false }: { label: string; onPress: () => void; primary?: boolean }) {
-  return <GradientButton label={label} onPress={onPress} tall variant={primary ? "primary" : "tonal"} />;
+  const styles = useThemedStyles(createStyles);
+  return <Pressable accessibilityRole="button" onPress={onPress} style={[styles.action, primary && styles.actionPrimary]}>
+    <Text style={[styles.actionText, primary && styles.actionTextPrimary]}>{label}</Text>
+  </Pressable>;
 }
 
 function Dim({ hole, color, width, height }: { hole: Box | null; color: string; width: number; height: number }) {
@@ -372,7 +392,11 @@ function createStyles(theme: Palette) {
     host: { ...StyleSheet.absoluteFill, zIndex: 40 },
     blocker: { position: "absolute", backgroundColor: "transparent" },
     ring: { position: "absolute", borderWidth: 3, borderColor: "#FF6B4A" },
-    actions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, justifyContent: "space-between" },
+    actions: { flexDirection: "row", gap: 6 },
+    action: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: "center", paddingHorizontal: 4, paddingVertical: 6, borderRadius: 10, backgroundColor: theme.primarySubtle },
+    actionPrimary: { backgroundColor: theme.primary },
+    actionText: { color: theme.primaryText, fontSize: 14, lineHeight: 20, fontWeight: "700", textAlign: "center" },
+    actionTextPrimary: { color: theme.onPrimary },
     bubble: {
       position: "absolute",
       gap: 12,
@@ -383,8 +407,8 @@ function createStyles(theme: Palette) {
       backgroundColor: theme.surfaceRaised,
       ...theme.shadow,
     },
-    progress: { color: theme.primaryText, ...typography.progress },
-    title: { ...typography.heading, color: theme.ink },
+    progress: { color: theme.muted, textAlign: "center", ...typography.progress },
+    title: { ...typography.heading, color: theme.primaryText },
     body: { color: theme.ink, fontSize: 16, lineHeight: 22 },
     welcomeCard: { width: "100%", maxWidth: 600, maxHeight: "100%", flexShrink: 1, overflow: "hidden", borderRadius: 18, backgroundColor: theme.surface },
     welcomeScroll: { flexGrow: 0, flexShrink: 1, minHeight: 0 },

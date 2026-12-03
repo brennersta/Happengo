@@ -688,6 +688,28 @@ async function captureTour(browser, options) {
     }
     for (let step = 1; step <= 10; step += 1) {
       await page.getByText(options.progress(step)).waitFor();
+      const bubble = page.getByTestId("tour-bubble");
+      const heading = bubble.getByRole("heading");
+      const progress = bubble.getByTestId("tour-progress");
+      const titleColor = await heading.evaluate((node) => getComputedStyle(node).color);
+      assert(titleColor === (options.colorScheme === "dark" ? "rgb(255, 156, 134)" : "rgb(194, 65, 42)"),
+        `Expected an orange tour title, got ${titleColor}.`);
+      const [headingBox, progressBox] = await Promise.all([heading.boundingBox(), progress.boundingBox()]);
+      assert(headingBox && progressBox && progressBox.y >= headingBox.y + headingBox.height, "Tour progress is above the heading.");
+      const buttons = await bubble.getByRole("button").all();
+      const buttonBoxes = await Promise.all(buttons.map((button) => button.boundingBox()));
+      assert(buttonBoxes.length && buttonBoxes.every((box) => box && Math.abs(box.y - buttonBoxes[0].y) <= 1),
+        "Tour actions wrapped onto another row.");
+      if (step === 2) await page.getByTestId("tour-pinch-hand").waitFor({ state: "attached" });
+      if (step === 10) {
+        assert(buttons.length === 1, "The final tutorial card should have one action.");
+        if (options.width === 375) {
+          await page.setViewportSize({ width: 320, height: options.height });
+          const finish = bubble.getByRole("button", { name: "Começar a explorar" });
+          await assertTextFits(finish.getByText("Começar a explorar", { exact: true }), finish);
+          await page.setViewportSize({ width: options.width, height: options.height });
+        }
+      }
       const ring = page.getByTestId("tour-spotlight");
       await ring.waitFor({ timeout: 12_000 });
       const rect = await ring.boundingBox();
