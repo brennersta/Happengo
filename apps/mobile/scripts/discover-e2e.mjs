@@ -171,11 +171,17 @@ async function assertCompactWelcome(browser) {
     await page.goto(base, { waitUntil: "domcontentloaded" });
     const card = page.getByTestId("welcome-card");
     await card.getByRole("heading", { name: "Sempre tem algo acontecendo!" }).waitFor();
+    assert(await page.locator("html").getAttribute("translate") === "no", "Browser translation can rewrite localized welcome copy.");
+    await card.getByText("happengo", { exact: true }).waitFor();
     const skip = card.getByRole("button", { name: "Pular", exact: true });
     for (const node of [card, card.getByRole("button", { name: "Vamos descobrir" }), card.getByTestId("welcome-hint"), skip]) {
       const box = await node.boundingBox();
       assert(box && box.y >= 0 && box.y + box.height <= 640, "Welcome content overflows the 360×640 viewport.");
     }
+    await page.setViewportSize({ width: 320, height: 340 });
+    await skip.scrollIntoViewIfNeeded();
+    const shortBox = await skip.boundingBox();
+    assert(shortBox && shortBox.y >= 0 && shortBox.y + shortBox.height <= 340, "Skip is clipped on a short viewport.");
     await skip.click();
     assert(await page.evaluate(() => localStorage.getItem("happengo.discover-tour")) === "seen", "Welcome skip did not persist.");
   } finally { await context.close(); }
@@ -203,7 +209,7 @@ async function assertDismissibleMapInvite(browser) {
     await invite.getByRole("button", { name: "Dismiss event suggestion" }).click();
     await invite.waitFor({ state: "hidden" });
     await list.click();
-    await page.getByTestId("tour-list-panel").getByRole("heading", { name: "Nothing happening here yet" }).waitFor();
+    await page.getByTestId("tour-list-panel").getByRole("heading", { name: "No events here yet" }).waitFor();
     await page.getByRole("button", { name: "Close", exact: true }).click();
     await list.waitFor();
     assert(!(await invite.isVisible()), "The dismissed map invitation reappeared after switching views.");
