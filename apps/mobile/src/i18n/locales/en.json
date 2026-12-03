@@ -313,6 +313,7 @@
     },
     "itemsNearYou": "Nearby reports and events ({count})",
     "dismissEmptyInvite": "Dismiss event suggestion",
+    "emptyMapHint": "No events here yet. Try another area.",
     "emptyTitle": "No events here yet",
     "emptyInvite": "How about a barbecue or a pickup game with friends?"
   },

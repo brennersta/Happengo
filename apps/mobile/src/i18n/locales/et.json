@@ -313,6 +313,7 @@
     },
     "itemsNearYou": "Teated ja üritused läheduses ({count})",
     "dismissEmptyInvite": "Sulge ürituse soovitus",
+    "emptyMapHint": "Siin pole veel üritusi. Avasta teisi kohti.",
     "emptyTitle": "Siin pole veel üritusi",
     "emptyInvite": "Kutsu sõbrad grillima või jalgpalli mängima!"
   },
