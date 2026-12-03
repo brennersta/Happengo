@@ -204,7 +204,7 @@ async function assertDismissibleMapInvite(browser) {
     await invite.waitFor({ state: "hidden" });
     await list.click();
     await page.getByTestId("tour-list-panel").getByRole("heading", { name: "Nothing happening here yet" }).waitFor();
-    await page.getByRole("button", { name: "Map", exact: true }).click();
+    await page.getByRole("button", { name: "Close", exact: true }).click();
     await list.waitFor();
     assert(!(await invite.isVisible()), "The dismissed map invitation reappeared after switching views.");
   } finally { await page.close(); }
