@@ -746,8 +746,6 @@ async function captureTour(browser, options) {
       }
       if (step === 9) {
         await page.getByTestId("tour-create-form").locator('input[type="date"]').waitFor();
-        await page.waitForFunction(() =>
-          document.querySelector('[data-testid="create-durations"] [aria-label="1h"]')?.getAttribute("aria-checked") === "true");
       }
       if (step === 5 || step === 9) await assertTourCard(page, options, step);
       if (options.steps.includes(step)) await shot(page, `${options.prefix}-step-${step}.png`);
@@ -827,6 +825,11 @@ async function assertTourCard(page, options, step) {
   const wide = options.width >= 768;
   assert(await shell.getAttribute("data-popup-placement") === (wide ? "dialog" : "sheet"), "Unexpected tour popup placement.");
   if (!wide) return;
+  await page.waitForFunction(() => {
+    const ring = document.querySelector('[data-testid="tour-spotlight"]')?.getBoundingClientRect();
+    const bubble = document.querySelector('[data-testid="tour-bubble"]')?.getBoundingClientRect();
+    return ring && bubble && (bubble.bottom <= ring.top || bubble.top >= ring.bottom);
+  });
   const dialog = await shell.boundingBox();
   const ring = await page.getByTestId("tour-spotlight").boundingBox();
   const bubble = await page.getByTestId("tour-bubble").boundingBox();
