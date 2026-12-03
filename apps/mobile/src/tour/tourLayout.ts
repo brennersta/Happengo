@@ -64,12 +64,16 @@ export function spotlightRadius(hole: Box): number {
   return Math.min(18, hole.width / 2, hole.height / 2);
 }
 
-export function roundedCutout(hole: Box, width: number, height: number): string {
+export function roundedCutout(hole: Box, width: number, height: number, extraHole?: Box | null): string {
+  return `M0 0H${width}V${height}H0Z ${roundedBoxPath(hole)}${extraHole ? ` ${roundedBoxPath(extraHole)}` : ""}`;
+}
+
+function roundedBoxPath(hole: Box): string {
   const { x, y } = hole;
   const right = x + hole.width;
   const bottom = y + hole.height;
   const r = spotlightRadius(hole);
-  return `M0 0H${width}V${height}H0Z M${x + r} ${y}H${right - r}Q${right} ${y} ${right} ${y + r}V${bottom - r}Q${right} ${bottom} ${right - r} ${bottom}H${x + r}Q${x} ${bottom} ${x} ${bottom - r}V${y + r}Q${x} ${y} ${x + r} ${y}Z`;
+  return `M${x + r} ${y}H${right - r}Q${right} ${y} ${right} ${y + r}V${bottom - r}Q${right} ${bottom} ${right - r} ${bottom}H${x + r}Q${x} ${bottom} ${x} ${bottom - r}V${y + r}Q${x} ${y} ${x + r} ${y}Z`;
 }
 
 /** Pick the pin closest to the middle of the map. Clusters are a fallback. */

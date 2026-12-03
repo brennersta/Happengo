@@ -1,3 +1,4 @@
+import { tourPreviewColors } from "@/tour/tourPreviewColors";
 import { createMapPressGate } from "./mapPressGate";
 import { Camera, Map as NativeMap, Marker, type CameraRef, type MapRef } from "@maplibre/maplibre-react-native";
 import { AccessibilityInfo, Animated, StyleSheet, Text, View } from "react-native";
@@ -222,7 +223,7 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
 function PointMarker({ marker, longitude, latitude, onPress }: { marker: MapMarker; longitude: number; latitude: number; onPress: () => void }) {
   return (
     <Marker key={marker.id} id={marker.id} lngLat={[longitude, latitude]} anchor="bottom" onPress={onPress}>
-              <NativeMarker title={marker.title} mainTag={marker.mainTag} tagLabel={marker.tagLabel} happeningNow={marker.happeningNow} tourPulse={marker.tourPulse} tourHighlight={marker.tourHighlight} kind={marker.kind} verifiedLabel={marker.verifiedLabel} />
+              <NativeMarker title={marker.title} mainTag={marker.mainTag} tagLabel={marker.tagLabel} happeningNow={marker.happeningNow} tourMarker={marker.tourMarker} tourPulse={marker.tourPulse} tourHighlight={marker.tourHighlight} kind={marker.kind} verifiedLabel={marker.verifiedLabel} />
     </Marker>
   );
 }
@@ -238,7 +239,7 @@ const styles = StyleSheet.create({
   clusterText: { fontSize: 14, fontWeight: "800" },
 });
 
-function NativeMarker({ title, mainTag, tagLabel, happeningNow, tourPulse, tourHighlight, kind, verifiedLabel }: { title: string; mainTag?: string | null; tagLabel?: string | null; happeningNow?: boolean; tourPulse?: boolean; tourHighlight?: boolean; kind?: "event" | "incident"; verifiedLabel?: string }) {
+function NativeMarker({ title, mainTag, tagLabel, happeningNow, tourMarker, tourPulse, tourHighlight, kind, verifiedLabel }: { title: string; mainTag?: string | null; tagLabel?: string | null; happeningNow?: boolean; tourMarker?: boolean; tourPulse?: boolean; tourHighlight?: boolean; kind?: "event" | "incident"; verifiedLabel?: string }) {
   const [progress] = useState(() => new Animated.Value(0));
   const [reduceMotion, setReduceMotion] = useState(false);
   useEffect(() => {
@@ -264,12 +265,12 @@ function NativeMarker({ title, mainTag, tagLabel, happeningNow, tourPulse, tourH
   const opacity = tourHighlight
     ? progress.interpolate({ inputRange: [0, 0.42, 0.48, 0.9, 1], outputRange: [0, 0, 0.55, 0, 0] })
     : progress.interpolate({ inputRange: [0, 1], outputRange: [0.4, 0] });
-  const pinScale = progress.interpolate({ inputRange: [0, 0.55, 1], outputRange: [1, 1.25, 1] });
+  const pinScale = progress.interpolate({ inputRange: [0, 0.55, 1], outputRange: [1, 1.14, 1] });
   return (
     <View accessible accessibilityLabel={`${title}${tagLabel || mainTag ? `, ${tagLabel || mainTag}` : ""}${happeningNow ? ", happening now" : ""}${verifiedLabel ? `, ${verifiedLabel}` : ""}`} style={styles.markerContainer}>
-      {aura !== "none" ? <Animated.View style={[styles.aura, tourPulse && { backgroundColor: EVENT_MARKER_COLOR }, aura === "static" ? styles.staticAura : { transform: [{ scale }], opacity }]} /> : null}
+      {aura !== "none" ? <Animated.View style={[styles.aura, tourPulse && { backgroundColor: tourMarker ? tourPreviewColors.coral : EVENT_MARKER_COLOR }, aura === "static" ? styles.staticAura : { transform: [{ scale }], opacity }]} /> : null}
       <Animated.View style={[styles.marker, {
-        backgroundColor: kind === "incident" ? INCIDENT_MARKER_COLOR : EVENT_MARKER_COLOR,
+        backgroundColor: tourMarker ? tourPreviewColors.coral : kind === "incident" ? INCIDENT_MARKER_COLOR : EVENT_MARKER_COLOR,
         transform: [{ rotate: "45deg" }, { scale: tourHighlight && !reduceMotion ? pinScale : 1 }],
       }]}>
         <View style={styles.markerDot} />

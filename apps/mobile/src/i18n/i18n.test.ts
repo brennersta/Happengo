@@ -73,7 +73,7 @@ test("the rewritten tour keeps the existing navigation labels", async () => {
   expect(i18n.t("tour.back")).toBe("Voltar");
   expect(i18n.t("tour.skip")).toBe("Pular tour");
   expect(i18n.t("tour.replay")).toBe("Ver tour de novo");
-  expect(i18n.t("tour.progress", { current: 1, total: 10 })).toBe("Passo 1 de 10");
+  expect(i18n.t("tour.progress", { current: 1, total: 9 })).toBe("Passo 1 de 9");
   expect(i18n.t("tour.welcomeTitle")).toBe("Tudo começa por aqui!");
   expect(i18n.t("tour.gestureTitle")).toBe("Descubra tudo ao seu redor!");
   expect(i18n.t("tour.gesture")).toBe("Mova o mapa com um dedo e use dois dedos para aproximar ou afastar e explorar cada detalhe.");
@@ -87,7 +87,7 @@ test("the rewritten tour keeps the existing navigation labels", async () => {
   expect(i18n.t("tour.back")).toBe("Back");
   expect(i18n.t("tour.skip")).toBe("Skip tour");
   expect(i18n.t("tour.replay")).toBe("Replay tour");
-  expect(i18n.t("tour.progress", { current: 4, total: 10 })).toBe("Step 4 of 10");
+  expect(i18n.t("tour.progress", { current: 4, total: 9 })).toBe("Step 4 of 9");
   expect(i18n.t("tour.filters")).toMatch(/filter/i);
 });
 
@@ -129,7 +129,7 @@ test("the welcome copy is separate from the existing tour", () => {
   }
 });
 
-test("the 10 tour steps have localized titles, bodies and existing pointer variants", () => {
+test("the 9 tour steps have localized titles, bodies and existing pointer variants", () => {
   const keys = [...tourStepIds.flatMap((id) => [id, `${id}Title`]),
     "gesturePointer", "pinsPointer", "previewPointer", "createPointer"];
   for (const key of keys) {

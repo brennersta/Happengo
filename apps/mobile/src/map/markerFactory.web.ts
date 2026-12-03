@@ -1,3 +1,4 @@
+import { tourPreviewColors } from "@/tour/tourPreviewColors";
 import type { Map as MapLibreMap, Marker as MapLibreMarker } from "maplibre-gl";
 import type { HappengoMapProps, MapMarker } from "./types";
 import { centeredAuraPosition, EVENT_MARKER_COLOR, INCIDENT_MARKER_COLOR, LIVE_AURA_COLOR, LIVE_AURA_SIZE, liveAuraMode, MARKER_PIN_SIZE, MARKER_STROKE_COLOR, PIN_DOT_COLOR, PIN_DOT_SIZE } from "./markerStyle";
@@ -19,6 +20,7 @@ export function createWebMarker(
 ): MapLibreMarker {
   const element = documentRef.createElement("button");
   element.type = "button";
+  if (item.tourMarker) element.setAttribute("data-tour-marker", "true");
   if (item.tourHighlight) element.setAttribute("data-tour-highlight", "true");
   const tag = item.tagLabel || item.mainTag;
   element.setAttribute("aria-label", `${item.title}${tag ? `, ${tag}` : ""}${item.happeningNow ? ", happening now" : ""}${item.verifiedLabel ? `, ${item.verifiedLabel}` : ""}`);
@@ -38,7 +40,7 @@ export function createWebMarker(
   const auraPosition = centeredAuraPosition(pinLeft, pinTop);
   aura.style.cssText = `position:absolute;left:${auraPosition.left}px;top:${auraPosition.top}px;width:${LIVE_AURA_SIZE}px;height:${LIVE_AURA_SIZE}px;border-radius:50%;pointer-events:none;`;
   const pin = documentRef.createElement("span");
-  const pinColor = item.kind === "incident" ? INCIDENT_MARKER_COLOR : EVENT_MARKER_COLOR;
+  const pinColor = item.tourMarker ? tourPreviewColors.coral : item.kind === "incident" ? INCIDENT_MARKER_COLOR : EVENT_MARKER_COLOR;
   pin.style.cssText = `position:absolute;left:${pinLeft}px;top:${pinTop}px;width:${MARKER_PIN_SIZE}px;height:${MARKER_PIN_SIZE}px;box-sizing:border-box;background:${pinColor};border:2px solid ${MARKER_STROKE_COLOR};border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 6px rgba(0,0,0,.28);pointer-events:none;`;
   const dot = documentRef.createElement("span");
   const dotInset = (MARKER_PIN_SIZE - PIN_DOT_SIZE) / 2;
@@ -53,12 +55,12 @@ export function createWebMarker(
   }
   element.append(wrapper);
 
-  const auraColor = item.tourPulse ? EVENT_MARKER_COLOR : LIVE_AURA_COLOR;
-  if (item.tourHighlight && !reduceMotion) {
+  const auraColor = item.tourMarker ? pinColor : item.tourPulse ? EVENT_MARKER_COLOR : LIVE_AURA_COLOR;
+  if (item.tourHighlight && item.tourPulse && !reduceMotion) {
     wrapper.style.transformOrigin = "center bottom";
     wrapper.animate([
       { transform: "scale(1)", offset: 0 },
-      { transform: "scale(1.25)", offset: 0.55 },
+      { transform: "scale(1.14)", offset: 0.55 },
       { transform: "scale(1)", offset: 1 },
     ], { duration: 1500, easing: "ease-in-out" });
     aura.animate([
