@@ -9,7 +9,7 @@ test.each(tourStepIds)("skipping %s drops the entire temporary presentation", (s
 test("uses the example even when real events are in view", () => {
   const center = { latitude: 59.4, longitude: 24.7 };
   const now = Date.parse("2026-12-01T10:00:00Z");
-  const example = exampleEvent(center, now, "Example · Live music café", "Example");
+  const example = exampleEvent(center, now, "Happy hour with friends!", "City center");
   const real = [{ ...example, id: "real-event", title: "Real concert" }];
   const tour = tourEventSet(example);
   expect(tour).toEqual({ nearest: example, events: [example], isExample: true });

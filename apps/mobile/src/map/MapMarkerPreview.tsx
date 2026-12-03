@@ -17,7 +17,7 @@ import { previewPlacement } from "./previewPlacement";
 import type { MapPoint } from "./types";
 import { useAnchorRef, useTourAnchor } from "@/tour/tourAnchors";
 
-export function MapMarkerPreview({ item, now, position, mapSize, topInset, bottomInset, onClose, onOpen, onExpired, animateEntry = false }: {
+export function MapMarkerPreview({ item, now, position, mapSize, topInset, bottomInset, onClose, onOpen, onExpired, animateEntry = false, exampleLabel }: {
   item: DiscoverItem;
   now: number;
   position: MapPoint;
@@ -28,6 +28,7 @@ export function MapMarkerPreview({ item, now, position, mapSize, topInset, botto
   onOpen: () => void;
   onExpired?: () => void;
   animateEntry?: boolean;
+  exampleLabel?: string;
 }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
@@ -60,10 +61,11 @@ export function MapMarkerPreview({ item, now, position, mapSize, topInset, botto
         <Animated.View style={{ flexShrink: 1, transform: [{ translateY: entry }] }}>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
           {isEvent ? <View testID="event-preview-cover" style={styles.cover}><EventCoverImage uri={item.value.coverPhotoUrl} tag={item.value.tags[0]} onExpired={onExpired} />
+            {exampleLabel ? <Text style={styles.exampleBadge}>{exampleLabel}</Text> : null}
             {item.value.photoCount > 1 ? <Text style={styles.morePhotos}>+{item.value.photoCount - 1}</Text> : null}
           </View> : null}
           <View style={styles.header}>
-            <Text numberOfLines={1} style={[styles.title, !isEvent && styles.incidentTitle]}>{title}</Text>
+            <Text numberOfLines={exampleLabel ? 2 : 1} style={[styles.title, !isEvent && styles.incidentTitle]}>{title}</Text>
             {live ? <Text style={styles.live}>{t("discover.now")}</Text> : null}
             <Pressable accessibilityRole="button" accessibilityLabel={t("discover.closePreview")} onPress={onClose} style={styles.close}>
               <Ionicons name="close" size={18} color={theme.ink} />
@@ -119,6 +121,7 @@ function createStyles(theme: Palette) {
     incidentCard: { backgroundColor: theme.incidentSubtle, borderColor: theme.incidentLine },
     incidentArrow: { backgroundColor: theme.incidentSubtle, borderColor: theme.incidentLine },
     morePhotos: { position: "absolute", bottom: 8, right: 8, backgroundColor: theme.surface, color: theme.ink, fontSize: 14, paddingHorizontal: 6, borderRadius: 7 },
+    exampleBadge: { position: "absolute", top: 8, right: 8, color: theme.ink, backgroundColor: theme.surface, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, fontSize: 14, lineHeight: 20 },
     cover: { height: 128, marginTop: -14, marginHorizontal: -14, borderTopLeftRadius: 15, borderTopRightRadius: 15, overflow: "hidden" },
     header: { flexDirection: "row", alignItems: "center", gap: 8 },
     title: { flex: 1, color: theme.ink, fontSize: 17, fontWeight: "800" },

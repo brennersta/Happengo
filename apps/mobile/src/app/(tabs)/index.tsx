@@ -199,7 +199,11 @@ export default function DiscoverScreen() {
   const tourCategoryActive = tourStep === "apply" && (reduceMotion || tourCategorySelected);
   const [tourData, setTourData] = useState<ReturnType<typeof tourEventSet> | null>(null);
   if (tourActive && !tourData) {
-    const example = exampleEvent(center, now, t("tour.exampleTitle"), t("tour.example"));
+    const example = {
+      ...exampleEvent(center, now, t("tour.exampleTitle"), t("tour.examplePlace")),
+      description: t("tour.exampleDescription"),
+      tags: ["Nightlife", "Music"] satisfies MapEvent["tags"],
+    };
     setTourData(tourEventSet(example));
   } else if (!tourActive && tourData) {
     setTourData(null);
@@ -646,7 +650,7 @@ export default function DiscoverScreen() {
                 {t("tour.example")}
               </Text>
             ) : null}
-            {tour?.previewOpen && tourEvent && pinPoint ? <MapMarkerPreview item={{ kind: "event", value: tourEvent }} now={now} position={pinPoint} mapSize={mapSize} topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={locateControlBottom + insets.bottom} onClose={() => {}} onOpen={() => {}} animateEntry={!reduceMotion} /> : null}
+            {tour?.previewOpen && tourEvent && pinPoint ? <MapMarkerPreview item={{ kind: "event", value: tourEvent }} now={now} position={pinPoint} mapSize={mapSize} topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={locateControlBottom + insets.bottom} onClose={() => {}} onOpen={() => {}} animateEntry={!reduceMotion} exampleLabel={t("tour.example")} /> : null}
             {!tour && selectedItem && selectedMarkerPosition ? <MapMarkerPreview item={selectedItem} now={now} onExpired={() => void activeQuery.refetch()} position={selectedMarkerPosition} mapSize={mapSize} topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={8 + insets.bottom} onClose={clearSelectedMarker} onOpen={() => {
               clearSelectedMarker();
               if (selectedItem.kind === "incident") router.push({ pathname: "/incidents/[id]" as never, params: { id: selectedItem.value.id } });
