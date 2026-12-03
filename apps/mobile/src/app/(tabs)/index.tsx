@@ -236,7 +236,7 @@ export default function DiscoverScreen() {
     tourEvent,
     ...[-1, 1].map((side) => ({
       ...tourEvent, id: `tour-example-${side}`,
-      latitude: tourEvent.latitude - (side < 0 ? 0.006 : 0.004),
+      latitude: tourEvent.latitude + (markerLesson ? 0.003 : side < 0 ? -0.006 : -0.004),
       longitude: tourEvent.longitude + side * 0.009,
       tags: [side === 1 ? "Food" as const : "Sports" as const],
     })),

@@ -808,6 +808,12 @@ async function captureTour(browser, options) {
           "The selected marker should identify the event shown in step four.");
         assert(await page.locator(".maplibregl-marker[data-tour-marker]").count() >= 3,
           "The marker lesson should show three sample pins.");
+        await page.waitForFunction(() => {
+          const selected = document.querySelector("[data-tour-highlight]")?.getBoundingClientRect();
+          const supporting = [...document.querySelectorAll("[data-tour-marker]:not([data-tour-highlight])")];
+          return selected && supporting.length === 2 &&
+            supporting.every((pin) => pin.getBoundingClientRect().top < selected.top);
+        });
         await highlighted.evaluate((pin) => Promise.all(pin.getAnimations({ subtree: true }).map((animation) => animation.finished)));
       }
       if (step === 4) {
