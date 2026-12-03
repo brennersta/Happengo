@@ -187,7 +187,7 @@ async function assertCompactWelcome(browser) {
   } finally { await context.close(); }
 }
 
-async function assertDismissibleMapInvite(browser) {
+async function assertDismissibleMapHint(browser) {
   const page = await browser.newPage({ viewport: { width: 390, height: 670 }, colorScheme: "dark" });
   try {
     await prepare(page);
@@ -199,13 +199,18 @@ async function assertDismissibleMapInvite(browser) {
       }));
     });
     await page.goto(base, { waitUntil: "domcontentloaded" });
-    const invite = page.getByTestId("map-empty-invite");
+    const invite = page.getByTestId("map-empty-hint");
     const list = page.getByRole("button", { name: "List", exact: true });
-    await invite.getByText("How about a barbecue or a pickup game with friends?", { exact: true }).waitFor();
+    await invite.getByText("No events here yet. Try another area.", { exact: true }).waitFor();
     await list.waitFor();
     const cardBox = await invite.boundingBox();
     const listBox = await list.boundingBox();
-    assert(cardBox && listBox && cardBox.x + cardBox.width + 8 <= listBox.x, "The empty map card overlaps the list button.");
+    assert(cardBox && listBox && cardBox.x + cardBox.width + 8 <= listBox.x && cardBox.height <= 68,
+      "The empty map hint is too large or overlaps the list button.");
+    await page.waitForFunction(() => document.elementFromPoint(innerWidth / 2, innerHeight / 2)
+      ?.matches("canvas.maplibregl-canvas"));
+    assert(await invite.getByRole("button").count() === 1, "The hint should only contain a dismiss button.");
+    await shot(page, "discover-empty-map-hint-390.png");
     await invite.getByRole("button", { name: "Dismiss event suggestion" }).click();
     await invite.waitFor({ state: "hidden" });
     await list.click();
@@ -1366,7 +1371,7 @@ async function run() {
     assert(await page.getByTestId("discover-tour").count() === 0, "The tour showed again after Skip.");
 
     await assertEscapeSkips(browser);
-    await assertDismissibleMapInvite(browser);
+    await assertDismissibleMapHint(browser);
     await assertSimpleIncidentCreate(browser);
     await assertCompactWelcome(browser);
     await assertEstonianFilters(browser);

@@ -275,19 +275,6 @@ export default function DiscoverScreen() {
     tour: tourActive, kind: discoverKind, filtered, count: items.length,
     events: activeQuery.status, incidents: incidentsQuery.status,
   });
-  const createInvite = (dismissible: boolean) => (
-    <View style={styles.emptyInvite} testID={dismissible ? "map-empty-invite" : undefined}>
-      <View style={styles.emptyInviteHeading}>
-        <Text accessibilityRole="header" style={[styles.listHeading, styles.emptyInviteTitle]}>{t("discover.emptyTitle")}</Text>
-        {dismissible ? <Pressable accessibilityRole="button" accessibilityLabel={t("discover.dismissEmptyInvite")}
-          onPress={() => setEmptyInviteDismissed(true)} style={styles.emptyInviteClose}>
-          <Ionicons name="close" size={22} color={theme.ink} />
-        </Pressable> : null}
-      </View>
-      <Text style={styles.muted}>{t("discover.emptyInvite")}</Text>
-      <GradientButton label={t("discover.createEvent")} onPress={() => router.push({ pathname: "/events/create", params: { type: "event" } })} />
-    </View>
-  );
   const wideList = wide && showList && !tour;
   const popupOpen = useSyncExternalStore(popupPresence.subscribe, popupPresence.getSnapshot, () => false);
   const hideWideToolbar = Platform.OS === "web" && !phone && Boolean(
@@ -661,10 +648,17 @@ export default function DiscoverScreen() {
               else router.push({ pathname: "/events/[id]", params: { id: selectedItem.value.id } });
             }} /> : null}
             {showMap && !hideFloatingControls && !createOptionsOpen && !searchFocused && emptyState === "invite" && !emptyInviteDismissed ? (
-              <View pointerEvents="box-none" style={[styles.mapEmptyInvite, phone && {
+              <View pointerEvents="box-none" testID="map-empty-hint" style={[styles.mapEmptyHint, {
                 left: safeEdge(12, insets.left, "left"),
-                right: safeEdge(controlEdge + phoneStack.size + 12, insets.right, "right"),
-              }]} {...discoverChromeProps()}>{createInvite(true)}</View>
+                bottom: frame.locateBottom,
+                maxWidth: Math.min(290, width - insets.left - insets.right - controlEdge - phoneStack.size - 24),
+              }]} {...discoverChromeProps()}>
+                <Text pointerEvents="none" style={styles.mapEmptyHintText}>{t("discover.emptyMapHint")}</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel={t("discover.dismissEmptyInvite")}
+                  onPress={() => setEmptyInviteDismissed(true)} style={styles.emptyInviteClose}>
+                  <Ionicons name="close" size={18} color={theme.muted} />
+                </Pressable>
+              </View>
             ) : null}
             {!phone && !hideFloatingControls ? <View style={[styles.locationControl, { right: frame.locateRight, bottom: frame.locateBottom, maxWidth: Math.max(160, width - 28 - insets.left - insets.right) }]}>
               {locationDenied ? <Text accessibilityLiveRegion="polite" style={styles.locationMessage}>{t("discover.locationDenied")}</Text> : null}
@@ -697,7 +691,13 @@ export default function DiscoverScreen() {
                 </View>
               ) : emptyState === "loading" ? (
                 <View style={styles.message}><ActivityIndicator /><Text style={styles.muted}>{t("discover.loading")}</Text></View>
-              ) : emptyState === "invite" ? createInvite(false) : emptyState === "incidentsEmpty" || emptyState === "noMatches" ? (
+              ) : emptyState === "invite" ? (
+                <View style={styles.emptyInvite}>
+                  <Text accessibilityRole="header" style={styles.listHeading}>{t("discover.emptyTitle")}</Text>
+                  <Text style={styles.muted}>{t("discover.emptyInvite")}</Text>
+                  <GradientButton label={t("discover.createEvent")} onPress={() => router.push({ pathname: "/events/create", params: { type: "event" } })} />
+                </View>
+              ) : emptyState === "incidentsEmpty" || emptyState === "noMatches" ? (
                 <Text style={styles.muted}>{t(emptyState === "incidentsEmpty" ? "incidents.empty" : "discover.noMatches")}</Text>
               ) : (
                 <ScrollView contentContainerStyle={[styles.listContent, phone && styles.listContentPhone]}>
@@ -930,9 +930,8 @@ function createStyles(theme: Palette) {
   screen: { flex: 1, backgroundColor: "transparent" },
   body: { flex: 1, flexDirection: "row" },
   mapPane: { flex: 1 },
-  mapEmptyInvite: { position: "absolute", top: "24%", left: 16, right: 16, alignItems: "center" },
-  emptyInviteHeading: { flexDirection: "row", alignItems: "center", gap: 4 },
-  emptyInviteTitle: { flex: 1 },
+  mapEmptyHint: { position: "absolute", flexDirection: "row", alignItems: "center", paddingLeft: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.line },
+  mapEmptyHintText: { flexShrink: 1, paddingVertical: 6, color: theme.muted, fontSize: 14, lineHeight: 20 },
   emptyInviteClose: { width: 44, height: 44, justifyContent: "center", alignItems: "center" },
   emptyInvite: { alignSelf: "center", width: "100%", maxWidth: 340, backgroundColor: theme.surface, borderRadius: 16, padding: 14, gap: 8, ...theme.shadow },
   mapLoading: { flex: 1, alignItems: "center", justifyContent: "center" },
