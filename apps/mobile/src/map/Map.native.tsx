@@ -1,3 +1,4 @@
+import { tourPreviewColors } from "@/tour/tourPreviewColors";
 import { createMapPressGate } from "./mapPressGate";
 import { Camera, Map as NativeMap, Marker, type CameraRef, type MapRef } from "@maplibre/maplibre-react-native";
 import { AccessibilityInfo, Animated, StyleSheet, Text, View } from "react-native";
@@ -55,7 +56,8 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
   );
   useEffect(() => {
     const feature = features.find((item) => !isClusterFeature(item));
-    const [longitude, latitude] = feature?.geometry.coordinates ?? [];
+    const highlighted = markers.find((marker) => marker.tourHighlight)?.coordinate;
+    const [longitude, latitude] = highlighted ? [highlighted.longitude, highlighted.latitude] : feature?.geometry.coordinates ?? [];
     if (longitude == null || latitude == null || !mapRef.current) {
       onPinPointRef.current?.(null);
       return;
@@ -63,7 +65,7 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
     void mapRef.current.project([longitude, latitude]).then(([x, y]) => {
       onPinPointRef.current?.({ x, y });
     }).catch(() => onPinPointRef.current?.(null));
-  }, [features]);
+  }, [features, markers]);
   useEffect(() => {
     if (!focus) return;
     let cancelled = false;
@@ -221,7 +223,7 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
 function PointMarker({ marker, longitude, latitude, onPress }: { marker: MapMarker; longitude: number; latitude: number; onPress: () => void }) {
   return (
     <Marker key={marker.id} id={marker.id} lngLat={[longitude, latitude]} anchor="bottom" onPress={onPress}>
-              <NativeMarker title={marker.title} mainTag={marker.mainTag} tagLabel={marker.tagLabel} happeningNow={marker.happeningNow} tourPulse={marker.tourPulse} kind={marker.kind} verifiedLabel={marker.verifiedLabel} />
+              <NativeMarker title={marker.title} mainTag={marker.mainTag} tagLabel={marker.tagLabel} happeningNow={marker.happeningNow} tourMarker={marker.tourMarker} tourPulse={marker.tourPulse} tourHighlight={marker.tourHighlight} kind={marker.kind} verifiedLabel={marker.verifiedLabel} />
     </Marker>
   );
 }
@@ -237,7 +239,7 @@ const styles = StyleSheet.create({
   clusterText: { fontSize: 14, fontWeight: "800" },
 });
 
-function NativeMarker({ title, mainTag, tagLabel, happeningNow, tourPulse, kind, verifiedLabel }: { title: string; mainTag?: string | null; tagLabel?: string | null; happeningNow?: boolean; tourPulse?: boolean; kind?: "event" | "incident"; verifiedLabel?: string }) {
+function NativeMarker({ title, mainTag, tagLabel, happeningNow, tourMarker, tourPulse, tourHighlight, kind, verifiedLabel }: { title: string; mainTag?: string | null; tagLabel?: string | null; happeningNow?: boolean; tourMarker?: boolean; tourPulse?: boolean; tourHighlight?: boolean; kind?: "event" | "incident"; verifiedLabel?: string }) {
   const [progress] = useState(() => new Animated.Value(0));
   const [reduceMotion, setReduceMotion] = useState(false);
   useEffect(() => {
@@ -249,21 +251,30 @@ function NativeMarker({ title, mainTag, tagLabel, happeningNow, tourPulse, kind,
   const aura = liveAuraMode(happeningNow || (tourPulse && !reduceMotion), reduceMotion);
   useEffect(() => {
     if (aura !== "pulse") { progress.stopAnimation(); progress.setValue(0); return; }
-    const animation = Animated.loop(Animated.sequence([
-      Animated.timing(progress, { toValue: 1, duration: 850, useNativeDriver: true }),
-      Animated.timing(progress, { toValue: 0, duration: 850, useNativeDriver: true }),
-    ]), { iterations: tourPulse ? 3 : -1 });
+    const animation = tourHighlight
+      ? Animated.timing(progress, { toValue: 1, duration: 1500, useNativeDriver: true })
+      : Animated.loop(Animated.sequence([
+        Animated.timing(progress, { toValue: 1, duration: 850, useNativeDriver: true }),
+        Animated.timing(progress, { toValue: 0, duration: 850, useNativeDriver: true }),
+      ]), { iterations: tourPulse ? 3 : -1 });
+    progress.setValue(0);
     animation.start();
     return () => animation.stop();
-  }, [aura, progress, tourPulse]);
+  }, [aura, progress, tourPulse, tourHighlight]);
   const scale = progress.interpolate({ inputRange: [0, 1], outputRange: [1, 1.75] });
-  const opacity = progress.interpolate({ inputRange: [0, 1], outputRange: [0.4, 0] });
+  const opacity = tourHighlight
+    ? progress.interpolate({ inputRange: [0, 0.42, 0.48, 0.9, 1], outputRange: [0, 0, 0.55, 0, 0] })
+    : progress.interpolate({ inputRange: [0, 1], outputRange: [0.4, 0] });
+  const pinScale = progress.interpolate({ inputRange: [0, 0.55, 1], outputRange: [1, 1.14, 1] });
   return (
     <View accessible accessibilityLabel={`${title}${tagLabel || mainTag ? `, ${tagLabel || mainTag}` : ""}${happeningNow ? ", happening now" : ""}${verifiedLabel ? `, ${verifiedLabel}` : ""}`} style={styles.markerContainer}>
-      {aura !== "none" ? <Animated.View style={[styles.aura, tourPulse && { backgroundColor: EVENT_MARKER_COLOR }, aura === "static" ? styles.staticAura : { transform: [{ scale }], opacity }]} /> : null}
-      <View style={[styles.marker, { backgroundColor: kind === "incident" ? INCIDENT_MARKER_COLOR : EVENT_MARKER_COLOR }]}>
+      {aura !== "none" ? <Animated.View style={[styles.aura, tourPulse && { backgroundColor: tourMarker ? tourPreviewColors.coral : EVENT_MARKER_COLOR }, aura === "static" ? styles.staticAura : { transform: [{ scale }], opacity }]} /> : null}
+      <Animated.View style={[styles.marker, {
+        backgroundColor: tourMarker ? tourPreviewColors.coral : kind === "incident" ? INCIDENT_MARKER_COLOR : EVENT_MARKER_COLOR,
+        transform: [{ rotate: "45deg" }, { scale: tourHighlight && !reduceMotion ? pinScale : 1 }],
+      }]}>
         <View style={styles.markerDot} />
-      </View>
+      </Animated.View>
       {verifiedLabel && <Text style={{ position: "absolute", top: 0, right: 2, width: 16, height: 16, borderRadius: 8,
         textAlign: "center", fontSize: 14, lineHeight: 16, fontWeight: "700", backgroundColor: "#fff", color: "#16455d" }}>✓</Text>}
     </View>

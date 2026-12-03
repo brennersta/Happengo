@@ -50,6 +50,5 @@ export function tourPresentation(step: TourPresentationStep | null) {
     filterOpen: step === "apply",
     previewOpen: step === "preview",
     detailsOpen: step === "details",
-    createOpen: step === "when",
   };
 }

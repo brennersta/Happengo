@@ -14,6 +14,8 @@ export type MapMarker = {
   tagLabel?: string | null;
   happeningNow?: boolean;
   tourPulse?: boolean;
+  tourMarker?: boolean;
+  tourHighlight?: boolean;
   verifiedLabel?: string;
   kind?: "event" | "incident";
   incidentCategory?: "fire" | "traffic_collision" | "other";

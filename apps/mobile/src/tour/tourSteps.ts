@@ -22,7 +22,7 @@ export const tourTargets = {
   search: "search",
   filters: "filters",
   create: "create",
-  when: "when",
+  when: "map",
   finish: "map",
 } as const;
 

@@ -42,8 +42,8 @@ import { EventCoverImage } from "@/events/EventCoverImage";
 import { useAnchorRef, useTourAnchor } from "@/tour/tourAnchors";
 import { tourSession } from "@/tour/tourSession";
 import { exampleEvent, tourEventSet, tourFilters, tourPresentation } from "@/tour/tourDemo";
-import { TourCreatePreview } from "@/tour/TourCreatePreview";
 import { TourEventDetails } from "@/tour/TourEventDetails";
+import { TourMarkerPreview } from "@/tour/TourMarkerPreview";
 
 const initialBounds: MapBounds = {
   southWest: { longitude: TALLINN.longitude - 0.05, latitude: TALLINN.latitude - 0.03 },
@@ -91,7 +91,6 @@ export default function DiscoverScreen() {
   const tourActive = useSyncExternalStore(tourSession.subscribe, tourSession.isActive, () => false);
   const tourStep = useSyncExternalStore(tourSession.subscribe, tourSession.getStep, () => null);
   const tour = tourPresentation(tourStep);
-  const [exampleLabelWidth, setExampleLabelWidth] = useState(0);
   const pinPoint = useSyncExternalStore(discoverMapStore.subscribe, () => discoverMapStore.getSnapshot().pinPoint, () => null);
   const lastView = useRef<(SavedMapView & { orientation?: Pick<MapCamera, "bearing" | "pitch"> }) | null>(null);
   const mapAnchor = useAnchorRef();
@@ -195,7 +194,7 @@ export default function DiscoverScreen() {
   const [tourData, setTourData] = useState<ReturnType<typeof tourEventSet> | null>(null);
   if (tourActive && !tourData) {
     const example = {
-      ...exampleEvent(center, now, t("tour.exampleTitle"), t("tour.examplePlace")),
+      ...exampleEvent(TALLINN, now, t("tour.exampleTitle"), t("tour.examplePlace")),
       description: t("tour.exampleDescription"),
       tags: ["Nightlife", "Music"] satisfies MapEvent["tags"],
     };
@@ -231,25 +230,28 @@ export default function DiscoverScreen() {
     ? item.value.id === selectedMarkerId
     : `incident:${item.value.id}` === selectedMarkerId) ?? null : null;
   const countSource = viewportQuery.data?.items ?? [];
-  const showExtraPins = tourStep === "finish" || tourStep === "filters" || (tourStep === "apply" && !tourCategoryActive);
+  const markerLesson = tourStep === "pins" || tourStep === "preview";
+  const showExtraPins = markerLesson || tourStep === "finish" || tourStep === "filters" || (tourStep === "apply" && !tourCategoryActive);
   const tourMapEvents = showExtraPins && tourEvent ? [
     tourEvent,
     ...[-1, 1].map((side) => ({
       ...tourEvent, id: `tour-example-${side}`,
-      latitude: tourEvent.latitude + side * (bounds.northEast.latitude - bounds.southWest.latitude) / 8,
-      longitude: tourEvent.longitude + side * (bounds.northEast.longitude - bounds.southWest.longitude) / 4,
+      latitude: tourEvent.latitude - (side < 0 ? 0.006 : 0.004),
+      longitude: tourEvent.longitude + side * 0.009,
       tags: [side === 1 ? "Food" as const : "Sports" as const],
     })),
   ] : tourEvents;
   const mapEvents = tourActive ? tourMapEvents : mapQuery.data?.items ?? [];
   const markers: MapMarker[] = mapEvents.map((event) => ({
     id: event.id,
-    title: event.title,
+    title: markerLesson && event.id === tourEvent?.id ? t("tour.previewEventName") : event.title,
     coordinate: { longitude: event.longitude, latitude: event.latitude },
     mainTag: event.tags[0] ?? null,
     tagLabel: event.tags[0] ? t(`tags.${event.tags[0]}`) : null,
     happeningNow: isHappeningNow(event.startAt, event.endAt, new Date(now)),
-    tourPulse: tourStep === "finish",
+    tourPulse: tourStep === "finish" || tourStep === "pins",
+    tourMarker: markerLesson,
+    tourHighlight: markerLesson && event.id === tourEvent?.id,
     verifiedLabel: event.hostVerification ? t("publicProfile.verified", { label: event.hostVerification.label }) : undefined,
   }));
   const incidentMarkers: MapMarker[] = (incidentsQuery.data ?? []).filter((incident) => incident.isActive).map((incident) => ({
@@ -267,23 +269,10 @@ export default function DiscoverScreen() {
     tour: tourActive, kind: discoverKind, filtered, count: items.length,
     events: activeQuery.status, incidents: incidentsQuery.status,
   });
-  const createInvite = (dismissible: boolean) => (
-    <View style={styles.emptyInvite} testID={dismissible ? "map-empty-invite" : undefined}>
-      <View style={styles.emptyInviteHeading}>
-        <Text accessibilityRole="header" style={[styles.listHeading, styles.emptyInviteTitle]}>{t("discover.emptyTitle")}</Text>
-        {dismissible ? <Pressable accessibilityRole="button" accessibilityLabel={t("discover.dismissEmptyInvite")}
-          onPress={() => setEmptyInviteDismissed(true)} style={styles.emptyInviteClose}>
-          <Ionicons name="close" size={22} color={theme.ink} />
-        </Pressable> : null}
-      </View>
-      <Text style={styles.muted}>{t("discover.emptyInvite")}</Text>
-      <GradientButton label={t("discover.createEvent")} onPress={() => router.push({ pathname: "/events/create", params: { type: "event" } })} />
-    </View>
-  );
   const wideList = wide && showList && !tour;
   const popupOpen = useSyncExternalStore(popupPresence.subscribe, popupPresence.getSnapshot, () => false);
   const hideWideToolbar = Platform.OS === "web" && !phone && Boolean(
-    tour ? tour.detailsOpen || tour.createOpen : popupOpen && showMap,
+    tour ? tour.detailsOpen : popupOpen && showMap,
   );
   const shownDrawer = tour ? tour.filterOpen : filtersOpen;
   const previewOpen = !tour && showMap && Boolean(selectedItem && selectedMarkerPosition);
@@ -304,9 +293,8 @@ export default function DiscoverScreen() {
   const phoneStack = phoneMapChrome(phone && showMap && Platform.OS === "web");
   const markerKey = markerSignature(visibleMarkers);
   useEffect(() => {
-    if (!tourStep || !["pins", "finish"].includes(tourStep) || !lastView.current) return;
-    const saved = lastView.current;
-    discoverMapStore.set({ focus: { ...saved.center, ...saved.orientation, zoom: saved.zoom, duration: 0, key: Date.now() } });
+    if (!tourStep || !["pins", "preview", "details", "filters", "finish"].includes(tourStep)) return;
+    discoverMapStore.set({ focus: { ...TALLINN, bearing: 0, pitch: 0, zoom: 13, duration: 0, key: Date.now() } });
   }, [tourStep]);
 
   useEffect(() => {
@@ -638,24 +626,29 @@ export default function DiscoverScreen() {
             setMapSize((current) => current.width === nextWidth && current.height === nextHeight ? current : { width: nextWidth, height: nextHeight });
           }}>
             {initialView ? null : <View style={styles.mapLoading}><ActivityIndicator /></View>}
-            {tourStep === "pins" && tourData?.isExample && pinPoint ? (
-              <Text pointerEvents="none" testID="tour-example-label"
-                onLayout={({ nativeEvent }) => setExampleLabelWidth(nativeEvent.layout.width)}
-                style={[styles.tourExampleLabel, { left: pinPoint.x - exampleLabelWidth / 2, top: pinPoint.y - 49, opacity: exampleLabelWidth ? 1 : 0 }]}>
-                {t("tour.example")}
-              </Text>
-            ) : null}
-            {tour?.previewOpen && tourEvent && pinPoint ? <MapMarkerPreview item={{ kind: "event", value: tourEvent }} now={now} position={pinPoint} mapSize={mapSize} topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={locateControlBottom + insets.bottom} onClose={() => {}} onOpen={() => {}} animateEntry={!reduceMotion} exampleLabel={t("tour.example")} /> : null}
+            {tour?.previewOpen && pinPoint ? <TourMarkerPreview pin={pinPoint} mapSize={mapSize}
+              topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={locateControlBottom + insets.bottom} /> : null}
             {!tour && selectedItem && selectedMarkerPosition ? <MapMarkerPreview item={selectedItem} now={now} onExpired={() => void activeQuery.refetch()} position={selectedMarkerPosition} mapSize={mapSize} topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={8 + insets.bottom} onClose={clearSelectedMarker} onOpen={() => {
               clearSelectedMarker();
               if (selectedItem.kind === "incident") router.push({ pathname: "/incidents/[id]" as never, params: { id: selectedItem.value.id } });
               else router.push({ pathname: "/events/[id]", params: { id: selectedItem.value.id } });
             }} /> : null}
             {showMap && !hideFloatingControls && !createOptionsOpen && !searchFocused && emptyState === "invite" && !emptyInviteDismissed ? (
-              <View pointerEvents="box-none" style={[styles.mapEmptyInvite, phone && {
+              <View pointerEvents="box-none" testID="map-empty-hint" style={[styles.mapEmptyHint, {
                 left: safeEdge(12, insets.left, "left"),
-                right: safeEdge(controlEdge + phoneStack.size + 12, insets.right, "right"),
-              }]} {...discoverChromeProps()}>{createInvite(true)}</View>
+                ...(phone ? { top: phoneHeaderHeight + 8 } : { bottom: frame.locateBottom }),
+                maxWidth: Math.min(290, width - insets.left - insets.right - controlEdge - phoneStack.size - 24),
+              }]} {...discoverChromeProps()}>
+                <Text pointerEvents="none" style={styles.mapEmptyHintText}>{t("discover.emptyMapHint")}</Text>
+                <Pressable accessibilityRole="link" style={styles.hintCreate}
+                  onPress={() => router.push({ pathname: "/events/create", params: { type: "event" } })}>
+                  <Text style={styles.hintCreateText}>{t("discover.emptyMapCreate")}</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" accessibilityLabel={t("discover.dismissEmptyInvite")}
+                  onPress={() => setEmptyInviteDismissed(true)} style={styles.emptyInviteClose}>
+                  <Ionicons name="close" size={18} color={theme.muted} />
+                </Pressable>
+              </View>
             ) : null}
             {!phone && !hideFloatingControls ? <View pointerEvents="box-none" {...discoverChromeProps()} style={[styles.locationControl, { right: frame.locateRight, bottom: frame.locateBottom, maxWidth: Math.max(160, width - 28 - insets.left - insets.right) }]}>
               {locating || locationDenied ? <Text accessibilityLiveRegion="polite" aria-live="polite" style={styles.locationMessage}>{t(locating ? "discover.locating" : "discover.locationDenied")}</Text> : null}
@@ -688,7 +681,13 @@ export default function DiscoverScreen() {
                 </View>
               ) : emptyState === "loading" ? (
                 <View style={styles.message}><ActivityIndicator /><Text style={styles.muted}>{t("discover.loading")}</Text></View>
-              ) : emptyState === "invite" ? createInvite(false) : emptyState === "incidentsEmpty" || emptyState === "noMatches" ? (
+              ) : emptyState === "invite" ? (
+                <View style={styles.emptyInvite}>
+                  <Text accessibilityRole="header" style={styles.listHeading}>{t("discover.emptyTitle")}</Text>
+                  <Text style={styles.muted}>{t("discover.emptyInvite")}</Text>
+                  <GradientButton label={t("discover.createEvent")} onPress={() => router.push({ pathname: "/events/create", params: { type: "event" } })} />
+                </View>
+              ) : emptyState === "incidentsEmpty" || emptyState === "noMatches" ? (
                 <Text style={styles.muted}>{t(emptyState === "incidentsEmpty" ? "incidents.empty" : "discover.noMatches")}</Text>
               ) : (
                 <ScrollView contentContainerStyle={[styles.listContent, phone && styles.listContentPhone]}>
@@ -730,7 +729,6 @@ export default function DiscoverScreen() {
           }}
         />
       ) : null}
-      {tour?.createOpen ? <TourCreatePreview /> : null}
       {tour?.detailsOpen && tourEvent ? <TourEventDetails event={tourEvent} /> : null}
     </View>
   );
@@ -918,13 +916,13 @@ function FilterDrawer({
 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
-    tourExampleLabel: { position: "absolute", textAlign: "center", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5, backgroundColor: theme.surface, color: theme.ink, fontSize: 14, lineHeight: 20, fontWeight: "700" },
   screen: { flex: 1, backgroundColor: "transparent" },
   body: { flex: 1, flexDirection: "row" },
   mapPane: { flex: 1 },
-  mapEmptyInvite: { position: "absolute", top: "24%", left: 16, right: 16, alignItems: "center" },
-  emptyInviteHeading: { flexDirection: "row", alignItems: "center", gap: 4 },
-  emptyInviteTitle: { flex: 1 },
+  mapEmptyHint: { position: "absolute", flexDirection: "row", alignItems: "center", paddingLeft: 12, borderRadius: 12, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.line },
+  mapEmptyHintText: { flexShrink: 1, paddingVertical: 6, color: theme.muted, fontSize: 14, lineHeight: 20 },
+  hintCreate: { minHeight: 44, justifyContent: "center", paddingHorizontal: 4 },
+  hintCreateText: { color: theme.primaryText, fontSize: 14, lineHeight: 20, fontWeight: "700" },
   emptyInviteClose: { width: 44, height: 44, justifyContent: "center", alignItems: "center" },
   emptyInvite: { alignSelf: "center", width: "100%", maxWidth: 340, backgroundColor: theme.surface, borderRadius: 16, padding: 14, gap: 8, ...theme.shadow },
   mapLoading: { flex: 1, alignItems: "center", justifyContent: "center" },

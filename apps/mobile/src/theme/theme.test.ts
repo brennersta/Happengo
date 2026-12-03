@@ -1,8 +1,8 @@
 import { contrastRatio } from "./contrast";
 import { darkPalette, lightPalette, theme } from "./theme";
 
-test("brand tokens use the Happengo coral and navy", () => {
-  expect(theme.primary).toBe("#FF6B4A");
+test("brand tokens use the Happengo orange and navy", () => {
+  expect(theme.primary).toBe("#FF7628");
   expect(theme.navy).toBe("#14213D");
   expect(theme.brand).toBe(theme.primary);
   expect(theme.brandInk).toBe(theme.navy);
@@ -13,7 +13,7 @@ test("brand tokens use the Happengo coral and navy", () => {
 });
 
 test("text, links, and button labels meet WCAG AA", () => {
-  // Bright coral is a fill. It is below 4.5:1 and below 3:1 on white, so it is not used for text or for a lone icon on white.
+  // Bright orange is a fill. It is below 4.5:1 and below 3:1 on white, so it is not used for text or for a lone icon on white.
   expect(contrastRatio(lightPalette.primary, "#FFFFFF")).toBeLessThan(3);
   expect(contrastRatio(lightPalette.primaryText, "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
   expect(contrastRatio(lightPalette.primaryText, lightPalette.page)).toBeGreaterThanOrEqual(4.5);

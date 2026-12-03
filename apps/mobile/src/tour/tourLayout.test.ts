@@ -73,7 +73,7 @@ test("tour steps stay in range on Discover only", () => {
   expect(tourStepCount()).toBe(10);
   expect(tourStep(0)).toMatchObject({ id: "welcome", target: "map", index: 0 });
   expect(tourStep(2)).toMatchObject({ id: "pins", target: "pin" });
-  expect(tourStep(8)).toMatchObject({ id: "when", target: "when" });
+  expect(tourStep(8)).toMatchObject({ id: "when", target: "map" });
   expect(tourStep(9)).toMatchObject({ id: "finish", target: "map" });
   expect(clampTourStep(-3)).toBe(0);
   expect(clampTourStep(40)).toBe(9);

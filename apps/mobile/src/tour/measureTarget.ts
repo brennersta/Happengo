@@ -25,6 +25,8 @@ export async function measureTourTarget(target: TourTarget): Promise<Box | null>
 async function measurePin(): Promise<Box | null> {
   const map = (await measureTourAnchor("map")) ?? boxFromTestId("map");
   if (typeof document !== "undefined") {
+    const highlighted = document.querySelector("[data-tour-highlight]");
+    if (highlighted) return domBox(highlighted);
     const markers = readDomMarkers(document);
     if (markers.length > 0) return choosePinBox(markers, map);
   }

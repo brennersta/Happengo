@@ -7,7 +7,7 @@ export const EVENT_TAG_COLORS: Record<EventTag, string> = {
 };
 
 /** Event pins and event-only cluster bubbles. */
-export const EVENT_MARKER_COLOR = "#FF6B4A";
+export const EVENT_MARKER_COLOR = "#FF7628";
 export const CLUSTER_MARKER_COLOR = EVENT_MARKER_COLOR;
 export const MIXED_CLUSTER_COLOR = "#14213D";
 export const NEUTRAL_MARKER_COLOR = EVENT_MARKER_COLOR;
