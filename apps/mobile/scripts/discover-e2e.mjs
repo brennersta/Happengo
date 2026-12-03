@@ -470,9 +470,8 @@ async function captureCompactDiscover(browser) {
       await tour.waitFor({ timeout: 45_000 });
       await next.click();
       await next.click();
-      const label = page.getByTestId("tour-example-label");
-      assert(await label.textContent() === (pt ? "Exemplo" : "Example"), "Wrong example label.");
-      await assertTextFits(label);
+      await page.locator(".maplibregl-marker[data-tour-highlight]").waitFor();
+      assert(await page.getByTestId("tour-example-label").count() === 0, "Sample labels should not cover the pins.");
       await shot(page, `tour-pins-${width}-${locale}.png`);
       await page.keyboard.press("Escape");
       await tour.waitFor({ state: "hidden" });
