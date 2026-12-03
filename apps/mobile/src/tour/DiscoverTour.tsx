@@ -234,8 +234,8 @@ export function DiscoverTour() {
   const placement = hole
     ? placeBubble({ hole, screen: { width, height }, bubble: { width: bubbleWidth, height: bubbleHeight }, safe })
     : { x: safe.left, y: Math.max(safe.top, height / 2 - bubbleHeight / 2) };
-  const besideTiming = Platform.OS === "web" && width >= 1000 && height <= 820 && step.id === "when";
-  const sideAvoid = besidePanel && target?.index === index ? target.avoid : besideTiming ? hole : null;
+  const besideCard = Platform.OS === "web" && width >= 1000 && height <= 820 && (step.id === "when" || step.id === "details");
+  const sideAvoid = besidePanel && target?.index === index ? target.avoid : besideCard ? hole : null;
   const beside = hole && sideAvoid
     ? placeBubbleBeside({ hole, avoid: sideAvoid, screen: { width, height }, bubble: { width: bubbleWidth, height: bubbleHeight }, safe })
     : null;

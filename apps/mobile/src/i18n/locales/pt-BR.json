@@ -558,7 +558,7 @@
     "gesture": "Mova o mapa com um dedo e use dois dedos para aproximar ou afastar e explorar cada detalhe.",
     "pins": "Cada marcador representa um evento que acontece perto de você. Toque neste marcador para descobrir mais detalhes!",
     "preview": "Ao tocar em um marcador, aparece um cartão com um resumo do evento, incluindo o que vai acontecer, quando e onde.",
-    "details": "Toque no cartão de prévia para abrir a página completa do evento. Lá você encontra a descrição, data, horário, endereço e outras informações importantes.",
+    "details": "Esta é a página completa do evento. Aqui você vê a descrição, a data, o horário, o endereço e quem vai participar.",
     "search": "Use a lupa para buscar um bairro, uma rua ou uma cidade. O mapa vai até o local escolhido e mostra os eventos daquela região.",
     "filters": "Use os filtros para selecionar as categorias de eventos que deseja encontrar e personalize sua experiência.",
     "create": "Tem um programa para compartilhar? Toque em Criar e descubra como publicar um evento em poucos passos. Pode ser uma partida de futebol, uma roda de violão, um bazar ou até um happy hour com a galera!",
