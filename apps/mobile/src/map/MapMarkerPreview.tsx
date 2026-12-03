@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { VerificationBadge } from "@/profiles/ProfileIdentity";
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useState } from "react";
+import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
 import type { DiscoverItem } from "@/incidents/discoverItems";
@@ -17,7 +17,7 @@ import { previewPlacement } from "./previewPlacement";
 import type { MapPoint } from "./types";
 import { useAnchorRef, useTourAnchor } from "@/tour/tourAnchors";
 
-export function MapMarkerPreview({ item, now, position, mapSize, topInset, bottomInset, onClose, onOpen, onExpired }: {
+export function MapMarkerPreview({ item, now, position, mapSize, topInset, bottomInset, onClose, onOpen, onExpired, animateEntry = false }: {
   item: DiscoverItem;
   now: number;
   position: MapPoint;
@@ -27,10 +27,18 @@ export function MapMarkerPreview({ item, now, position, mapSize, topInset, botto
   onClose: () => void;
   onOpen: () => void;
   onExpired?: () => void;
+  animateEntry?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const [entry] = useState(() => new Animated.Value(animateEntry ? 28 : 0));
+  useEffect(() => {
+    if (!animateEntry) { entry.setValue(0); return; }
+    const animation = Animated.timing(entry, { toValue: 0, duration: 260, useNativeDriver: Platform.OS !== "web" });
+    animation.start();
+    return () => animation.stop();
+  }, [animateEntry, entry]);
   const [cardHeight, setCardHeight] = useState(0);
   const cardRef = useAnchorRef();
   useTourAnchor("preview", cardRef);
@@ -49,6 +57,7 @@ export function MapMarkerPreview({ item, now, position, mapSize, topInset, botto
         const nextHeight = event.nativeEvent.layout.height;
         setCardHeight((current) => current === nextHeight ? current : nextHeight);
       }} style={[styles.card, !isEvent && styles.incidentCard, placement]}>
+        <Animated.View style={{ flexShrink: 1, transform: [{ translateY: entry }] }}>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
           {isEvent ? <View testID="event-preview-cover" style={styles.cover}><EventCoverImage uri={item.value.coverPhotoUrl} tag={item.value.tags[0]} onExpired={onExpired} />
             {item.value.photoCount > 1 ? <Text style={styles.morePhotos}>+{item.value.photoCount - 1}</Text> : null}
@@ -85,6 +94,7 @@ export function MapMarkerPreview({ item, now, position, mapSize, topInset, botto
           )}
           <GradientButton label={t(isEvent ? "discover.viewEvent" : "incidents.viewIncident")} onPress={onOpen} />
         </ScrollView>
+        </Animated.View>
       </View>
     </View>
   );
