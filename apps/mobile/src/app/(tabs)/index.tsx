@@ -834,9 +834,9 @@ function FilterDrawer({
   useTourAnchor("apply", applyRef);
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   return (
-    <View pointerEvents="auto" style={[styles.drawerScrim, sheet && [styles.sheetScrim, { paddingBottom: safeEdge(guided ? guidedFilterFooterHeight : 0, insets.bottom, "bottom") }]]} {...discoverChromeProps()}>
+    <View pointerEvents="auto" style={[styles.drawerScrim, sheet && [styles.sheetScrim, { paddingBottom: safeEdge(guided ? guidedFilterFooterHeight + 16 : 0, insets.bottom, "bottom") }]]} {...discoverChromeProps()}>
       <Pressable accessibilityLabel={t("discover.closeFilters")} style={styles.scrim} onPress={onClose} />
-      <View ref={panelRef} collapsable={false} testID="filters-panel" accessibilityViewIsModal style={[styles.drawer, sheet && [styles.sheet, { height: height - insets.top - insets.bottom - (guided ? guidedFilterFooterHeight + 8 : 8) }]]}>
+      <View ref={panelRef} collapsable={false} testID="filters-panel" accessibilityViewIsModal style={[styles.drawer, sheet && [styles.sheet, { height: height - insets.top - insets.bottom - (guided ? guidedFilterFooterHeight + 24 : 8) }]]}>
         <GradientHeader>
           <View style={styles.drawerHeader}>
             <Text style={styles.drawerTitle}>{t("discover.filters")}</Text>
@@ -1018,7 +1018,7 @@ function createStyles(theme: Palette) {
   dot: { position: "absolute", top: 8, right: 8, width: 10, height: 10, borderRadius: 5, backgroundColor: theme.primary, borderWidth: 2, borderColor: theme.surface },
   listContentPhone: { paddingBottom: 280 },
   sheetScrim: { flexDirection: "column", justifyContent: "flex-end" },
-  sheet: { width: "100%", maxHeight: "92%", flexShrink: 1, minHeight: 0, borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: "hidden" },
+  sheet: { width: "100%", flexShrink: 1, minHeight: 0, borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: "hidden" },
   sheetScroll: { flex: 1, minHeight: 0 },
   sheetBody: { paddingBottom: 8 },
   sheetClose: { width: 44, height: 44 },

@@ -371,7 +371,7 @@ async function assertFilterSheet(page, pt, prefix) {
   const panel = page.getByTestId("filters-panel");
   await panel.waitFor();
   const box = await panel.boundingBox();
-  assert(box && box.height >= page.viewportSize().height * 0.5, "The phone filter sheet is too short.");
+  assert(box && box.height >= page.viewportSize().height * 0.9, "The phone filter sheet does not use the available height.");
   assert(await panel.getByRole("radiogroup", { name: pt ? "Idioma" : "Language" }).count() === 0, "Filters contain an app language picker.");
   assert(await page.locator("[data-tab-bar]").count() === 0, "The tab bar overlays the filter sheet.");
   const apply = panel.getByRole("button", { name: pt ? "Aplicar filtros" : "Apply Filters" });
