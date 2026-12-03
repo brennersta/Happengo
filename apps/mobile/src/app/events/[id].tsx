@@ -1,10 +1,11 @@
+import { shareOnWeb } from "@/events/shareOnWeb";
 import { EventExternalLink } from "@/events/EventExternalLink";
 import { EventViewCounts } from "@/events/EventViewCounts";
 import { useEventView } from "@/events/useEventView";
 import { ProfileAvatar, VerificationBadge } from "@/profiles/ProfileIdentity";
 import { demoRole } from "@/mocks/demoRole";
 import type { ReactNode } from "react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useScreenActive } from "@/navigation/useScreenActive";
@@ -48,7 +49,6 @@ export default function EventDetailScreen() {
   const { id, coverError, shareToken } = useLocalSearchParams<{ id: string; coverError?: string; shareToken?: string }>();
   const signedIn = useSignedIn().data === true;
   const { toast, showToast } = useToast();
-  const shareTokens = useRef(new Map<string, string>());
   const [sharing, setSharing] = useState(false);
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const isDemo = mocksEnabled() && demoRole() !== "signed-out";
@@ -66,6 +66,21 @@ export default function EventDetailScreen() {
     },
   });
   const event = eventQuery.data;
+  const webShareAvailable = Platform.OS === "web" && typeof navigator !== "undefined" && typeof navigator.share === "function";
+  const ownerLink = {
+    queryKey: ["owner-event-share-link", getSessionVersion(), id],
+    queryFn: async () => {
+      const { data } = await fetchClient.GET("/v1/events/{eventId}/share-link", {
+        params: { path: { eventId: id } },
+      });
+      if (!data?.shareToken) throw new Error("Share link unavailable");
+      return data.shareToken;
+    },
+    staleTime: Infinity,
+  };
+  const ownerShareToken = useQuery({ ...ownerLink, enabled: active && webShareAvailable &&
+    event?.isOwner === true && event.visibility === "unlisted", retry: false });
+
   useEventView(active && event?.id === id && !event.isOwner ? id : undefined, "page", shareToken);
   const suspension = useSuspension();
   const attendanceQuery = useQuery({
@@ -190,39 +205,32 @@ export default function EventDetailScreen() {
     if (!event || sharing) return;
     setSharing(true);
     const unlisted = event.visibility === "unlisted";
-    async function resolveUrl() {
-      if (!event) throw new Error("Missing event");
-      let token = shareToken;
-      if (unlisted && event.isOwner) {
-        const cacheKey = `${getSessionVersion()}:${id}`;
-        token = shareTokens.current.get(cacheKey);
-        if (!token) {
-          const { data } = await fetchClient.GET("/v1/events/{eventId}/share-link", {
-            params: { path: { eventId: id } },
-          });
-          if (!data?.shareToken) throw new Error("Share link unavailable");
-          token = data.shareToken;
-          shareTokens.current.set(cacheKey, token);
-        }
-      }
-      return eventShareUrl({
-        id, visibility: event.visibility, token,
-        override: process.env.EXPO_PUBLIC_WEB_URL,
-        webOrigin: Platform.OS === "web" ? window.location.origin : undefined,
-        basePath: process.env.EXPO_BASE_URL,
-      });
-    }
+    const buildUrl = (token?: string) => eventShareUrl({
+      id, visibility: event.visibility, token,
+      override: process.env.EXPO_PUBLIC_WEB_URL,
+      webOrigin: Platform.OS === "web" ? window.location.origin : undefined,
+      basePath: process.env.EXPO_BASE_URL,
+    });
+    const cachedToken = unlisted && event.isOwner ? ownerShareToken.data : shareToken;
+    const resolveUrl = async () => buildUrl(unlisted && event.isOwner && !cachedToken
+      ? await queryClient.fetchQuery(ownerLink)
+      : cachedToken);
     try {
       if (Platform.OS === "web") {
-        // Start the clipboard operation during the tap, before an owner token request resolves.
-        if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
-          await navigator.clipboard.write([new ClipboardItem({
-            "text/plain": resolveUrl().then((url) => new Blob([url], { type: "text/plain" })),
-          })]);
-        } else {
-          await navigator.clipboard.writeText(await resolveUrl());
-        }
-        showToast(t("eventDetail.shareCopied"), unlisted ? t("eventDetail.shareUnlisted") : undefined);
+        // Calling share synchronously preserves the browser's tap activation.
+        const data = !unlisted || cachedToken ? { title: event.title, url: buildUrl(cachedToken),
+          ...(unlisted ? { text: t("eventDetail.shareUnlisted") } : {}) } : null;
+        const outcome = await shareOnWeb(navigator, data, async () => {
+          if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+            await navigator.clipboard.write([new ClipboardItem({
+              "text/plain": resolveUrl().then((url) => new Blob([url], { type: "text/plain" })),
+            })]);
+          } else {
+            await navigator.clipboard.writeText(await resolveUrl());
+          }
+        });
+        if (outcome === "copied") showToast(t("eventDetail.shareCopied"), unlisted ? t("eventDetail.shareUnlisted") : undefined);
+        if (outcome === "shared" && unlisted) showToast(t("eventDetail.shareUnlisted"));
       } else {
         const url = await resolveUrl();
         await Share.share({ message: Platform.OS === "ios" && unlisted ? t("eventDetail.shareUnlisted") : url, url });
@@ -275,7 +283,7 @@ export default function EventDetailScreen() {
               <Text style={styles.title}>{event.title}</Text>
               <View style={styles.titleActions}>
                 {live && !sheet ? <Text style={styles.live}>{t("discover.happeningNow")}</Text> : null}
-                <Pressable accessibilityRole="button" accessibilityLabel={t("eventDetail.share")} disabled={sharing} onPress={() => void shareEvent()} style={styles.iconButton}>
+                <Pressable accessibilityRole="button" accessibilityLabel={t("eventDetail.share")} disabled={sharing || ownerShareToken.isFetching} onPress={() => void shareEvent()} style={styles.iconButton}>
                   <Ionicons name="share-outline" size={18} color={theme.ink} />
                 </Pressable>
               </View>
