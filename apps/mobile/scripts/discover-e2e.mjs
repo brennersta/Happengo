@@ -754,8 +754,12 @@ async function captureTour(browser, options) {
         await assertTextFits(page.getByTestId("tour-example-label"));
         await shot(page, `${options.prefix}-pins.png`);
       }
-      if (step === 3 && options.emptyViewport) {
-        await page.locator(".maplibregl-marker[aria-label^='Happy hour com a galera!']").waitFor();
+      if (step === 3) {
+        const highlighted = page.locator(".maplibregl-marker[data-tour-highlight]");
+        await highlighted.waitFor();
+        assert(await page.locator(".maplibregl-marker[aria-label^='Happy hour com a galera!']").count() >= 3,
+          "The marker lesson should show three sample pins.");
+        await highlighted.evaluate((pin) => Promise.all(pin.getAnimations({ subtree: true }).map((animation) => animation.finished)));
       }
       if (step === 4) {
         await page.getByTestId("tour-preview").getByText("Happy hour com a galera!", { exact: true }).waitFor();
@@ -814,7 +818,7 @@ async function captureTour(browser, options) {
     }
     assert(new URL(page.url()).pathname === "/", "Finishing the tour should leave the user on Discover.");
     await page.getByTestId("discover-tour").waitFor({ state: "hidden" });
-    await page.locator(".maplibregl-marker[aria-label^='Happy hour com a galera!']").waitFor({ state: "hidden" });
+    await page.locator(".maplibregl-marker[aria-label^='Happy hour com a galera!']").first().waitFor({ state: "hidden" });
     await page.getByRole("tab", { name: options.profile }).click();
     await page.getByRole("button", { name: options.replay }).waitFor();
     await delay(400);

@@ -242,7 +242,7 @@ export function DiscoverTour() {
   const position = beside ?? (showingFilterDemo && !besidePanel && hole && safe.top + bubbleHeight + 12 < hole.y
     ? { ...placement, y: safe.top }
     : placement);
-  const dim = showingFilterDemo
+  const dim = (showingFilterDemo || step.id === "pins")
     ? "rgba(0,0,0,0.36)"
     : theme.scheme === "dark" ? "rgba(0,0,0,0.78)" : "rgba(20,33,61,0.68)";
 
@@ -269,8 +269,8 @@ export function DiscoverTour() {
       ) : null}
       {hole ? <View pointerEvents="none" testID="tour-spotlight" style={[styles.ring, { left: hole.x, top: hole.y, width: hole.width, height: hole.height, borderRadius: spotlightRadius(hole) }]} /> : null}
       {hole && !reduceMotion && step.id === "gesture" ? <GestureHint hole={hole} pointer={pointer} color={theme.primary} /> : null}
-      {hole && !reduceMotion && ["pins", "preview", "search", "filters", "create"].includes(step.id)
-        ? <SpotlightHint key={targetId} hole={hole} color={theme.primary} hand={step.id !== "pins" && !pointer} /> : null}
+      {hole && !reduceMotion && ["preview", "search", "filters", "create"].includes(step.id)
+        ? <SpotlightHint key={targetId} hole={hole} color={theme.primary} hand={!pointer} /> : null}
       <View
         ref={bubbleRef}
         testID="tour-bubble"

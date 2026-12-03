@@ -167,7 +167,7 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset = null, large
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
-    const marker = markers.length === 1 ? markers[0] : undefined;
+    const marker = markers.length === 1 ? markers[0] : markers.find((item) => item.tourHighlight);
     if (!marker) return;
     const publish = () => {
       const { longitude, latitude } = marker.coordinate;
