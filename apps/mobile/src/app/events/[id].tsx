@@ -4,7 +4,6 @@ import { EventViewCounts } from "@/events/EventViewCounts";
 import { useEventView } from "@/events/useEventView";
 import { ProfileAvatar, VerificationBadge } from "@/profiles/ProfileIdentity";
 import { demoRole } from "@/mocks/demoRole";
-import type { ReactNode } from "react";
 import { useState } from "react";
 import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -17,6 +16,7 @@ import { useSignedIn } from "@/auth/useSignedIn";
 import { InlineSignIn } from "@/auth/InlineSignIn";
 import { mocksEnabled } from "@/mocks/config";
 import { attendanceCountsMessage, attendanceView, friendsGoingMessage } from "@/events/attendanceCopy";
+import { EventFactRow } from "@/events/EventFactRow";
 import { detailFacts } from "@/events/detailFacts";
 import { displayAddress } from "@/events/displayAddress";
 import { hasEnded, isHappeningNow } from "@/events/liveState";
@@ -310,25 +310,25 @@ export default function EventDetailScreen() {
             <View style={styles.facts}>
               {detailFacts(event).map((fact) => {
                 if (fact === "when") {
-                  return <FactRow key={fact} icon="calendar-outline" label={t("eventDetail.when")} value={formatEventTime(event, t("localeCode"))} />;
+                  return <EventFactRow key={fact} icon="calendar-outline" label={t("eventDetail.when")} value={formatEventTime(event, t("localeCode"))} />;
                 }
                 if (fact === "where") {
                   return (
-                    <FactRow key={fact} icon="location-outline" label={t("eventDetail.where")} value={address ?? t("discover.addressUnavailable")}>
+                    <EventFactRow key={fact} icon="location-outline" label={t("eventDetail.where")} value={address ?? t("discover.addressUnavailable")}>
                       <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(`https://www.openstreetmap.org/?mlat=${event.latitude}&mlon=${event.longitude}#map=16/${event.latitude}/${event.longitude}`)}>
                         <Text style={styles.link}>{t("eventDetail.openInMaps")}</Text>
                       </Pressable>
-                    </FactRow>
+                    </EventFactRow>
                   );
                 }
                 if (fact === "host") {
-                  return <FactRow key={fact} icon="person-outline" label={t("eventDetail.host")} value={t("eventDetail.hostedByYou")} />;
+                  return <EventFactRow key={fact} icon="person-outline" label={t("eventDetail.host")} value={t("eventDetail.hostedByYou")} />;
                 }
                 if (fact === "attendees") {
-                  return <FactRow key={fact} icon="people-outline" label={t("eventDetail.attendees")} value={attendanceCountsMessage(t, event)} />;
+                  return <EventFactRow key={fact} icon="people-outline" label={t("eventDetail.attendees")} value={attendanceCountsMessage(t, event)} />;
                 }
                 return (
-                  <FactRow
+                  <EventFactRow
                     key={fact}
                     icon="eye-outline"
                     label={t("eventDetail.access")}
@@ -451,31 +451,6 @@ export default function EventDetailScreen() {
   );
 }
 
-function FactRow({ icon, label, value, children }: {
-  icon: keyof typeof Ionicons.glyphMap;
-  label: string;
-  value: string;
-  children?: ReactNode;
-}) {
-  const theme = useTheme();
-  const styles = useThemedStyles(createStyles);
-  const named = children == null;
-  return (
-    <View
-      style={styles.fact}
-      accessible={named}
-      accessibilityRole={named ? "text" : undefined}
-      accessibilityLabel={named ? `${label}: ${value}` : undefined}
-    >
-      <Ionicons name={icon} size={18} color={theme.primaryText} />
-      <View style={styles.factBody}>
-        <Text style={styles.factValue}>{value}</Text>
-        {children}
-      </View>
-    </View>
-  );
-}
-
 function createStyles(theme: Palette) {
   return StyleSheet.create({
     screen: { flex: 1, minHeight: 0, backgroundColor: "transparent" },
@@ -499,9 +474,6 @@ function createStyles(theme: Palette) {
     facts: { gap: 12, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.line },
     friendsGoing: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, backgroundColor: theme.primarySubtle, paddingHorizontal: 12, paddingVertical: 10 },
     friendsGoingText: { color: theme.primaryText, fontSize: 14, fontWeight: "700" },
-    fact: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
-    factBody: { flex: 1, gap: 2 },
-    factValue: { color: theme.ink, fontSize: 15, lineHeight: 21 },
     meta: { color: theme.muted, fontSize: 14 },
     link: { color: theme.primaryText, fontWeight: "700" },
     attendance: { gap: 10, marginTop: 6 },

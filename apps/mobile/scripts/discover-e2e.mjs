@@ -792,6 +792,16 @@ async function captureTour(browser, options) {
       if (step === 9) {
         await page.getByTestId("tour-create-form").locator('input[type="date"]').waitFor();
       }
+      if (step === 5) {
+        const details = page.getByTestId("tour-details");
+        await details.getByRole("heading", { name: "Happy hour com a galera!", exact: true }).waitFor();
+        await details.getByTestId("tour-detail-cover").waitFor();
+        const facts = details.getByTestId("tour-detail-facts");
+        await facts.getByText("Centro da cidade", { exact: true }).waitFor();
+        await facts.getByText(/0.*·.*0/).waitFor();
+        assert(await details.getByRole("button", { name: "Ver evento", exact: true }).count() === 0,
+          "The detail example still has the preview's View Event action.");
+      }
       if (step === 5 || step === 9) await assertTourCard(page, options, step);
       if (options.steps.includes(step)) await shot(page, `${options.prefix}-step-${step}.png`);
       if ([3, 4, 7, 8].includes(step)) {
