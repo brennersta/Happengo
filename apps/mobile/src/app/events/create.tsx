@@ -339,7 +339,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
             <Text style={styles.backText}>‹ {t("eventDetail.back")}</Text>
           </Pressable>
         )}
-        <Text style={styles.heading}>{t(editing ? "createEvent.editHeading" : "createEvent.heading")}</Text>
+        {editing ? <Text style={styles.heading}>{t("createEvent.editHeading")}</Text> : null}
         {isDemo ? <Text style={styles.demoNotice}>{t("createEvent.demoNotice")}</Text> : null}
         <View style={[styles.columns, wide && styles.columnsWide]}>
           <View testID="event-create-fields" style={[styles.card, wide && styles.cardSide]}>

@@ -201,7 +201,7 @@ async function assertDismissibleMapInvite(browser) {
     await page.goto(base, { waitUntil: "domcontentloaded" });
     const invite = page.getByTestId("map-empty-invite");
     const list = page.getByRole("button", { name: "List", exact: true });
-    await invite.waitFor();
+    await invite.getByText("How about a barbecue or a pickup game with friends?", { exact: true }).waitFor();
     await list.waitFor();
     const cardBox = await invite.boundingBox();
     const listBox = await list.boundingBox();

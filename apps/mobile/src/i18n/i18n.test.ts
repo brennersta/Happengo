@@ -152,7 +152,7 @@ test("personal event examples and invitation use the agreed Brazilian Portuguese
     garageSale: "Bazar de garagem no sábado", happyHour: "Happy hour com a galera, chega mais",
   });
   expect(ptBR.discover.emptyTitle).toBe("Ainda não há eventos por aqui");
-  expect(ptBR.discover.emptyInvite).toBe("Que tal chamar a galera para uma partida de futebol, uma roda de violão ou um bazar?");
+  expect(ptBR.discover.emptyInvite).toBe("Que tal marcar um churrasco ou um jogo de futebol com a galera?");
   const sentence = "Pode ser um futebol, uma roda de violão, um bazar ou um happy hour com a galera.";
   expect(ptBR.tour.create.endsWith(sentence)).toBe(true);
   expect(ptBR.tour.createPointer.endsWith(sentence)).toBe(true);
