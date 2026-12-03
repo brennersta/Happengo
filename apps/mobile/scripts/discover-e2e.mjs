@@ -768,7 +768,7 @@ async function captureTour(browser, options) {
           "Tour controls wrapped onto multiple rows.");
         const next = positions[step === 1 ? 0 : 1];
         if (nextPosition) assert(Math.abs(next.x - nextPosition.x) <= 1 && Math.abs(next.y - nextPosition.y) <= 1,
-          "The Next button moved between tour lessons.");
+          `The Next button moved at step ${step}: ${JSON.stringify({ previous: nextPosition, current: next })}.`);
         nextPosition = next;
       }
       if (step === 2) {
