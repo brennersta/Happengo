@@ -144,3 +144,23 @@ test("the 14 tour steps have localized titles, bodies and existing pointer varia
     }
   }
 });
+
+test("personal event examples and invitation use the agreed Brazilian Portuguese copy", () => {
+  expect(ptBR.createEvent.titleExample).toBe("Ex.: {example}");
+  expect(ptBR.createEvent.titleExamples).toEqual({
+    pickupFootball: "Futebol no campinho às 18h", guitarCircle: "Roda de violão na praça",
+    garageSale: "Bazar de garagem no sábado", happyHour: "Happy hour com a galera, chega mais",
+  });
+  expect(ptBR.createEvent.suggestions).toEqual({
+    pickupFootball: "Futebol", guitarCircle: "Roda de violão", garageSale: "Bazar de garagem", happyHour: "Happy hour",
+  });
+  expect(ptBR.discover.emptyTitle).toBe("Nada acontecendo por aqui ainda");
+  expect(ptBR.discover.emptyInvite).toBe("Que tal criar o primeiro? Um futebol, uma roda de violão, um bazar…");
+  const sentence = "Pode ser um futebol, uma roda de violão, um bazar ou um happy hour com a galera.";
+  expect(ptBR.tour.create.endsWith(sentence)).toBe(true);
+  expect(ptBR.tour.createPointer.endsWith(sentence)).toBe(true);
+  for (const locale of [en, et]) {
+    expect(locale.createEvent.titleExamples.pickupFootball).not.toBe(ptBR.createEvent.titleExamples.pickupFootball);
+    expect(locale.discover.emptyInvite).not.toBe(ptBR.discover.emptyInvite);
+  }
+});

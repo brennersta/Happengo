@@ -311,7 +311,9 @@
       "incidents": "{count, plural, one {# incident} other {# incidents}}",
       "mixed": "{count, plural, one {# nearby item} other {# nearby items}}"
     },
-    "itemsNearYou": "Nearby reports and events ({count})"
+    "itemsNearYou": "Nearby reports and events ({count})",
+    "emptyTitle": "Nothing happening here yet",
+    "emptyInvite": "Why not start something? A pickup game, a guitar circle, a garage sale…"
   },
   "incidents": {
     "title": "Incidents",
@@ -451,7 +453,20 @@
       "tags": "Choose at least one tag.",
       "externalUrl": "Enter a public HTTPS link of up to 300 characters."
     },
-    "externalUrlLabel": "Link for more info"
+    "externalUrlLabel": "Link for more info",
+    "titleExample": "E.g. {example}",
+    "titleExamples": {
+      "pickupFootball": "Pickup football at 6 pm",
+      "guitarCircle": "Guitar circle in the square",
+      "garageSale": "Garage sale on Saturday",
+      "happyHour": "Happy hour with friends, come along"
+    },
+    "suggestions": {
+      "pickupFootball": "Football",
+      "guitarCircle": "Guitar circle",
+      "garageSale": "Garage sale",
+      "happyHour": "Happy hour"
+    }
   },
   "eventDetail": {
     "moderation": {
@@ -543,7 +558,7 @@
     "pinsPointer": "Each pin marks a nearby event or incident. Coral pins are events and darker pins are incidents. Click this one for an example.",
     "previewPointer": "This card shows what’s happening, when, and where. Click it for all the details.",
     "applyPointer": "For this example, Music and the next seven days are already selected. Click Apply Filters to update the map.",
-    "createPointer": "Have something planned that you’d like to share? Click Create to see how to set up an event in a few steps.",
+    "createPointer": "Have something planned that you’d like to share? Click Create to see how to set up an event in a few steps. Try a pickup game, a guitar circle, a garage sale, or happy hour with friends.",
     "gesture": "Move the map with one finger. Pinch or spread two fingers to zoom out or in.",
     "pins": "Each pin marks a nearby event or incident. Coral pins are events and darker pins are incidents. Tap this one for an example.",
     "preview": "This card shows what’s happening, when, and where. Tap it for all the details.",
@@ -553,7 +568,7 @@
     "apply": "For this example, Music and the next seven days are already selected. Tap Apply Filters to update the map.",
     "results": "Now the map shows only music events in the next seven days. You can change or clear your filters anytime.",
     "list": "Open the list to see the same nearby events and incidents in one place.",
-    "create": "Have something planned that you’d like to share? Tap Create to see how to set up an event in a few steps.",
+    "create": "Have something planned that you’d like to share? Tap Create to see how to set up an event in a few steps. Try a pickup game, a guitar circle, a garage sale, or happy hour with friends.",
     "when": "Start now or choose a day and time. Then choose how long the event will last.",
     "friends": "For a more private event, choose Friends only and invite groups like Family or Work. You can create those tags in Friends.",
     "tabs": "Use the tabs to open My Events, Friends, and Profile. In Profile, you can change the app language or replay this tour anytime.",

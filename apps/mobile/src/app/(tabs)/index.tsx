@@ -1,7 +1,9 @@
+import { useReduceMotion } from "@/theme/useReduceMotion";
+import { discoverEmptyState } from "@/incidents/discoverEmptyState";
 import { useEventView } from "@/events/useEventView";
 import { VerificationBadge } from "@/profiles/ProfileIdentity";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
-import { AccessibilityInfo, ActivityIndicator, Animated, Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Animated, Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "@tanstack/react-query";
@@ -243,6 +245,17 @@ export default function DiscoverScreen() {
   const activeCount = shownFilters.tags.length + (shownFilters.happeningNow ? 1 : 0) + (shownFilters.when !== "now" ? 1 : 0);
   const showList = tour ? tour.listOpen : mode === "list";
   const showMap = !showList;
+  const emptyState = discoverEmptyState({
+    tour: tourActive, kind: discoverKind, filtered, count: items.length,
+    events: activeQuery.status, incidents: incidentsQuery.status,
+  });
+  const createInvite = emptyState === "invite" ? (
+    <View style={styles.emptyInvite}>
+      <Text accessibilityRole="header" style={styles.listHeading}>{t("discover.emptyTitle")}</Text>
+      <Text style={styles.muted}>{t("discover.emptyInvite")}</Text>
+      <GradientButton label={t("discover.createEvent")} onPress={() => router.push({ pathname: "/events/create", params: { type: "event" } })} />
+    </View>
+  ) : null;
   const wideList = wide && showList && !tour;
   const popupOpen = useSyncExternalStore(popupPresence.subscribe, popupPresence.getSnapshot, () => false);
   const hideWideToolbar = Platform.OS === "web" && !phone && Boolean(
@@ -593,6 +606,9 @@ export default function DiscoverScreen() {
               if (selectedItem.kind === "incident") router.push({ pathname: "/incidents/[id]" as never, params: { id: selectedItem.value.id } });
               else router.push({ pathname: "/events/[id]", params: { id: selectedItem.value.id } });
             }} /> : null}
+            {showMap && !hideFloatingControls && !createOptionsOpen && !searchFocused && createInvite ? (
+              <View pointerEvents="box-none" style={styles.mapEmptyInvite} {...discoverChromeProps()}>{createInvite}</View>
+            ) : null}
             {!phone && !hideFloatingControls ? <View style={[styles.locationControl, { right: frame.locateRight, bottom: frame.locateBottom, maxWidth: Math.max(160, width - 28 - insets.left - insets.right) }]}>
               {locationDenied ? <Text accessibilityLiveRegion="polite" style={styles.locationMessage}>{t("discover.locationDenied")}</Text> : null}
               <Pressable accessibilityRole="button" accessibilityLabel={t("discover.locateMe")} disabled={locating} onPress={() => void locateMe()} style={styles.locateButton}>
@@ -614,18 +630,18 @@ export default function DiscoverScreen() {
           <MapPopup reserveTabSpace={Boolean(tour)} onClose={() => setMode("map")}>
             <View style={[styles.listPane, styles.listFull]} testID="tour-list-panel">
               <Text style={styles.listHeading}>{t("discover.itemsNearYou", { count: items.length })}</Text>
-              {!tour && (activeQuery.isError || (discoverKind !== "events" && incidentsQuery.isError)) ? (
+              {emptyState === "error" ? (
                 <View style={styles.message}>
-                  <Text style={styles.errorText}>{activeQuery.isError ? t("discover.loadError") : t("incidents.loadError")}</Text>
+                  <Text style={styles.errorText}>{discoverKind !== "incidents" && activeQuery.isError ? t("discover.loadError") : t("incidents.loadError")}</Text>
                   <GradientButton label={t("discover.retry")} onPress={() => {
-                    if (activeQuery.isError) void activeQuery.refetch();
+                    if (discoverKind !== "incidents" && activeQuery.isError) void activeQuery.refetch();
                     if (discoverKind !== "events" && incidentsQuery.isError) void incidentsQuery.refetch();
                   }} />
                 </View>
-              ) : !tour && (activeQuery.isLoading || incidentsQuery.isLoading) ? (
+              ) : emptyState === "loading" ? (
                 <View style={styles.message}><ActivityIndicator /><Text style={styles.muted}>{t("discover.loading")}</Text></View>
-              ) : items.length === 0 ? (
-                <Text style={styles.muted}>{t(discoverKind === "incidents" ? "incidents.empty" : filtered ? "discover.noMatches" : "discover.empty")}</Text>
+              ) : createInvite ? createInvite : emptyState === "incidentsEmpty" || emptyState === "noMatches" ? (
+                <Text style={styles.muted}>{t(emptyState === "incidentsEmpty" ? "incidents.empty" : "discover.noMatches")}</Text>
               ) : (
                 <ScrollView contentContainerStyle={[styles.listContent, phone && styles.listContentPhone]}>
                   {items.map((item, index) => (
@@ -852,34 +868,14 @@ function FilterDrawer({
   );
 }
 
-function useReduceMotion() {
-  const [reduce, setReduce] = useState(() => {
-    if (Platform.OS === "web" && typeof window !== "undefined" && typeof window.matchMedia === "function") {
-      return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    }
-    return false;
-  });
-  useEffect(() => {
-    if (Platform.OS === "web" && typeof window !== "undefined" && typeof window.matchMedia === "function") {
-      const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-      const onChange = () => setReduce(media.matches);
-      media.addEventListener("change", onChange);
-      return () => media.removeEventListener("change", onChange);
-    }
-    let mounted = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => { if (mounted) setReduce(enabled); });
-    const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduce);
-    return () => { mounted = false; subscription.remove(); };
-  }, []);
-  return reduce;
-}
-
 function createStyles(theme: Palette) {
   return StyleSheet.create({
     tourExampleLabel: { position: "absolute", textAlign: "center", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5, backgroundColor: theme.surface, color: theme.ink, fontSize: 14, lineHeight: 20, fontWeight: "700" },
   screen: { flex: 1, backgroundColor: "transparent" },
   body: { flex: 1, flexDirection: "row" },
   mapPane: { flex: 1 },
+  mapEmptyInvite: { position: "absolute", top: "24%", width: "100%", alignItems: "center", paddingHorizontal: 16 },
+  emptyInvite: { alignSelf: "center", width: "100%", maxWidth: 340, backgroundColor: theme.surface, borderRadius: 16, padding: 14, gap: 8, ...theme.shadow },
   mapLoading: { flex: 1, alignItems: "center", justifyContent: "center" },
   locationControl: { position: "absolute", alignItems: "flex-end", gap: 8 },
   locateButton: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, borderRadius: 22, backgroundColor: theme.surface, ...theme.shadow },

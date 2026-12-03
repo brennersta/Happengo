@@ -787,3 +787,7 @@ The web build defaults to persistent refresh tokens. See ADR 0005 and the Auth0 
 ## Discover welcome and event information links
 
 The welcome uses the supplied photo in `apps/mobile/assets/images/welcome.jpg`. All 14 tour steps have localized titles and revised instructions. Onboarding still shares the existing seen flag. Event details support one optional public HTTPS link after the `EventExternalUrl` migration.
+
+## Personal events and web sharing
+
+Create offers four examples and retains any selected tags when adding a suggestion. The garage-sale example adds Family because there is no sale tag. Empty unfiltered Discover views link directly to Create. Web sharing uses the system share sheet or a clipboard fallback. The existing production Pages build exports a worker for public event Open Graph previews. Private visibility continues to use the anonymous API's access rules.
