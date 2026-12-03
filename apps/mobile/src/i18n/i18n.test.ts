@@ -68,14 +68,14 @@ test("the phone search count sits beside the compact placeholder", async () => {
 
 test("the rewritten tour keeps the existing navigation labels", async () => {
   await i18n.changeLanguage("pt-BR");
-  expect(i18n.t("tour.welcome")).toBe("Aqui você vê o que está acontecendo perto de você. Eventos e ocorrências aparecem como marcadores, prontos para explorar.");
+  expect(i18n.t("tour.welcome")).toBe("Este mapa mostra os eventos e experiências que acontecem perto de você.");
   expect(i18n.t("tour.tabs")).toMatch(/Perfil/);
   expect(i18n.t("tour.next")).toBe("Próximo");
   expect(i18n.t("tour.back")).toBe("Voltar");
   expect(i18n.t("tour.skip")).toBe("Pular tour");
   expect(i18n.t("tour.replay")).toBe("Ver tour de novo");
   expect(i18n.t("tour.progress", { current: 1, total: 14 })).toBe("Passo 1 de 14");
-  expect(i18n.t("tour.welcomeTitle")).toBe("Bem-vindo ao mapa!");
+  expect(i18n.t("tour.welcomeTitle")).toBe("Tudo começa por aqui!");
   expect(i18n.t("tour.gestureTitle")).toBe("Explore o mapa!");
   expect(i18n.t("tour.gesture")).toBe("Mova o mapa com um dedo e use dois dedos para aproximar ou afastar a visualização.");
   expect(i18n.t("tour.gesturePointer")).toBe("Clique e arraste para mover o mapa. Use a roda do mouse ou os botões de zoom para aproximar ou afastar a visualização.");
@@ -83,7 +83,7 @@ test("the rewritten tour keeps the existing navigation labels", async () => {
   expect(i18n.t("tour.create")).toMatch(/criar/i);
 
   await i18n.changeLanguage("en");
-  expect(i18n.t("tour.welcome")).toBe("See what’s happening near you. Events and incidents appear as pins you can explore.");
+  expect(i18n.t("tour.welcome")).toBe("This map shows events and experiences happening near you.");
   expect(i18n.t("tour.next")).toBe("Next");
   expect(i18n.t("tour.back")).toBe("Back");
   expect(i18n.t("tour.skip")).toBe("Skip tour");
@@ -151,8 +151,8 @@ test("personal event examples and invitation use the agreed Brazilian Portuguese
     pickupFootball: "Futebol no campinho às 18h", guitarCircle: "Roda de violão na praça",
     garageSale: "Bazar de garagem no sábado", happyHour: "Happy hour com a galera, chega mais",
   });
-  expect(ptBR.discover.emptyTitle).toBe("Nada acontecendo por aqui ainda");
-  expect(ptBR.discover.emptyInvite).toBe("Que tal criar o primeiro? Um futebol, uma roda de violão, um bazar…");
+  expect(ptBR.discover.emptyTitle).toBe("Ainda não há eventos por aqui");
+  expect(ptBR.discover.emptyInvite).toBe("Que tal chamar a galera para uma partida de futebol, uma roda de violão ou um bazar?");
   const sentence = "Pode ser um futebol, uma roda de violão, um bazar ou um happy hour com a galera.";
   expect(ptBR.tour.create.endsWith(sentence)).toBe(true);
   expect(ptBR.tour.createPointer.endsWith(sentence)).toBe(true);

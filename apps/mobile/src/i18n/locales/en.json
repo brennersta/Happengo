@@ -313,10 +313,11 @@
     },
     "itemsNearYou": "Nearby reports and events ({count})",
     "dismissEmptyInvite": "Dismiss event suggestion",
-    "emptyTitle": "Nothing happening here yet",
-    "emptyInvite": "Why not start something? A pickup game, a guitar circle, a garage sale…"
+    "emptyTitle": "No events here yet",
+    "emptyInvite": "Why not get people together for a pickup game, a jam session, or a garage sale?"
   },
   "incidents": {
+    "adjustMapPin": "Choose a point on the map",
     "title": "Incidents",
     "createTitle": "Report an incident",
     "category": "What happened?",
@@ -373,6 +374,8 @@
     "Education": "Education"
   },
   "createEvent": {
+    "advancedOptions": "Advanced options",
+    "quickDefaults": "Starts now · 2 hours · Public · Anyone can join",
     "title": "Create an event",
     "heading": "Create New Event",
     "chooseKind": "What would you like to create?",
@@ -548,7 +551,7 @@
     "back": "Back",
     "skip": "Skip tour",
     "replay": "Replay tour",
-    "welcome": "See what’s happening near you. Events and incidents appear as pins you can explore.",
+    "welcome": "This map shows events and experiences happening near you.",
     "gesturePointer": "Click and drag to move the map. Use the scroll wheel or the zoom buttons to zoom in or out.",
     "pinsPointer": "Each pin marks a nearby event or incident. Coral pins are events and darker pins are incidents. Click this one for an example.",
     "previewPointer": "This card shows what’s happening, when, and where. Click it for all the details.",
@@ -577,7 +580,7 @@
     "skipIntro": "Skip",
     "introHint": "Get to know Happengo in a few steps.",
     "introPhotoAlt": "People at an outdoor event.",
-    "welcomeTitle": "Welcome to the map!",
+    "welcomeTitle": "It all starts here!",
     "gestureTitle": "Explore the map!",
     "pinsTitle": "What are these pins?",
     "previewTitle": "A quick look",

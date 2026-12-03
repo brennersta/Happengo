@@ -1,6 +1,6 @@
 import { FullscreenDialog } from "@/navigation/FullscreenDialog";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
-import { AccessibilityInfo, Animated, findNodeHandle, Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { AccessibilityInfo, Animated, findNodeHandle, Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import Svg, { Path } from "react-native-svg";
 import { usePathname } from "expo-router";
@@ -182,24 +182,26 @@ export function DiscoverTour() {
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 16, paddingTop: Math.max(insets.top, 12), paddingBottom: Math.max(insets.bottom, 12), backgroundColor: theme.scrim }}>
         <Pressable accessible={false} focusable={false} style={StyleSheet.absoluteFill} onPress={dismiss} />
         <View accessibilityViewIsModal testID="welcome-card" style={styles.welcomeCard}>
-          <Text style={styles.welcomeWordmark}>happengo</Text>
-          <Text ref={bodyRef} accessibilityRole="header" onLayout={() => {
-            if (Platform.OS === "web") return;
-            const handle = findNodeHandle(bodyRef.current);
-            if (handle != null) AccessibilityInfo.setAccessibilityFocus(handle);
-          }} style={styles.welcomeTitle}>{t("tour.introTitle")}</Text>
-          <Text style={styles.welcomeBody}>{t("tour.introBody")}</Text>
-          <Image
-            source={require("../../assets/images/welcome.jpg")}
-            accessibilityLabel={t("tour.introPhotoAlt")}
-            resizeMode="cover"
-            style={[styles.welcomePhoto, { height: Math.max(0, Math.min(290, height - insets.top - insets.bottom - 335)) }]}
-          />
-          <GradientButton tall label={t("tour.start")} onPress={() => setDecision("show")} />
-          <Text testID="welcome-hint" style={styles.welcomeHint}>{t("tour.introHint")}</Text>
-          <Pressable accessibilityRole="button" onPress={dismiss} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ color: theme.primaryText, fontSize: 16 }}>{t("tour.skipIntro")}</Text>
-          </Pressable>
+          <ScrollView style={styles.welcomeScroll} contentContainerStyle={styles.welcomeContent}>
+            <Text style={styles.welcomeWordmark}>happengo</Text>
+            <Text ref={bodyRef} accessibilityRole="header" onLayout={() => {
+              if (Platform.OS === "web") return;
+              const handle = findNodeHandle(bodyRef.current);
+              if (handle != null) AccessibilityInfo.setAccessibilityFocus(handle);
+            }} style={styles.welcomeTitle}>{t("tour.introTitle")}</Text>
+            <Text style={styles.welcomeBody}>{t("tour.introBody")}</Text>
+            <Image
+              source={require("../../assets/images/welcome.jpg")}
+              accessibilityLabel={t("tour.introPhotoAlt")}
+              resizeMode="cover"
+              style={[styles.welcomePhoto, { height: Math.max(0, Math.min(290, height - insets.top - insets.bottom - 335)) }]}
+            />
+            <GradientButton tall label={t("tour.start")} onPress={() => setDecision("show")} />
+            <Text testID="welcome-hint" style={styles.welcomeHint}>{t("tour.introHint")}</Text>
+            <Pressable accessibilityRole="button" onPress={dismiss} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
+              <Text style={{ color: theme.primaryText, fontSize: 16 }}>{t("tour.skipIntro")}</Text>
+            </Pressable>
+          </ScrollView>
         </View>
       </View>
     </FullscreenDialog>;
@@ -366,11 +368,13 @@ function createStyles(theme: Palette) {
     progress: { color: theme.primaryText, ...typography.progress },
     title: { ...typography.heading, color: theme.ink },
     body: { color: theme.ink, fontSize: 16, lineHeight: 22 },
-    welcomeCard: { width: "100%", maxWidth: 600, maxHeight: "100%", padding: 18, gap: 8, borderRadius: 18, backgroundColor: theme.surface },
+    welcomeCard: { width: "100%", maxWidth: 600, maxHeight: "100%", flexShrink: 1, overflow: "hidden", borderRadius: 18, backgroundColor: theme.surface },
+    welcomeScroll: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
+    welcomeContent: { padding: 18, gap: 8 },
     welcomeWordmark: { ...typography.heading, color: theme.primary, fontSize: 34, lineHeight: 40, textAlign: "center" },
     welcomeTitle: { ...typography.heading, color: theme.ink, textAlign: "center" },
     welcomeBody: { color: theme.ink, fontSize: 16, lineHeight: 22, textAlign: "center" },
-    welcomePhoto: { width: "100%", flexShrink: 1, borderRadius: 14 },
+    welcomePhoto: { width: "100%", borderRadius: 14 },
     welcomeHint: { color: theme.muted, fontSize: 14, lineHeight: 20, textAlign: "center" },
   });
 }

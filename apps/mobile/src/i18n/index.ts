@@ -64,6 +64,7 @@ export function htmlLanguage(languageTag: string | null | undefined): AppLocale 
 export function applyDocumentLanguage(languageTag: string | null | undefined): void {
   if (Platform.OS !== "web" || typeof document === "undefined") return;
   document.documentElement.lang = htmlLanguage(languageTag);
+  document.documentElement.translate = false;
 }
 
 export async function saveLocale(locale: AppLocale): Promise<void> {

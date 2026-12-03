@@ -313,10 +313,11 @@
     },
     "itemsNearYou": "Eventos e ocorrências próximas ({count})",
     "dismissEmptyInvite": "Fechar sugestão de evento",
-    "emptyTitle": "Nada acontecendo por aqui ainda",
-    "emptyInvite": "Que tal criar o primeiro? Um futebol, uma roda de violão, um bazar…"
+    "emptyTitle": "Ainda não há eventos por aqui",
+    "emptyInvite": "Que tal chamar a galera para uma partida de futebol, uma roda de violão ou um bazar?"
   },
   "incidents": {
+    "adjustMapPin": "Escolher um ponto no mapa",
     "title": "Ocorrências",
     "createTitle": "Relatar uma ocorrência",
     "category": "O que aconteceu?",
@@ -373,6 +374,8 @@
     "Education": "Educação"
   },
   "createEvent": {
+    "advancedOptions": "Opções avançadas",
+    "quickDefaults": "Começa agora · 2 horas · Público · Qualquer pessoa pode participar",
     "title": "Criar evento",
     "heading": "Criar novo evento",
     "chooseKind": "O que você gostaria de criar?",
@@ -548,7 +551,7 @@
     "back": "Voltar",
     "skip": "Pular tour",
     "replay": "Ver tour de novo",
-    "welcome": "Aqui você vê o que está acontecendo perto de você. Eventos e ocorrências aparecem como marcadores, prontos para explorar.",
+    "welcome": "Este mapa mostra os eventos e experiências que acontecem perto de você.",
     "gesturePointer": "Clique e arraste para mover o mapa. Use a roda do mouse ou os botões de zoom para aproximar ou afastar a visualização.",
     "pinsPointer": "Cada marcador é um evento ou uma ocorrência por perto. Os de cor coral são eventos; os mais escuros são ocorrências. Clique neste para ver um exemplo.",
     "previewPointer": "Neste cartão você vê o essencial: o que é, quando acontece e onde. Clique nele para abrir todos os detalhes.",
@@ -577,7 +580,7 @@
     "skipIntro": "Pular",
     "introHint": "Conheça o Happengo em poucos passos.",
     "introPhotoAlt": "Pessoas em um evento ao ar livre.",
-    "welcomeTitle": "Bem-vindo ao mapa!",
+    "welcomeTitle": "Tudo começa por aqui!",
     "gestureTitle": "Explore o mapa!",
     "pinsTitle": "O que são esses marcadores?",
     "previewTitle": "Um resumo rápido",
