@@ -699,7 +699,6 @@ async function captureTour(browser, options) {
       const footer = bubble.getByTestId("tour-footer");
       const track = footer.getByTestId("tour-progress-track");
       assert(await track.locator(":scope > *").count() === 10, "Expected ten tour progress segments.");
-      const primary = footer.getByRole("button", { name: step === 10 ? "Começar a explorar" : options.next });
       assert(await footer.evaluate((node) => {
         const track = node.querySelector('[data-testid="tour-progress-track"]').getBoundingClientRect();
         const progress = node.querySelector('[data-testid="tour-progress"]').getBoundingClientRect();
@@ -713,7 +712,16 @@ async function captureTour(browser, options) {
         assert(await footer.getByRole("button").count() === 1, "The final tutorial card should have one action.");
         if (options.width === 375) {
           await page.setViewportSize({ width: 320, height: options.height });
-          await assertTextFits(primary.getByText("Começar a explorar", { exact: true }), primary);
+          await page.waitForFunction(() => {
+            const button = document.querySelector('[data-testid="tour-footer"] [role="button"]');
+            if (!button) return false;
+            const bounds = button.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(button);
+            const label = range.getBoundingClientRect();
+            return bounds.left >= 0 && bounds.right <= innerWidth && bounds.bottom <= innerHeight &&
+              label.left >= bounds.left - 1 && label.right <= bounds.right + 1;
+          });
           await page.setViewportSize({ width: options.width, height: options.height });
         }
       }
