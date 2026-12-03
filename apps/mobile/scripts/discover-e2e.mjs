@@ -723,6 +723,9 @@ async function captureTour(browser, options) {
           hole.y <= card.y && hole.y + hole.height >= card.y + card.height,
         `The pin preview or its cover is clipped: ${JSON.stringify({ card, cover, hole })}.`);
       }
+      if (step === 6) {
+        await page.waitForFunction(() => [...document.querySelectorAll('input[role="combobox"]')].some((input) => input.value === "Tartu"));
+      }
       if (step === 7) {
         await page.getByTestId("tour-target-action").click();
         await page.getByTestId("tour-apply").waitFor();
@@ -733,6 +736,9 @@ async function captureTour(browser, options) {
           return apply && ring && ring.left <= apply.left && ring.right >= apply.right && ring.top <= apply.top && ring.bottom >= apply.bottom;
         });
         if (options.width >= 768) await assertTourFilterPanel(page);
+      }
+      if (step === 9) {
+        await page.getByTestId("tour-create-form").locator('input[type="date"]').waitFor();
       }
       if (step === 5 || step === 9) await assertTourCard(page, options, step);
       if (options.steps.includes(step)) await shot(page, `${options.prefix}-step-${step}.png`);

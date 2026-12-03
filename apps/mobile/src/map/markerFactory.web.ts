@@ -52,10 +52,11 @@ export function createWebMarker(
   }
   element.append(wrapper);
 
-  if (liveAuraMode(item.happeningNow, reduceMotion) === "pulse") {
+  const auraColor = item.tourPulse ? EVENT_MARKER_COLOR : LIVE_AURA_COLOR;
+  if (liveAuraMode(item.happeningNow || item.tourPulse, reduceMotion) === "pulse") {
     aura.animate(
-      [{ boxShadow: `0 0 0 0 ${LIVE_AURA_COLOR}73` }, { boxShadow: `0 0 0 12px ${LIVE_AURA_COLOR}00` }],
-      { duration: 1600, iterations: Infinity },
+      [{ boxShadow: `0 0 0 0 ${auraColor}73` }, { boxShadow: `0 0 0 12px ${auraColor}00` }],
+      { duration: 1600, iterations: item.tourPulse ? 3 : Infinity },
     );
   } else if (item.happeningNow) {
     aura.style.boxShadow = `0 0 0 4px ${LIVE_AURA_COLOR}59`;

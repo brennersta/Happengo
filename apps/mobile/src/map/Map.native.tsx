@@ -221,7 +221,7 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
 function PointMarker({ marker, longitude, latitude, onPress }: { marker: MapMarker; longitude: number; latitude: number; onPress: () => void }) {
   return (
     <Marker key={marker.id} id={marker.id} lngLat={[longitude, latitude]} anchor="bottom" onPress={onPress}>
-              <NativeMarker title={marker.title} mainTag={marker.mainTag} tagLabel={marker.tagLabel} happeningNow={marker.happeningNow} kind={marker.kind} verifiedLabel={marker.verifiedLabel} />
+              <NativeMarker title={marker.title} mainTag={marker.mainTag} tagLabel={marker.tagLabel} happeningNow={marker.happeningNow} tourPulse={marker.tourPulse} kind={marker.kind} verifiedLabel={marker.verifiedLabel} />
     </Marker>
   );
 }
@@ -237,7 +237,7 @@ const styles = StyleSheet.create({
   clusterText: { fontSize: 14, fontWeight: "800" },
 });
 
-function NativeMarker({ title, mainTag, tagLabel, happeningNow, kind, verifiedLabel }: { title: string; mainTag?: string | null; tagLabel?: string | null; happeningNow?: boolean; kind?: "event" | "incident"; verifiedLabel?: string }) {
+function NativeMarker({ title, mainTag, tagLabel, happeningNow, tourPulse, kind, verifiedLabel }: { title: string; mainTag?: string | null; tagLabel?: string | null; happeningNow?: boolean; tourPulse?: boolean; kind?: "event" | "incident"; verifiedLabel?: string }) {
   const [progress] = useState(() => new Animated.Value(0));
   const [reduceMotion, setReduceMotion] = useState(false);
   useEffect(() => {
@@ -246,21 +246,21 @@ function NativeMarker({ title, mainTag, tagLabel, happeningNow, kind, verifiedLa
     const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduceMotion);
     return () => { mounted = false; subscription.remove(); };
   }, []);
-  const aura = liveAuraMode(happeningNow, reduceMotion);
+  const aura = liveAuraMode(happeningNow || (tourPulse && !reduceMotion), reduceMotion);
   useEffect(() => {
     if (aura !== "pulse") { progress.stopAnimation(); progress.setValue(0); return; }
     const animation = Animated.loop(Animated.sequence([
       Animated.timing(progress, { toValue: 1, duration: 850, useNativeDriver: true }),
       Animated.timing(progress, { toValue: 0, duration: 850, useNativeDriver: true }),
-    ]));
+    ]), { iterations: tourPulse ? 3 : -1 });
     animation.start();
     return () => animation.stop();
-  }, [aura, progress]);
+  }, [aura, progress, tourPulse]);
   const scale = progress.interpolate({ inputRange: [0, 1], outputRange: [1, 1.75] });
   const opacity = progress.interpolate({ inputRange: [0, 1], outputRange: [0.4, 0] });
   return (
     <View accessible accessibilityLabel={`${title}${tagLabel || mainTag ? `, ${tagLabel || mainTag}` : ""}${happeningNow ? ", happening now" : ""}${verifiedLabel ? `, ${verifiedLabel}` : ""}`} style={styles.markerContainer}>
-      {aura !== "none" ? <Animated.View style={[styles.aura, aura === "static" ? styles.staticAura : { transform: [{ scale }], opacity }]} /> : null}
+      {aura !== "none" ? <Animated.View style={[styles.aura, tourPulse && { backgroundColor: EVENT_MARKER_COLOR }, aura === "static" ? styles.staticAura : { transform: [{ scale }], opacity }]} /> : null}
       <View style={[styles.marker, { backgroundColor: kind === "incident" ? INCIDENT_MARKER_COLOR : EVENT_MARKER_COLOR }]}>
         <View style={styles.markerDot} />
       </View>

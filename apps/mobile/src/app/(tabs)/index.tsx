@@ -237,8 +237,9 @@ export default function DiscoverScreen() {
     tourEvent,
     ...[-1, 1].map((side) => ({
       ...tourEvent, id: `tour-example-${side}`,
-      latitude: tourEvent.latitude + side * 2 / 2 ** (initialView?.zoom ?? 12),
-      longitude: tourEvent.longitude + side * 22 / 2 ** (initialView?.zoom ?? 12),
+      latitude: tourEvent.latitude + side * (bounds.northEast.latitude - bounds.southWest.latitude) / 8,
+      longitude: tourEvent.longitude + side * (bounds.northEast.longitude - bounds.southWest.longitude) / 4,
+      tags: [side === 1 ? "Food" as const : "Sports" as const],
     })),
   ] : tourEvents;
   const mapEvents = tourActive ? tourMapEvents : mapQuery.data?.items ?? [];
@@ -249,6 +250,7 @@ export default function DiscoverScreen() {
     mainTag: event.tags[0] ?? null,
     tagLabel: event.tags[0] ? t(`tags.${event.tags[0]}`) : null,
     happeningNow: isHappeningNow(event.startAt, event.endAt, new Date(now)),
+    tourPulse: tourStep === "finish",
     verifiedLabel: event.hostVerification ? t("publicProfile.verified", { label: event.hostVerification.label }) : undefined,
   }));
   const incidentMarkers: MapMarker[] = (incidentsQuery.data ?? []).filter((incident) => incident.isActive).map((incident) => ({
