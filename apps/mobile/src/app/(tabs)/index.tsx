@@ -1,9 +1,8 @@
-import { guidedFilterFooterHeight } from "@/tour/tourLayout";
 import { useReduceMotion } from "@/theme/useReduceMotion";
 import { discoverEmptyState } from "@/incidents/discoverEmptyState";
 import { useEventView } from "@/events/useEventView";
 import { VerificationBadge } from "@/profiles/ProfileIdentity";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ActivityIndicator, Animated, Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -42,7 +41,7 @@ import { Chip, GradientButton, GradientHeader } from "@/theme/ui";
 import { EventCoverImage } from "@/events/EventCoverImage";
 import { useAnchorRef, useTourAnchor } from "@/tour/tourAnchors";
 import { tourSession } from "@/tour/tourSession";
-import { exampleEvent, tourEventSet, tourFilters, tourPresentation } from "@/tour/tourDemo";
+import { exampleEvent, tourEventSet, tourPresentation } from "@/tour/tourDemo";
 import { TourEventDetails } from "@/tour/TourEventDetails";
 import { TourMarkerPreview } from "@/tour/TourMarkerPreview";
 
@@ -185,13 +184,6 @@ export default function DiscoverScreen() {
   const activeQuery = mode === "list" ? popularQuery : mapQuery;
   const realEvents: MapEvent[] = useMemo(() => activeQuery.data?.items ?? [], [activeQuery.data]);
   const [tourSearchText, setTourSearchText] = useState("");
-  const [tourCategorySelected, setTourCategorySelected] = useState(false);
-  useEffect(() => {
-    if (tourStep !== "apply" || reduceMotion) return;
-    const timer = setTimeout(() => setTourCategorySelected(true), 650);
-    return () => { clearTimeout(timer); setTourCategorySelected(false); };
-  }, [reduceMotion, tourStep]);
-  const tourCategoryActive = tourStep === "apply" && (reduceMotion || tourCategorySelected);
   const [tourData, setTourData] = useState<ReturnType<typeof tourEventSet> | null>(null);
   if (tourActive && !tourData) {
     const example = {
@@ -232,7 +224,7 @@ export default function DiscoverScreen() {
     : `incident:${item.value.id}` === selectedMarkerId) ?? null : null;
   const countSource = viewportQuery.data?.items ?? [];
   const markerLesson = tourStep === "pins" || tourStep === "preview";
-  const showExtraPins = markerLesson || tourStep === "finish" || tourStep === "filters" || (tourStep === "apply" && !tourCategoryActive);
+  const showExtraPins = markerLesson || tourStep === "finish" || tourStep === "filters";
   const tourMapEvents = showExtraPins && tourEvent ? [
     tourEvent,
     ...[-1, 1].map((side) => ({
@@ -275,7 +267,7 @@ export default function DiscoverScreen() {
   const hideWideToolbar = Platform.OS === "web" && !phone && Boolean(
     tour ? tour.detailsOpen : popupOpen && showMap,
   );
-  const shownDrawer = tour ? tour.filterOpen : filtersOpen;
+  const shownDrawer = !tourActive && filtersOpen;
   const previewOpen = !tour && showMap && Boolean(selectedItem && selectedMarkerPosition);
   useEventView(discoverVisible && previewOpen && selectedItem?.kind === "event" && !selectedItem.value.isOwner
     ? selectedItem.value.id : undefined, "preview");
@@ -708,21 +700,18 @@ export default function DiscoverScreen() {
 
       {shownDrawer ? (
         <FilterDrawer
-          guided={Boolean(tour)}
           presentation={phone ? "sheet" : "drawer"}
-          draft={tour ? (tourCategoryActive ? tourFilters : emptyDiscoverFilters) : draft}
-          counts={tour ? tourEvents : countSource}
+          draft={draft}
+          counts={countSource}
           kind={phone ? discoverKind : undefined}
           onKind={phone ? (kind) => { setDiscoverKind(kind); clearSelectedMarker(); } : undefined}
-          onChange={(next) => { if (!tour) setDraft(next); }}
-          onClose={() => { if (!tour) setFiltersOpen(false); }}
+          onChange={setDraft}
+          onClose={() => setFiltersOpen(false)}
           onApply={() => {
-            if (tour) return;
             setApplied(draft);
             setFiltersOpen(false);
           }}
           onClear={() => {
-            if (tour) return;
             setDraft(emptyDiscoverFilters);
             setApplied(emptyDiscoverFilters);
             if (phone) setDiscoverKind("all");
@@ -800,7 +789,6 @@ function discoverChromeProps() {
 }
 
 function FilterDrawer({
-  guided,
   presentation,
   draft,
   counts,
@@ -811,7 +799,6 @@ function FilterDrawer({
   onApply,
   onClear,
 }: {
-  guided: boolean;
   presentation: "drawer" | "sheet";
   draft: DiscoverFilters;
   counts: MapEvent[];
@@ -828,15 +815,10 @@ function FilterDrawer({
   const sheet = presentation === "sheet";
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const applyRef = useAnchorRef();
-  const panelRef = useAnchorRef();
-  useTourAnchor("filters-panel", panelRef);
-  useTourAnchor("apply", applyRef);
-  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   return (
-    <View pointerEvents="auto" style={[styles.drawerScrim, sheet && [styles.sheetScrim, { paddingBottom: safeEdge(guided ? guidedFilterFooterHeight + 16 : 0, insets.bottom, "bottom") }]]} {...discoverChromeProps()}>
+    <View pointerEvents="auto" style={[styles.drawerScrim, sheet && [styles.sheetScrim, { paddingBottom: safeEdge(0, insets.bottom, "bottom") }]]} {...discoverChromeProps()}>
       <Pressable accessibilityLabel={t("discover.closeFilters")} style={styles.scrim} onPress={onClose} />
-      <View ref={panelRef} collapsable={false} testID="filters-panel" accessibilityViewIsModal style={[styles.drawer, sheet && [styles.sheet, { height: height - insets.top - insets.bottom - (guided ? guidedFilterFooterHeight + 24 : 8) }]]}>
+      <View collapsable={false} testID="filters-panel" accessibilityViewIsModal style={[styles.drawer, sheet && [styles.sheet, { height: height - insets.top - insets.bottom - 8 }]]}>
         <GradientHeader>
           <View style={styles.drawerHeader}>
             <Text style={styles.drawerTitle}>{t("discover.filters")}</Text>
@@ -845,7 +827,7 @@ function FilterDrawer({
             </Pressable>
           </View>
         </GradientHeader>
-        <ScrollView ref={scrollRef} style={[styles.drawerScroll, sheet && styles.sheetScroll]} contentContainerStyle={[styles.drawerBody, sheet && styles.sheetBody]}>
+        <ScrollView style={[styles.drawerScroll, sheet && styles.sheetScroll]} contentContainerStyle={[styles.drawerBody, sheet && styles.sheetBody]}>
           {sheet && kind && onKind ? (
             <>
               <Text style={styles.section}>{t("discover.kindLabel")}</Text>
@@ -858,9 +840,7 @@ function FilterDrawer({
               </View>
             </>
           ) : null}
-          <Text style={styles.section} onLayout={guided ? (event) => {
-            scrollRef.current?.scrollTo({ y: Math.max(0, event.nativeEvent.layout.y - 8), animated: false });
-          } : undefined}>{t("discover.when")}</Text>
+          <Text style={styles.section}>{t("discover.when")}</Text>
           <View style={styles.chips}>
             {(["now", "today", "weekend", "next7days"] as const).map((when) => (
               <Chip
@@ -903,7 +883,7 @@ function FilterDrawer({
           </Pressable>
         </ScrollView>
         <View style={styles.drawerFooter}>
-          <View ref={applyRef} collapsable={false} testID="tour-apply">
+          <View collapsable={false} testID="tour-apply">
             <GradientButton label={t("discover.applyFilters")} onPress={onApply} />
           </View>
           <Pressable accessibilityRole="button" onPress={onClear} style={styles.clearButton}>

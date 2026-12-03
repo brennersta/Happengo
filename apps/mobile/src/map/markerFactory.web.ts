@@ -62,15 +62,16 @@ export function createWebMarker(
       { transform: "scale(1)", offset: 0 },
       { transform: "scale(1.14)", offset: 0.55 },
       { transform: "scale(1)", offset: 1 },
-    ], { duration: 1500, easing: "ease-in-out" });
+    ], { duration: 1500, iterations: Infinity, easing: "ease-in-out" });
     aura.animate([
-      { boxShadow: `0 0 0 0 ${auraColor}85` },
-      { boxShadow: `0 0 0 15px ${auraColor}00` },
-    ], { delay: 650, duration: 650 });
+      { boxShadow: `0 0 0 0 ${auraColor}00`, offset: 0 },
+      { boxShadow: `0 0 0 0 ${auraColor}85`, offset: 0.4 },
+      { boxShadow: `0 0 0 15px ${auraColor}00`, offset: 1 },
+    ], { duration: 1500, iterations: Infinity });
   } else if (liveAuraMode(item.happeningNow || item.tourPulse, reduceMotion) === "pulse") {
     aura.animate(
       [{ boxShadow: `0 0 0 0 ${auraColor}73` }, { boxShadow: `0 0 0 12px ${auraColor}00` }],
-      { duration: 1600, iterations: item.tourPulse ? 3 : Infinity },
+      { duration: 1600, iterations: item.tourPulse && !item.tourMarker ? 3 : Infinity },
     );
   } else if (item.happeningNow) {
     aura.style.boxShadow = `0 0 0 4px ${LIVE_AURA_COLOR}59`;

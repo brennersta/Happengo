@@ -564,7 +564,6 @@
     "search": "Otsi linnaosa, tänavat või linna. Kaart liigub valitud kohta ja näitab sealseid üritusi.",
     "filters": "Vali filtritega, milliseid kategooriaid soovid kaardil näha.",
     "create": "Kas tahad mõnda plaani jagada? Alustamiseks puuduta nuppu Loo. Korralda näiteks jalgpallimäng, grilliõhtu või garaažimüük!",
-    "when": "Alusta kohe või planeeri üritus hilisemaks. Vali algusaeg ja kestus.",
     "example": "Näide",
     "exampleTitle": "Sõpradega kokteilile!",
     "examplePlace": "Kesklinn",
@@ -582,7 +581,6 @@
     "searchTitle": "Avasta teisi kohti!",
     "filtersTitle": "Leia endale sobiv üritus!",
     "createTitle": "Loo oma üritus!",
-    "whenTitle": "Millal see toimub?",
     "finishTitle": "Valmis avastama?",
     "finish": "Nüüd oskad üritusi leida ja ise luua. Uuri kaarti, leia midagi põnevat ja jaga seda teistega!",
     "explore": "Alusta avastamist",
@@ -592,7 +590,8 @@
     "previewEventPlace": "Keskpark",
     "previewEventDescription": "Õhtu täis muusikat, häid vestlusi ja lõbu. Tule kaasa!",
     "detailsTitle": "Vaata kõiki üksikasju!",
-    "details": "Täielikult ürituse lehelt leiad kirjelduse, kuupäeva, kellaaja ja aadressi."
+    "details": "Täielikult ürituse lehelt leiad kirjelduse, kuupäeva, kellaaja ja aadressi.",
+    "createPlus": "Kas tahad mõnda plaani jagada? Ürituse loomiseks puuduta nuppu +. Korralda näiteks jalgpallimäng, grilliõhtu või kohtumine sõpradega!"
   },
   "coverPhoto": {
     "label": "Kaanefoto (valikuline)",
