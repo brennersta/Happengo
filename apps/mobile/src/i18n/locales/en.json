@@ -314,7 +314,7 @@
     "itemsNearYou": "Nearby reports and events ({count})",
     "dismissEmptyInvite": "Dismiss event suggestion",
     "emptyTitle": "No events here yet",
-    "emptyInvite": "Why not get people together for a pickup game, a jam session, or a garage sale?"
+    "emptyInvite": "How about a barbecue or a pickup game with friends?"
   },
   "incidents": {
     "adjustMapPin": "Choose a point on the map",
@@ -375,7 +375,6 @@
   },
   "createEvent": {
     "advancedOptions": "Advanced options",
-    "quickDefaults": "Starts now · 2 hours · Public · Anyone can join",
     "title": "Create an event",
     "heading": "Create New Event",
     "chooseKind": "What would you like to create?",

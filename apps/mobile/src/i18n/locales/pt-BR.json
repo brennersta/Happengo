@@ -314,7 +314,7 @@
     "itemsNearYou": "Eventos e ocorrências próximas ({count})",
     "dismissEmptyInvite": "Fechar sugestão de evento",
     "emptyTitle": "Ainda não há eventos por aqui",
-    "emptyInvite": "Que tal chamar a galera para uma partida de futebol, uma roda de violão ou um bazar?"
+    "emptyInvite": "Que tal marcar um churrasco ou um jogo de futebol com a galera?"
   },
   "incidents": {
     "adjustMapPin": "Escolher um ponto no mapa",
@@ -375,7 +375,6 @@
   },
   "createEvent": {
     "advancedOptions": "Opções avançadas",
-    "quickDefaults": "Começa agora · 2 horas · Público · Qualquer pessoa pode participar",
     "title": "Criar evento",
     "heading": "Criar novo evento",
     "chooseKind": "O que você gostaria de criar?",
