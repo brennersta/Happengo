@@ -20,6 +20,7 @@ export function createWebMarker(
 ): MapLibreMarker {
   const element = documentRef.createElement("button");
   element.type = "button";
+  if (item.tourMarker) element.setAttribute("data-tour-marker", "true");
   if (item.tourHighlight) element.setAttribute("data-tour-highlight", "true");
   const tag = item.tagLabel || item.mainTag;
   element.setAttribute("aria-label", `${item.title}${tag ? `, ${tag}` : ""}${item.happeningNow ? ", happening now" : ""}${item.verifiedLabel ? `, ${item.verifiedLabel}` : ""}`);

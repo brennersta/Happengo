@@ -250,7 +250,7 @@ export default function DiscoverScreen() {
   const mapEvents = tourActive ? tourMapEvents : mapQuery.data?.items ?? [];
   const markers: MapMarker[] = mapEvents.map((event) => ({
     id: event.id,
-    title: event.title,
+    title: markerLesson && event.id === tourEvent?.id ? t("tour.previewEventName") : event.title,
     coordinate: { longitude: event.longitude, latitude: event.latitude },
     mainTag: event.tags[0] ?? null,
     tagLabel: event.tags[0] ? t(`tags.${event.tags[0]}`) : null,

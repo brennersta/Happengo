@@ -756,7 +756,9 @@ async function captureTour(browser, options) {
       if (step === 3) {
         const highlighted = page.locator(".maplibregl-marker[data-tour-highlight]");
         await highlighted.waitFor();
-        assert(await page.locator(".maplibregl-marker[aria-label^='Happy hour com a galera!']").count() >= 3,
+        assert((await highlighted.getAttribute("aria-label"))?.startsWith("Música ao vivo"),
+          "The selected marker should identify the event shown in step four.");
+        assert(await page.locator(".maplibregl-marker[data-tour-marker]").count() >= 3,
           "The marker lesson should show three sample pins.");
         await highlighted.evaluate((pin) => Promise.all(pin.getAnimations({ subtree: true }).map((animation) => animation.finished)));
       }
@@ -766,7 +768,7 @@ async function captureTour(browser, options) {
           await card.getByText(text, { exact: true }).waitFor();
         }
         await page.getByTestId("tour-selected-pin-arrow").waitFor();
-        assert(await page.locator(".maplibregl-marker[aria-label^='Happy hour com a galera!']").count() >= 3, "The preview replaced the sample markers.");
+        assert(await page.locator(".maplibregl-marker[data-tour-marker]").count() >= 3, "The preview replaced the sample markers.");
         assert(await page.getByRole("heading", { name: "Descubra os detalhes!", exact: true }).isVisible(), "The preview heading was not updated.");
         assert(await card.evaluate((node) => !node.querySelector("img")), "The tutorial preview should have no photo.");
       }
