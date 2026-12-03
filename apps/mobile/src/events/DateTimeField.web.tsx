@@ -43,7 +43,7 @@ export function DateTimeField({ label, mode, value, onChange }: {
   label: string;
   mode: "date" | "time";
   value: string;
-  onChange: (value: string) => void;
+  onChange?: (value: string) => void;
 }) {
   const { i18n } = useTranslation();
   const theme = useTheme();
@@ -60,11 +60,12 @@ export function DateTimeField({ label, mode, value, onChange }: {
         type: mode === "date" ? "date" : "time",
         lang: clockLocale(i18n.language),
         value,
+        readOnly: !onChange,
         "aria-label": label,
         step: mode === "time" ? 60 : undefined,
         onChange: (event: { currentTarget: { value: string } }) => {
           const next = event.currentTarget.value;
-          if (next) onChange(next);
+          if (next) onChange?.(next);
         },
         style: {
           width: "100%",

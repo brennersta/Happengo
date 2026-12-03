@@ -740,8 +740,9 @@ async function captureTour(browser, options) {
       const bubble = page.getByTestId("tour-bubble");
       const heading = bubble.getByRole("heading");
       const titleColor = await heading.evaluate((node) => getComputedStyle(node).color);
-      assert(titleColor === ([3, 4].includes(step) ? "rgb(255, 255, 255)" : options.colorScheme === "dark" ? "rgb(255, 170, 114)" : "rgb(165, 60, 0)"),
-        `Expected an orange tour title, got ${titleColor}.`);
+      assert(titleColor === "rgb(255, 255, 255)", `Expected a white tour title, got ${titleColor}.`);
+      assert(await bubble.evaluate((node) => getComputedStyle(node).backgroundColor) === "rgb(21, 21, 21)",
+        "The tutorial cards should all use the same dark surface.");
       assert(await bubble.getByText(options.progress(step), { exact: true }).count() === 0,
         "The numeric tour progress should be hidden.");
       const footer = bubble.getByTestId("tour-footer");
@@ -751,8 +752,7 @@ async function captureTour(browser, options) {
         const track = node.querySelector('[data-testid="tour-progress-track"]').getBoundingClientRect();
         const primary = node.querySelector('[role="button"]').getBoundingClientRect();
         const footer = node.getBoundingClientRect();
-        return track.bottom <= primary.y &&
-          Math.abs(primary.x + primary.width / 2 - footer.x - footer.width / 2) <= 2;
+        return track.bottom <= primary.y && primary.left >= footer.left && primary.right <= footer.right;
       }), "Expected centered tour progress and primary action in the footer.");
       if (step === 2) {
         assert(await page.getByTestId("tour-pinch-hand").count() === 2, "Zoom should show two pointing hands.");
@@ -789,7 +789,7 @@ async function captureTour(browser, options) {
       const visible = {
         "tour-preview": step === 4,
         "tour-details": step === 5,
-        "tour-apply": false,
+        "tour-apply": step === 7,
         "tour-list-panel": false,
         "tour-create-form": step === 9,
       };
@@ -799,6 +799,7 @@ async function captureTour(browser, options) {
       await delay(320);
       if (step === 3) {
         assert(await page.getByTestId("tour-example-label").count() === 0, "Sample labels should not cover the pins.");
+        assert(await ring.evaluate((node) => getComputedStyle(node).borderTopWidth) === "0px", "A box still outlines the sample pin.");
         await shot(page, `${options.prefix}-pins.png`);
       }
       if (step === 3) {
@@ -833,10 +834,11 @@ async function captureTour(browser, options) {
         await assertTourCard(page, options);
       }
       if (step === 6) {
+        assert(await bubble.evaluate((node) => window.innerHeight - node.getBoundingClientRect().bottom < 36),
+          "The search tour card should sit at the bottom.");
         await page.waitForFunction(() => [...document.querySelectorAll('input[role="combobox"]')].some((input) => input.value === "Tartu"));
       }
       if (step === 7) {
-        await page.getByRole("button", { name: options.next }).click();
         await page.getByTestId("tour-apply").waitFor();
         await page.locator(`[data-testid="tour-progress-track"][aria-valuetext=${JSON.stringify(options.progress(7))}]`).waitFor();
         await page.waitForFunction(() => {
@@ -851,12 +853,19 @@ async function captureTour(browser, options) {
             return panel && bubble && bubble.right <= panel.left;
           });
           await assertTourFilterPanel(page);
+        } else {
+          await page.waitForFunction(() => {
+            const panel = document.querySelector('[data-testid="filters-panel"]')?.getBoundingClientRect();
+            const bubble = document.querySelector('[data-testid="tour-bubble"]')?.getBoundingClientRect();
+            return panel && bubble && panel.bottom <= bubble.top + 1;
+          });
         }
       }
       if (step === 9) {
         const timing = bubble.getByTestId("tour-create-form");
         await timing.getByText("Agendar para depois", { exact: true }).waitFor();
-        await timing.getByTestId("tour-timing-date").getByText(/\d/).waitFor();
+        await timing.locator('input[type="date"]').first().waitFor();
+        assert(await timing.locator('input[type="date"], input[type="time"]').count() === 4, "Expected the same four scheduling inputs as Create Event.");
         if (options.width === 375) await page.setViewportSize({ width: 320, height: 480 });
         await page.waitForFunction(() => {
           const card = document.querySelector('[data-testid="tour-bubble"]')?.getBoundingClientRect();
@@ -895,7 +904,6 @@ async function captureTour(browser, options) {
         await page.locator(`[data-testid="tour-progress-track"][aria-valuetext=${JSON.stringify(options.progress(step))}]`).waitFor();
         if (step < 7) await page.getByRole("button", { name: options.next }).click();
       }
-      await page.getByTestId("tour-target-action").click();
       await page.getByTestId("tour-apply").waitFor();
       await page.keyboard.press("Escape");
       await page.getByTestId("discover-tour").waitFor({ state: "hidden" });

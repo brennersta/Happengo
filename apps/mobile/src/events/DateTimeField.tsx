@@ -17,7 +17,7 @@ export function DateTimeField({ label, mode, value, onChange }: {
   label: string;
   mode: "date" | "time";
   value: string;
-  onChange: (value: string) => void;
+  onChange?: (value: string) => void;
 }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
@@ -33,7 +33,7 @@ export function DateTimeField({ label, mode, value, onChange }: {
 
   const commit = useCallback((date: Date) => {
     setOpen(false);
-    onChangeRef.current(slotFromDate(mode, date));
+    onChangeRef.current?.(slotFromDate(mode, date));
   }, [mode]);
   const dismiss = useCallback(() => setOpen(false), []);
 
@@ -45,7 +45,7 @@ export function DateTimeField({ label, mode, value, onChange }: {
   return (
     <View style={[styles.whenCell, stacked && styles.whenCellStacked]}>
       <Text style={styles.label}>{label}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={openPicker} style={styles.pickerHost}>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={!onChange} onPress={openPicker} style={styles.pickerHost}>
         <Text style={styles.inputText}>{display}</Text>
       </Pressable>
       {open && Platform.OS === "android" ? (

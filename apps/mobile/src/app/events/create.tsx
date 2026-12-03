@@ -24,7 +24,7 @@ import { mapStyleUrl } from "@/map/config";
 import { requestDeviceLocation } from "@/map/deviceLocation";
 import type { LngLat, MapFocus } from "@/map/types";
 import { eventDateTimeFields, localDateTimeToIso, localTimeZone, validateCreateEventForm, type CreateEventFormValues } from "@/events/createEventForm";
-import { DateTimeField } from "@/events/DateTimeField";
+import { EventWhenFields } from "@/events/EventWhenFields";
 import { calendarDaysBetween, defaultEventSchedule, followStartDate } from "@/events/eventSchedule";
 import { draftFromSchedule, freshStartNow, newEventWhen, replaceEnd, replaceStart, selectDuration, selectScheduleLater, selectStartNow } from "@/events/whenPreset";
 import { EventTimingChoices } from "@/events/EventTimingChoices";
@@ -376,14 +376,8 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
               onChoice={(choice) => setWhenDraft((current) => choice === "now" ? selectStartNow(current) : selectScheduleLater(freshStartNow(current)))}
               onDuration={(minutes) => setWhenDraft((current) => selectDuration(current, minutes))}
             >
-              {whenDraft.choice === "now" ? <Text style={styles.helper}>{t("createEvent.startNowHelp")}</Text> : (
-                <View style={[styles.whenGrid, width < 360 && styles.whenGridStacked]}>
-                  <DateTimeField label={t("createEvent.startDate")} mode="date" value={whenDraft.start.date} onChange={changeStartDate} />
-                  <DateTimeField label={t("createEvent.startTime")} mode="time" value={whenDraft.start.time} onChange={changeStartTime} />
-                  <DateTimeField label={t("createEvent.endDate")} mode="date" value={whenDraft.end.date} onChange={changeEndDate} />
-                  <DateTimeField label={t("createEvent.endTime")} mode="time" value={whenDraft.end.time} onChange={changeEndTime} />
-                </View>
-              )}
+              <EventWhenFields draft={whenDraft} onStartDate={changeStartDate} onStartTime={changeStartTime}
+                onEndDate={changeEndDate} onEndTime={changeEndTime} />
             </EventTimingChoices>
             {scheduleError ? <Text accessibilityRole="alert" style={styles.error}>{t("createEvent.errors.end")}</Text> : null}
           </View>
@@ -603,8 +597,6 @@ function createStyles(theme: Palette) {
     card: { alignSelf: "stretch", backgroundColor: theme.surface, borderRadius: 18, padding: 16, gap: 8, ...theme.shadow },
     cardSide: { flex: 1, minWidth: 0 },
     field: { gap: 6 },
-    whenGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, minWidth: 0, width: "100%" },
-    whenGridStacked: { flexDirection: "column" },
     pickerHost: { position: "relative", minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface, paddingHorizontal: 12, justifyContent: "center" },
     selectField: { gap: 6, alignSelf: "stretch" },
     footer: { flexShrink: 0, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.line, backgroundColor: theme.surface, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12, gap: 8 },
