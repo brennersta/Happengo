@@ -109,7 +109,7 @@ function createStyles(theme: Palette) {
     host: { flex: 1 },
     wideHost: { zIndex: 24 },
     dialog: { position: "absolute", alignSelf: "center", top: 20, maxWidth: "94%" },
-    tourDialog: { top: "21%" },
+    tourDialog: { top: "16%" },
     card: { backgroundColor: theme.surfaceRaised, borderWidth: 1, borderColor: theme.line, borderRadius: 18, overflow: "hidden", ...({ outlineStyle: "none", outlineWidth: 0 } as object), ...theme.shadow },
     sheet: {
       position: "absolute",
