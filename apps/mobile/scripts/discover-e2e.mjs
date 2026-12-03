@@ -573,6 +573,7 @@ async function assertSavedEventsRefresh(browser) {
       assert(searchCenter && Math.abs(searchCenter.longitude - center.longitude) < 0.002 &&
         Math.abs(searchCenter.latitude - center.latitude) < 0.002, "Create search did not inherit the Discover camera.");
       if (!unlisted) {
+        await page.getByTestId("event-create-advanced").click();
         const chooser = page.waitForEvent("filechooser");
         await page.getByRole("button", { name: "Add photo", exact: true }).click();
         await (await chooser).setFiles({ name: "event-photo.png", mimeType: "image/png",
