@@ -164,7 +164,7 @@ function CreateIncidentForm() {
           <Text style={styles.locateText}>{locating ? t("incidents.locating") : t("incidents.useCurrentLocation")}</Text>
         </Pressable>
         {resolvingAddress ? <Text style={styles.helper}>{t("incidents.resolvingAddress")}</Text> : null}
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded: mapOpen }}
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: mapOpen }} aria-expanded={mapOpen}
           onPress={() => setMapOpen((open) => !open)} style={styles.locateButton}>
           <Ionicons name={mapOpen ? "chevron-up" : "chevron-down"} size={17} color={theme.primaryText} />
           <Text style={styles.locateText}>{t("incidents.adjustMapPin")}</Text>

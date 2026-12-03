@@ -396,7 +396,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
               </Pressable>
               {locationNotice ? <Text accessibilityLiveRegion="polite" style={locationNotice === "denied" ? styles.locationNoticeError : styles.helper}>{t(`createEvent.locationStatus.${locationNotice}`)}</Text> : null}
               <Pressable testID="event-create-map-toggle" accessibilityRole="button"
-                accessibilityState={{ expanded: mapOpen }} onPress={() => setMapOpen((open) => !open)}
+                accessibilityState={{ expanded: mapOpen }} aria-expanded={mapOpen} onPress={() => setMapOpen((open) => !open)}
                 style={styles.locationButton}>
                 <Text style={styles.locationButtonText}>{t("incidents.adjustMapPin")}</Text>
               </Pressable>
@@ -415,7 +415,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
         </View>
         <View style={styles.card}>
           <Pressable testID="event-create-advanced" accessibilityRole="button"
-            accessibilityLabel={t("createEvent.advancedOptions")} accessibilityState={{ expanded: advancedOpen }}
+            accessibilityLabel={t("createEvent.advancedOptions")} accessibilityState={{ expanded: advancedOpen }} aria-expanded={advancedOpen}
             onPress={() => setAdvancedOpen((open) => !open)} style={styles.disclosure}>
             <View style={styles.disclosureCopy}>
               <Text style={styles.label}>{t("createEvent.advancedOptions")}</Text>
