@@ -1,3 +1,4 @@
+import { TourCreatePreview } from "./TourCreatePreview";
 import { tourPreviewColors as lessonColors } from "./tourPreviewColors";
 import { useReduceMotion } from "@/theme/useReduceMotion";
 import { FullscreenDialog } from "@/navigation/FullscreenDialog";
@@ -49,6 +50,7 @@ export function DiscoverTour() {
   const total = tourStepCount();
   const markerLesson = step.id === "pins" || step.id === "preview";
   const previewLesson = step.id === "preview";
+  const timingLesson = step.id === "when";
   const reduceMotion = useReduceMotion();
   const [filterDemoOpen, setFilterDemoOpen] = useState(false);
   const showingFilterDemo = step.id === "filters" && filterDemoOpen;
@@ -97,6 +99,11 @@ export function DiscoverTour() {
     }
     setIndex(tourStep(next).index);
   }, [dismiss]);
+
+  const advance = useCallback(() => {
+    if (step.id === "filters" && !showingFilterDemo) setFilterDemoOpen(true);
+    else go(index + 1);
+  }, [step.id, showingFilterDemo, go, index]);
 
   useEffect(() => {
     if (!visible) return;
@@ -159,7 +166,7 @@ export function DiscoverTour() {
       }
       if (event.key === "ArrowRight") {
         event.preventDefault();
-        go(index + 1);
+        advance();
         return;
       }
       if (event.key === "ArrowLeft") {
@@ -186,7 +193,7 @@ export function DiscoverTour() {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [bubbleRef, dismiss, go, index, visible]);
+  }, [advance, bubbleRef, dismiss, go, index, visible]);
 
   if (decision === "intro" && onDiscover) {
     return <FullscreenDialog visible onClose={dismiss} label={t("tour.introTitle")} transparent>
@@ -225,7 +232,7 @@ export function DiscoverTour() {
     bottom: Math.max(insets.bottom, 12),
     left: Math.max(insets.left, 12),
   };
-  const maxBubbleWidth = width >= phoneLayoutWidth && step.id === "when" ? 500 : 360;
+  const maxBubbleWidth = width >= phoneLayoutWidth && (step.id === "details" || timingLesson) ? 500 : 360;
   const bubbleWidth = Math.min(maxBubbleWidth, Math.max(220, width - safe.left - safe.right));
   const targetBox = target?.index === index ? target.box : null;
   const mapHole = step.target === "map" && targetBox ? frameMapHole(targetBox, { width, height }) : null;
@@ -237,7 +244,7 @@ export function DiscoverTour() {
   const placement = hole
     ? placeBubble({ hole, screen: { width, height }, bubble: { width: bubbleWidth, height: bubbleHeight }, safe })
     : { x: safe.left, y: Math.max(safe.top, height / 2 - bubbleHeight / 2) };
-  const besideCard = Platform.OS === "web" && width >= 1000 && height <= 820 && step.id === "when";
+  const besideCard = Platform.OS === "web" && width >= 1000 && height <= 820 && step.id === "details";
   const sideAvoid = besidePanel && target?.index === index ? target.avoid : besideCard ? hole : null;
   const beside = hole && sideAvoid
     ? placeBubbleBeside({ hole, avoid: sideAvoid, screen: { width, height }, bubble: { width: bubbleWidth, height: bubbleHeight }, safe })
@@ -268,10 +275,7 @@ export function DiscoverTour() {
         <Pressable
           accessible={false}
           testID="tour-target-action"
-          onPress={() => {
-            if (step.id === "filters" && !showingFilterDemo) setFilterDemoOpen(true);
-            else go(index + 1);
-          }}
+          onPress={advance}
           style={[styles.blocker, { left: hole.x, top: hole.y, width: hole.width, height: hole.height }]}
         />
       ) : null}
@@ -290,25 +294,31 @@ export function DiscoverTour() {
           const next = Math.ceil(event.nativeEvent.layout.height);
           setBubbleHeight((current) => (current === next ? current : next));
         }}
-        style={[styles.bubble, markerLesson && styles.lessonBubble, { left: position.x, top: position.y, width: beside?.width ?? bubbleWidth }]}
+        style={[styles.bubble, markerLesson && styles.lessonBubble, { left: position.x, top: position.y, width: beside?.width ?? bubbleWidth, ...(timingLesson ? { maxHeight: height - safe.top - safe.bottom } : {}) }]}
         {...(Platform.OS === "web" ? { tabIndex: -1 as const } : {})}
       >
         <Text accessibilityRole="header" nativeID="discover-tour-title" style={[styles.title, markerLesson && styles.lessonTitle]}>{title}</Text>
-        <Text ref={bodyRef} accessibilityLiveRegion="polite" style={[styles.body, markerLesson && styles.lessonText]}>{body}</Text>
+        {timingLesson ? (
+          <ScrollView style={styles.timingScroll} contentContainerStyle={styles.timingContent}>
+            <Text ref={bodyRef} accessibilityLiveRegion="polite" style={[styles.body, markerLesson && styles.lessonText]}>{body}</Text>
+            <TourCreatePreview />
+          </ScrollView>
+        ) : <Text ref={bodyRef} accessibilityLiveRegion="polite" style={[styles.body, markerLesson && styles.lessonText]}>{body}</Text>}
         <View testID="tour-footer" style={[styles.footer, markerLesson && styles.lessonFooter]}>
-          <View testID="tour-progress-track" style={styles.progressTrack} accessible={false}>
+          <View testID="tour-progress-track" style={styles.progressTrack} accessibilityRole="progressbar"
+            aria-valuemin={0} aria-valuemax={total} aria-valuenow={index + 1}
+            aria-valuetext={t("tour.progress", { current: index + 1, total })}
+            accessibilityValue={{ min: 0, max: total, now: index + 1, text: t("tour.progress", { current: index + 1, total }) }}>
             {Array.from({ length: total }, (_, segment) => (
               <View key={segment} style={[styles.progressSegment, segment <= index && (markerLesson ? styles.lessonSegmentActive : styles.progressSegmentActive)]} />
             ))}
           </View>
-          <Text testID="tour-progress" accessibilityLabel={t("tour.progress", { current: index + 1, total })}
-            style={[styles.progress, markerLesson && styles.lessonProgress]}>{t("tour.progress", { current: index + 1, total })}</Text>
           <View style={styles.primaryAction}>
             {markerLesson ? (
-              <Pressable accessibilityRole="button" onPress={() => go(index + 1)} style={styles.lessonPrimary}>
+              <Pressable accessibilityRole="button" onPress={advance} style={styles.lessonPrimary}>
                 <Text style={styles.lessonPrimaryText}>{t("tour.next")}</Text>
               </Pressable>
-            ) : <GradientButton label={t(step.id === "finish" ? "tour.explore" : "tour.next")} onPress={() => go(index + 1)} />}
+            ) : <GradientButton label={t(step.id === "finish" ? "tour.explore" : "tour.next")} onPress={advance} />}
           </View>
           {step.id !== "finish" ? (
             <View testID="tour-actions" style={styles.actions}>
@@ -408,7 +418,7 @@ function createStyles(theme: Palette) {
   return StyleSheet.create({
     host: { ...StyleSheet.absoluteFill, zIndex: 40 },
     blocker: { position: "absolute", backgroundColor: "transparent" },
-    ring: { position: "absolute", borderWidth: 3, borderColor: "#FF6B4A" },
+    ring: { position: "absolute", borderWidth: 3, borderColor: "#FF7628" },
     footer: { backgroundColor: theme.surface, borderRadius: 12, padding: 8, gap: 4 },
     progressTrack: { flexDirection: "row", gap: 4 },
     progressSegment: { flex: 1, height: 4, borderRadius: 2, backgroundColor: theme.muted },
@@ -427,14 +437,14 @@ function createStyles(theme: Palette) {
       backgroundColor: theme.surfaceRaised,
       ...theme.shadow,
     },
-    progress: { color: theme.muted, textAlign: "center", ...typography.progress },
+    timingScroll: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
+    timingContent: { gap: 8 },
     title: { ...typography.heading, color: theme.primaryText },
     body: { color: theme.ink, fontSize: 16, lineHeight: 22 },
     lessonRing: { borderColor: lessonColors.coral },
     lessonBubble: { backgroundColor: lessonColors.background, borderColor: lessonColors.footer },
     lessonTitle: { color: lessonColors.text },
     lessonText: { color: lessonColors.secondary },
-    lessonProgress: { color: lessonColors.secondary, textTransform: "uppercase" },
     lessonFooter: { backgroundColor: lessonColors.footer },
     lessonSegmentActive: { backgroundColor: lessonColors.coral },
     lessonPrimary: { backgroundColor: lessonColors.coral, borderRadius: 10, paddingHorizontal: 16, minHeight: 44, justifyContent: "center" },

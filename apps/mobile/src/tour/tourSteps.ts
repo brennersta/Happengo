@@ -3,6 +3,7 @@ export const tourStepIds = [
   "gesture",
   "pins",
   "preview",
+  "details",
   "search",
   "filters",
   "create",
@@ -17,10 +18,11 @@ export const tourTargets = {
   gesture: "map",
   pins: "pin",
   preview: "preview",
+  details: "details",
   search: "search",
   filters: "filters",
   create: "create",
-  when: "when",
+  when: "map",
   finish: "map",
 } as const;
 

@@ -313,6 +313,8 @@
     },
     "itemsNearYou": "Eventos e ocorrências próximas ({count})",
     "dismissEmptyInvite": "Fechar sugestão de evento",
+    "emptyMapHint": "Ainda não há eventos por aqui.",
+    "emptyMapCreate": "Criar um?",
     "emptyTitle": "Ainda não há eventos por aqui",
     "emptyInvite": "Que tal marcar um churrasco ou um jogo de futebol com a galera?"
   },
@@ -553,11 +555,11 @@
     "welcome": "Este mapa mostra os eventos e experiências que acontecem perto de você.",
     "gesturePointer": "Clique e arraste para mover o mapa. Use a roda do mouse ou os botões de zoom para aproximar ou afastar a visualização.",
     "pinsPointer": "Cada marcador representa um evento que acontece perto de você. Clique neste marcador para descobrir mais detalhes!",
-    "previewPointer": "Ao clicar em um marcador, você consegue conhecer melhor o evento e descobrir como participar.",
+    "previewPointer": "Ao clicar em um marcador, aparece um cartão com um resumo do evento, incluindo o que vai acontecer, quando e onde.",
     "createPointer": "Tem um programa para compartilhar? Clique em Criar e descubra como publicar um evento em poucos passos. Pode ser uma partida de futebol, uma roda de violão, um bazar ou até um happy hour com a galera!",
     "gesture": "Mova o mapa com um dedo e use dois dedos para aproximar ou afastar e explorar cada detalhe.",
     "pins": "Cada marcador representa um evento que acontece perto de você. Toque neste marcador para descobrir mais detalhes!",
-    "preview": "Ao tocar em um marcador, você consegue conhecer melhor o evento e descobrir como participar.",
+    "preview": "Ao tocar em um marcador, aparece um cartão com um resumo do evento, incluindo o que vai acontecer, quando e onde.",
     "search": "Use a lupa para buscar um bairro, uma rua ou uma cidade. O mapa vai até o local escolhido e mostra os eventos daquela região.",
     "filters": "Use os filtros para selecionar as categorias de eventos que deseja encontrar e personalize sua experiência.",
     "create": "Tem um programa para compartilhar? Toque em Criar e descubra como publicar um evento em poucos passos. Pode ser uma partida de futebol, uma roda de violão, um bazar ou até um happy hour com a galera!",
@@ -575,7 +577,7 @@
     "welcomeTitle": "Tudo começa por aqui!",
     "gestureTitle": "Descubra tudo ao seu redor!",
     "pinsTitle": "O que são esses marcadores?",
-    "previewTitle": "Descubra os detalhes!",
+    "previewTitle": "Veja uma prévia do evento!",
     "searchTitle": "Explore outros lugares!",
     "filtersTitle": "Encontre o que combina com você!",
     "createTitle": "Crie o seu evento!",
@@ -587,7 +589,9 @@
     "previewEventName": "Música ao vivo",
     "previewEventTime": "Hoje, às 18h30",
     "previewEventPlace": "Parque central",
-    "previewEventDescription": "Uma noite de música, boas conversas e diversão. Venha participar!"
+    "previewEventDescription": "Uma noite de música, boas conversas e diversão. Venha participar!",
+    "detailsTitle": "Explore todos os detalhes!",
+    "details": "Toque no cartão de prévia para abrir a página completa do evento. Lá você encontra a descrição, data, horário, endereço e outras informações importantes."
   },
   "coverPhoto": {
     "label": "Foto de capa (opcional)",

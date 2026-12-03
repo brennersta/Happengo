@@ -10,7 +10,7 @@ test("every supported tag has one stable color and unknown tags use the neutral 
   expect(markerColor(null)).toBe(NEUTRAL_MARKER_COLOR);
   expect(markerColor(undefined)).toBe(NEUTRAL_MARKER_COLOR);
   expect(markerColor("Fire")).toBe(NEUTRAL_MARKER_COLOR);
-  expect(EVENT_MARKER_COLOR).toBe("#FF6B4A");
+  expect(EVENT_MARKER_COLOR).toBe("#FF7628");
   expect(CLUSTER_MARKER_COLOR).toBe(EVENT_MARKER_COLOR);
   expect(NEUTRAL_MARKER_COLOR).toBe(EVENT_MARKER_COLOR);
   expect(INCIDENT_MARKER_COLOR).toBe("#C2410C");

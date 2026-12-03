@@ -1,53 +1,42 @@
 import { useEffect, useState } from "react";
-import { useReduceMotion } from "@/theme/useReduceMotion";
-import { Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { DateTimeField } from "@/events/DateTimeField";
 import { EventTimingChoices } from "@/events/EventTimingChoices";
-import { mapPopupPlacement } from "@/navigation/mapPopupLayout";
-import { MapPopup } from "@/navigation/MapPopup";
 import { useThemedStyles } from "@/theme/ThemeProvider";
-import { typography, type Palette } from "@/theme/theme";
-import { useAnchorRef, useTourAnchor } from "./tourAnchors";
+import type { Palette } from "@/theme/theme";
+import { useReduceMotion } from "@/theme/useReduceMotion";
 
 export function TourCreatePreview() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const styles = useThemedStyles(createStyles);
-  const { width } = useWindowDimensions();
-  const dialog = mapPopupPlacement(width, Platform.OS === "web", "tour") === "dialog";
-  const ref = useAnchorRef();
   const reduceMotion = useReduceMotion();
   const [scheduled, setScheduled] = useState(false);
   const [duration, setDuration] = useState(120);
-  const [date] = useState(() => new Date(Date.now() + 86400000).toISOString().slice(0, 10));
+  const [date] = useState(() => Date.now() + 86_400_000);
   useEffect(() => {
     if (reduceMotion) return;
     const schedule = setTimeout(() => setScheduled(true), 850);
     const selectDuration = setTimeout(() => setDuration(60), 1700);
     return () => { clearTimeout(schedule); clearTimeout(selectDuration); };
   }, [reduceMotion]);
-  useTourAnchor("when", ref);
-
+  const later = reduceMotion || scheduled;
+  const formattedDate = new Intl.DateTimeFormat(i18n.language, {
+    dateStyle: "medium", timeZone: "Europe/Tallinn",
+  }).format(date);
   return (
-    <View pointerEvents="box-none" style={StyleSheet.absoluteFill} testID="tour-create-form">
-      <MapPopup dialog="tour" onClose={() => {}}>
-        <View ref={dialog ? ref : undefined} collapsable={false} style={styles.content}>
-          <Text testID="tour-card-title" style={styles.title}>{t("tour.example")}</Text>
-          <View ref={dialog ? undefined : ref} collapsable={false} testID="tour-when" style={styles.section}>
-            <EventTimingChoices choice={scheduled ? "later" : "now"} duration={duration}>
-              {scheduled ? <DateTimeField label={t("createEvent.startDate")} mode="date" value={date} onChange={() => {}} /> : null}
-            </EventTimingChoices>
-          </View>
-        </View>
-      </MapPopup>
+    <View testID="tour-create-form" style={styles.content}>
+      <EventTimingChoices choice={later ? "later" : "now"} duration={reduceMotion ? 60 : duration}>
+        <Text testID="tour-timing-date" style={styles.date}>
+          {later ? formattedDate : t("createEvent.startNow")}
+        </Text>
+      </EventTimingChoices>
     </View>
   );
 }
 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
-    content: { padding: 18, gap: 8 },
-    title: { color: theme.ink, ...typography.heading },
-    section: { gap: 8, padding: 5 },
+    content: { padding: 8, borderRadius: 12, backgroundColor: theme.surface },
+    date: { color: theme.ink, fontSize: 14, lineHeight: 20, paddingVertical: 4 },
   });
 }
