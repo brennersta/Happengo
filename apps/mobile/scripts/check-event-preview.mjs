@@ -12,6 +12,7 @@ test("public event previews contain escaped title, date and photo in crawler-rea
   const tags = await eventPreviewTags(url, async (target, options) => {
     assert.equal(new URL(target).origin, "https://api.happengo.app");
     assert.equal(options.headers, undefined);
+    assert.equal(options.redirect, "manual");
     return Response.json(event);
   });
   assert.match(tags, /Football &quot;&lt;today&gt;&quot;/);

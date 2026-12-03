@@ -13,7 +13,7 @@ export async function eventPreviewTags(url, fetchEvent = fetch) {
 
   // Fetch as an anonymous visitor. Never forward cookies, authorization, or share tokens.
   const response = await fetchEvent(`${apiOrigin}/v1/events/${match[1]}`, {
-    redirect: "error", signal: AbortSignal.timeout(2500),
+    redirect: "manual", signal: AbortSignal.timeout(2500),
   });
   if (!response.ok) return null;
   const event = await response.json();
