@@ -1,16 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { Text } from "react-native";
-import { addSuggestionTag, showTitleSuggestions, titleSuggestions, titleRotationInterval, useTitleExample } from "./titleSuggestions";
-
-test("suggestions preserve prior tags and only show on an empty create form", () => {
-  expect(titleSuggestions).toEqual({ pickupFootball: "Sports", guitarCircle: "Music", garageSale: "Family", happyHour: "Nightlife" });
-  expect(addSuggestionTag([], "pickupFootball")).toEqual(["Sports"]);
-  expect(addSuggestionTag(["Art"], "garageSale")).toEqual(["Art", "Family"]);
-  expect(addSuggestionTag(["Music", "Art"], "guitarCircle")).toEqual(["Music", "Art"]);
-  expect(showTitleSuggestions(false, "")).toBe(true);
-  expect(showTitleSuggestions(true, "")).toBe(false);
-  expect(showTitleSuggestions(false, "A title")).toBe(false);
-});
+import { titleRotationInterval, useTitleExample } from "./titleSuggestions";
 
 test("example rotation waits four seconds and pauses for focus or reduced motion", async () => {
   function Example({ focused = false, reduce = false }: { focused?: boolean; reduce?: boolean }) {

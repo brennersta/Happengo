@@ -461,12 +461,6 @@
       "guitarCircle": "Guitar circle in the square",
       "garageSale": "Garage sale on Saturday",
       "happyHour": "Happy hour with friends, come along"
-    },
-    "suggestions": {
-      "pickupFootball": "Football",
-      "guitarCircle": "Guitar circle",
-      "garageSale": "Garage sale",
-      "happyHour": "Happy hour"
     }
   },
   "eventDetail": {
