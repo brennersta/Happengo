@@ -688,6 +688,43 @@ async function captureTour(browser, options) {
     }
     for (let step = 1; step <= 10; step += 1) {
       await page.getByText(options.progress(step)).waitFor();
+      const bubble = page.getByTestId("tour-bubble");
+      const heading = bubble.getByRole("heading");
+      const progress = bubble.getByTestId("tour-progress");
+      const titleColor = await heading.evaluate((node) => getComputedStyle(node).color);
+      assert(titleColor === (options.colorScheme === "dark" ? "rgb(255, 156, 134)" : "rgb(194, 65, 42)"),
+        `Expected an orange tour title, got ${titleColor}.`);
+      const [headingBox, progressBox] = await Promise.all([heading.boundingBox(), progress.boundingBox()]);
+      assert(headingBox && progressBox && progressBox.y >= headingBox.y + headingBox.height, "Tour progress is above the heading.");
+      const footer = bubble.getByTestId("tour-footer");
+      const track = footer.getByTestId("tour-progress-track");
+      assert(await track.locator(":scope > *").count() === 10, "Expected ten tour progress segments.");
+      assert(await footer.evaluate((node) => {
+        const track = node.querySelector('[data-testid="tour-progress-track"]').getBoundingClientRect();
+        const progress = node.querySelector('[data-testid="tour-progress"]').getBoundingClientRect();
+        const primary = node.querySelector('[role="button"]').getBoundingClientRect();
+        const footer = node.getBoundingClientRect();
+        return track.y <= progress.y && progress.bottom <= primary.y &&
+          Math.abs(primary.x + primary.width / 2 - footer.x - footer.width / 2) <= 2;
+      }), "Expected centered tour progress and primary action in the footer.");
+      if (step === 2) await page.getByTestId("tour-pinch-hand").waitFor({ state: "attached" });
+      if (step === 10) {
+        assert(await footer.getByRole("button").count() === 1, "The final tutorial card should have one action.");
+        if (options.width === 375) {
+          await page.setViewportSize({ width: 320, height: options.height });
+          await page.waitForFunction(() => {
+            const button = document.querySelector('[data-testid="tour-footer"] [role="button"]');
+            if (!button) return false;
+            const bounds = button.getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(button);
+            const label = range.getBoundingClientRect();
+            return bounds.left >= 0 && bounds.right <= innerWidth && bounds.bottom <= innerHeight &&
+              label.left >= bounds.left - 1 && label.right <= bounds.right + 1;
+          });
+          await page.setViewportSize({ width: options.width, height: options.height });
+        }
+      }
       const ring = page.getByTestId("tour-spotlight");
       await ring.waitFor({ timeout: 12_000 });
       const rect = await ring.boundingBox();
@@ -828,7 +865,7 @@ async function assertTourCard(page, options, step) {
   await page.waitForFunction(() => {
     const ring = document.querySelector('[data-testid="tour-spotlight"]')?.getBoundingClientRect();
     const bubble = document.querySelector('[data-testid="tour-bubble"]')?.getBoundingClientRect();
-    return ring && bubble && (bubble.bottom <= ring.top || bubble.top >= ring.bottom);
+    return ring && bubble && (bubble.bottom <= ring.top || bubble.top >= ring.bottom || bubble.right <= ring.left);
   });
   const dialog = await shell.boundingBox();
   const ring = await page.getByTestId("tour-spotlight").boundingBox();

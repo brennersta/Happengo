@@ -151,7 +151,7 @@ test("personal event examples and invitation use the agreed Brazilian Portuguese
   });
   expect(ptBR.discover.emptyTitle).toBe("Ainda não há eventos por aqui");
   expect(ptBR.discover.emptyInvite).toBe("Que tal marcar um churrasco ou um jogo de futebol com a galera?");
-  expect(ptBR.tour.create).toContain("churrasco");
+  expect(ptBR.tour.create).toBe("Tem um programa para compartilhar? Toque em Criar e descubra como publicar um evento em poucos passos. Pode ser uma partida de futebol, uma roda de violão, um bazar ou até um happy hour com a galera!");
   for (const locale of [en, et]) {
     expect(locale.createEvent.titleExamples.pickupFootball).not.toBe(ptBR.createEvent.titleExamples.pickupFootball);
     expect(locale.discover.emptyInvite).not.toBe(ptBR.discover.emptyInvite);
