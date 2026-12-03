@@ -707,7 +707,14 @@ async function captureTour(browser, options) {
         return track.y <= progress.y && progress.bottom <= primary.y &&
           Math.abs(primary.x + primary.width / 2 - footer.x - footer.width / 2) <= 2;
       }), "Expected centered tour progress and primary action in the footer.");
-      if (step === 2) await page.getByTestId("tour-pinch-hand").waitFor({ state: "attached" });
+      if (step === 2) {
+        assert(await page.getByTestId("tour-pinch-hand").count() === 2, "Zoom should show two pointing hands.");
+        await page.waitForFunction(() => {
+          const [left, right] = document.querySelectorAll('[data-testid="tour-pinch-hand"]');
+          return left && right && Number(getComputedStyle(left).opacity) > 0.6 &&
+            right.getBoundingClientRect().x - left.getBoundingClientRect().x > 72;
+        });
+      }
       if (step === 10) {
         assert(await footer.getByRole("button").count() === 1, "The final tutorial card should have one action.");
         if (options.width === 375) {
@@ -748,10 +755,11 @@ async function captureTour(browser, options) {
         await shot(page, `${options.prefix}-pins.png`);
       }
       if (step === 3 && options.emptyViewport) {
-        await page.locator(".maplibregl-marker[aria-label^='Exemplo']").waitFor();
+        await page.locator(".maplibregl-marker[aria-label^='Happy hour com a galera!']").waitFor();
       }
       if (step === 4) {
-        await page.getByTestId("tour-preview").getByText("Exemplo · Café com música ao vivo", { exact: true }).waitFor();
+        await page.getByTestId("tour-preview").getByText("Happy hour com a galera!", { exact: true }).waitFor();
+        await page.getByTestId("tour-preview").getByText("Exemplo", { exact: true }).waitFor();
         const card = await page.getByTestId("tour-preview").boundingBox();
         const cover = await page.getByTestId("event-preview-cover").boundingBox();
         const hole = await ring.boundingBox();
@@ -796,7 +804,7 @@ async function captureTour(browser, options) {
     }
     assert(new URL(page.url()).pathname === "/", "Finishing the tour should leave the user on Discover.");
     await page.getByTestId("discover-tour").waitFor({ state: "hidden" });
-    await page.locator(".maplibregl-marker[aria-label^='Exemplo']").waitFor({ state: "hidden" });
+    await page.locator(".maplibregl-marker[aria-label^='Happy hour com a galera!']").waitFor({ state: "hidden" });
     await page.getByRole("tab", { name: options.profile }).click();
     await page.getByRole("button", { name: options.replay }).waitFor();
     await delay(400);

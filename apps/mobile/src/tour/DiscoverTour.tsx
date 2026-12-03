@@ -2,8 +2,9 @@ import { useReduceMotion } from "@/theme/useReduceMotion";
 import { FullscreenDialog } from "@/navigation/FullscreenDialog";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
 import { AccessibilityInfo, Animated, findNodeHandle, Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import Svg, { G, Path } from "react-native-svg";
+import Svg, { Path } from "react-native-svg";
 import { usePathname } from "expo-router";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -313,17 +314,10 @@ function sameBox(a: Box | null, b: Box | null): boolean {
 
 function GestureHint({ hole, pointer, color }: { hole: Box; pointer: boolean; color: string }) {
   const [progress] = useState(() => new Animated.Value(0));
-  const [spread, setSpread] = useState(0);
   useEffect(() => {
-    const listener = progress.addListener(({ value }) => {
-      setSpread(Math.max(0, Math.min(1, (value - 1.55) / 0.95)));
-    });
-    const animation = Animated.timing(progress, { toValue: 3, duration: 3000, useNativeDriver: false });
+    const animation = Animated.timing(progress, { toValue: 3, duration: 3000, useNativeDriver: Platform.OS !== "web" });
     animation.start();
-    return () => {
-      progress.removeListener(listener);
-      animation.stop();
-    };
+    return () => animation.stop();
   }, [progress]);
   const position = { position: "absolute" as const, left: hole.x + hole.width / 2 - 16, top: hole.y + hole.height / 2 - 16 };
   return <>
@@ -333,18 +327,16 @@ function GestureHint({ hole, pointer, color }: { hole: Box; pointer: boolean; co
     }]}>
       <Ionicons name={pointer ? "move" : "hand-left"} size={32} color={color} />
     </Animated.View>
-    <Animated.View testID="tour-pinch-hand" pointerEvents="none" style={[position, {
-      left: position.left - 19, top: position.top - 20,
-      opacity: progress.interpolate({ inputRange: [0, 1.3, 1.55, 2.5, 3], outputRange: [0, 0, 1, 1, 0] }),
-    }]}>
-      <Svg width={70} height={72} viewBox="0 0 70 72">
-        <G stroke={color} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" fill="none">
-          <Path d="M25 51 C25 60 31 64 38 67 L49 67 C55 60 57 52 57 44 L57 32 Q57 26 52 27 Q48 27 48 33 L48 37 L48 27 Q48 22 43 23 Q39 24 39 29 L39 39 M25 51 L24 44" />
-          <Path transform={`rotate(${35 * spread} 36 42)`} d="M36 42 Q33 34 31 25 L29 17 Q28 12 23 13 Q19 14 20 19 L24 35" />
-          <Path transform={`rotate(${-27 * spread} 24 51)`} d="M24 51 L17 43 Q12 38 14 33 Q16 29 21 32 L27 38" />
-        </G>
-      </Svg>
-    </Animated.View>
+    {[-1, 1].map((side) => (
+      <Animated.View key={side} testID="tour-pinch-hand" pointerEvents="none" style={[position, {
+        opacity: progress.interpolate({ inputRange: [0, 1.3, 1.55, 2.5, 3], outputRange: [0, 0, 1, 1, 0] }),
+        transform: [{ translateX: progress.interpolate({
+          inputRange: [0, 1.55, 2.5, 3], outputRange: [side * 18, side * 18, side * 48, side * 48],
+        }) }, { scaleX: side }],
+      }]}>
+        <MaterialCommunityIcons name="hand-pointing-up" size={32} color={color} />
+      </Animated.View>
+    ))}
   </>;
 }
 
