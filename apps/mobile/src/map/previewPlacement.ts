@@ -1,13 +1,13 @@
 import type { MapPoint } from "./types";
 
 export function previewPlacement(
-  pin: MapPoint, map: { width: number; height: number }, height: number, topInset: number, bottomInset: number,
+  pin: MapPoint, map: { width: number; height: number }, height: number, topInset: number, bottomInset: number, markerClearance = 7,
 ) {
   const width = Math.max(1, Math.min(350, map.width - 24));
   const bottomEdge = map.height - bottomInset;
   const maxHeight = Math.max(1, bottomEdge - topInset);
   const cardHeight = Math.min(height, maxHeight);
-  const above = pin.y - cardHeight - 7;
+  const above = pin.y - cardHeight - markerClearance;
   const below = pin.y + 7;
   const opensAbove = above >= topInset || below + cardHeight > bottomEdge;
   const top = clamp(opensAbove ? above : below, topInset, bottomEdge - cardHeight);

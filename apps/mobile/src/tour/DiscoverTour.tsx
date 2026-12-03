@@ -1,3 +1,4 @@
+import { tourPreviewColors as lessonColors } from "./tourPreviewColors";
 import { useReduceMotion } from "@/theme/useReduceMotion";
 import { FullscreenDialog } from "@/navigation/FullscreenDialog";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentRef } from "react";
@@ -46,6 +47,8 @@ export function DiscoverTour() {
   const bodyRef = useRef<ComponentRef<typeof Text>>(null);
   const step = tourStep(index);
   const total = tourStepCount();
+  const markerLesson = step.id === "pins" || step.id === "preview";
+  const previewLesson = step.id === "preview";
   const reduceMotion = useReduceMotion();
   const [filterDemoOpen, setFilterDemoOpen] = useState(false);
   const showingFilterDemo = step.id === "filters" && filterDemoOpen;
@@ -101,7 +104,7 @@ export function DiscoverTour() {
     const measure = () => {
       void Promise.all([
         measureTourTarget(targetId),
-        besidePanel ? measureTourAnchor("filters-panel") : null,
+        besidePanel ? measureTourAnchor("filters-panel") : previewLesson ? measureTourTarget("pin") : null,
       ]).then(([box, avoid]) => {
         if (alive) {
           setTarget((previous) => previous?.index === index && sameBox(previous.box, box) && sameBox(previous.avoid, avoid) ? previous : { index, box, avoid });
@@ -126,7 +129,7 @@ export function DiscoverTour() {
       window.removeEventListener("orientationchange", measure);
       window.removeEventListener("scroll", measure, true);
     };
-  }, [visible, index, targetId, width, height, besidePanel]);
+  }, [visible, index, targetId, width, height, besidePanel, previewLesson]);
 
   useEffect(() => {
     if (!visible) return;
@@ -222,7 +225,7 @@ export function DiscoverTour() {
     bottom: Math.max(insets.bottom, 12),
     left: Math.max(insets.left, 12),
   };
-  const maxBubbleWidth = width >= phoneLayoutWidth && (step.id === "details" || step.id === "when") ? 500 : 360;
+  const maxBubbleWidth = width >= phoneLayoutWidth && step.id === "when" ? 500 : 360;
   const bubbleWidth = Math.min(maxBubbleWidth, Math.max(220, width - safe.left - safe.right));
   const targetBox = target?.index === index ? target.box : null;
   const mapHole = step.target === "map" && targetBox ? frameMapHole(targetBox, { width, height }) : null;
@@ -234,7 +237,7 @@ export function DiscoverTour() {
   const placement = hole
     ? placeBubble({ hole, screen: { width, height }, bubble: { width: bubbleWidth, height: bubbleHeight }, safe })
     : { x: safe.left, y: Math.max(safe.top, height / 2 - bubbleHeight / 2) };
-  const besideCard = Platform.OS === "web" && width >= 1000 && height <= 820 && (step.id === "when" || step.id === "details");
+  const besideCard = Platform.OS === "web" && width >= 1000 && height <= 820 && step.id === "when";
   const sideAvoid = besidePanel && target?.index === index ? target.avoid : besideCard ? hole : null;
   const beside = hole && sideAvoid
     ? placeBubbleBeside({ hole, avoid: sideAvoid, screen: { width, height }, bubble: { width: bubbleWidth, height: bubbleHeight }, safe })
@@ -242,7 +245,8 @@ export function DiscoverTour() {
   const position = beside ?? (showingFilterDemo && !besidePanel && hole && safe.top + bubbleHeight + 12 < hole.y
     ? { ...placement, y: safe.top }
     : placement);
-  const dim = (showingFilterDemo || step.id === "pins")
+  const selectedPin = previewLesson && target?.index === index ? target.avoid : null;
+  const dim = markerLesson ? "rgba(21,21,21,0.70)" : showingFilterDemo
     ? "rgba(0,0,0,0.36)"
     : theme.scheme === "dark" ? "rgba(0,0,0,0.78)" : "rgba(20,33,61,0.68)";
 
@@ -267,9 +271,12 @@ export function DiscoverTour() {
           style={[styles.blocker, { left: hole.x, top: hole.y, width: hole.width, height: hole.height }]}
         />
       ) : null}
-      {hole ? <View pointerEvents="none" testID="tour-spotlight" style={[styles.ring, { left: hole.x, top: hole.y, width: hole.width, height: hole.height, borderRadius: spotlightRadius(hole) }]} /> : null}
+      {hole ? <View pointerEvents="none" testID="tour-spotlight" style={[styles.ring, markerLesson && styles.lessonRing, { left: hole.x, top: hole.y, width: hole.width, height: hole.height, borderRadius: spotlightRadius(hole) }]} /> : null}
       {hole && !reduceMotion && step.id === "gesture" ? <GestureHint hole={hole} pointer={pointer} color={theme.primary} /> : null}
-      {hole && !reduceMotion && ["preview", "search", "filters", "create"].includes(step.id)
+      {selectedPin ? <View pointerEvents="none" style={{ position: "absolute", left: selectedPin.x + selectedPin.width / 2 - 9, top: selectedPin.y - 16 }}>
+        <Ionicons testID="tour-selected-pin-arrow" name="caret-down" size={18} color={lessonColors.coral} />
+      </View> : null}
+      {hole && !reduceMotion && ["search", "filters", "create"].includes(step.id)
         ? <SpotlightHint key={targetId} hole={hole} color={theme.primary} hand={!pointer} /> : null}
       <View
         ref={bubbleRef}
@@ -279,26 +286,30 @@ export function DiscoverTour() {
           const next = Math.ceil(event.nativeEvent.layout.height);
           setBubbleHeight((current) => (current === next ? current : next));
         }}
-        style={[styles.bubble, { left: position.x, top: position.y, width: beside?.width ?? bubbleWidth }]}
+        style={[styles.bubble, markerLesson && styles.lessonBubble, { left: position.x, top: position.y, width: beside?.width ?? bubbleWidth }]}
         {...(Platform.OS === "web" ? { tabIndex: -1 as const } : {})}
       >
-        <Text accessibilityRole="header" nativeID="discover-tour-title" style={styles.title}>{title}</Text>
-        <Text ref={bodyRef} accessibilityLiveRegion="polite" style={styles.body}>{body}</Text>
-        <View testID="tour-footer" style={styles.footer}>
+        <Text accessibilityRole="header" nativeID="discover-tour-title" style={[styles.title, markerLesson && styles.lessonTitle]}>{title}</Text>
+        <Text ref={bodyRef} accessibilityLiveRegion="polite" style={[styles.body, markerLesson && styles.lessonText]}>{body}</Text>
+        <View testID="tour-footer" style={[styles.footer, markerLesson && styles.lessonFooter]}>
           <View testID="tour-progress-track" style={styles.progressTrack} accessible={false}>
             {Array.from({ length: total }, (_, segment) => (
-              <View key={segment} style={[styles.progressSegment, segment <= index && styles.progressSegmentActive]} />
+              <View key={segment} style={[styles.progressSegment, segment <= index && (markerLesson ? styles.lessonSegmentActive : styles.progressSegmentActive)]} />
             ))}
           </View>
           <Text testID="tour-progress" accessibilityLabel={t("tour.progress", { current: index + 1, total })}
-            style={styles.progress}>{t("tour.progress", { current: index + 1, total })}</Text>
+            style={[styles.progress, markerLesson && styles.lessonText]}>{t("tour.progress", { current: index + 1, total })}</Text>
           <View style={styles.primaryAction}>
-            <GradientButton label={t(step.id === "finish" ? "tour.explore" : "tour.next")} onPress={() => go(index + 1)} />
+            {markerLesson ? (
+              <Pressable accessibilityRole="button" onPress={() => go(index + 1)} style={styles.lessonPrimary}>
+                <Text style={styles.lessonPrimaryText}>{t("tour.next")}</Text>
+              </Pressable>
+            ) : <GradientButton label={t(step.id === "finish" ? "tour.explore" : "tour.next")} onPress={() => go(index + 1)} />}
           </View>
           {step.id !== "finish" ? (
             <View testID="tour-actions" style={styles.actions}>
-              {index > 0 ? <TourButton label={t("tour.back")} onPress={() => go(index - 1)} /> : null}
-              <TourButton label={t("tour.skip")} onPress={dismiss} />
+              {index > 0 ? <TourButton markerLesson={markerLesson} label={t("tour.back")} onPress={() => go(index - 1)} /> : null}
+              <TourButton markerLesson={markerLesson} label={t("tour.skip")} onPress={dismiss} />
             </View>
           ) : null}
         </View>
@@ -358,10 +369,10 @@ function SpotlightHint({ hole, color, hand }: { hole: Box; color: string; hand: 
   </Animated.View>;
 }
 
-function TourButton({ label, onPress }: { label: string; onPress: () => void }) {
+function TourButton({ label, onPress, markerLesson }: { label: string; onPress: () => void; markerLesson: boolean }) {
   const styles = useThemedStyles(createStyles);
   return <Pressable accessibilityRole="button" onPress={onPress} style={styles.action}>
-    <Text style={styles.actionText}>{label}</Text>
+    <Text style={[styles.actionText, markerLesson && styles.lessonText]}>{label}</Text>
   </Pressable>;
 }
 
@@ -415,6 +426,14 @@ function createStyles(theme: Palette) {
     progress: { color: theme.muted, textAlign: "center", ...typography.progress },
     title: { ...typography.heading, color: theme.primaryText },
     body: { color: theme.ink, fontSize: 16, lineHeight: 22 },
+    lessonRing: { borderColor: lessonColors.coral },
+    lessonBubble: { backgroundColor: lessonColors.background, borderColor: lessonColors.footer },
+    lessonTitle: { color: lessonColors.text },
+    lessonText: { color: lessonColors.secondary },
+    lessonFooter: { backgroundColor: lessonColors.footer },
+    lessonSegmentActive: { backgroundColor: lessonColors.coral },
+    lessonPrimary: { backgroundColor: lessonColors.coral, borderRadius: 10, paddingHorizontal: 16, minHeight: 44, justifyContent: "center" },
+    lessonPrimaryText: { color: lessonColors.background, fontSize: 16, lineHeight: 22, fontWeight: "800" },
     welcomeCard: { width: "100%", maxWidth: 600, maxHeight: "100%", flexShrink: 1, overflow: "hidden", borderRadius: 18, backgroundColor: theme.surface },
     welcomeScroll: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
     welcomeContent: { padding: 18, gap: 8 },

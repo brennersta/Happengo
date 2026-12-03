@@ -43,7 +43,7 @@ import { useAnchorRef, useTourAnchor } from "@/tour/tourAnchors";
 import { tourSession } from "@/tour/tourSession";
 import { exampleEvent, tourEventSet, tourFilters, tourPresentation } from "@/tour/tourDemo";
 import { TourCreatePreview } from "@/tour/TourCreatePreview";
-import { TourEventDetails } from "@/tour/TourEventDetails";
+import { TourMarkerPreview } from "@/tour/TourMarkerPreview";
 
 const initialBounds: MapBounds = {
   southWest: { longitude: TALLINN.longitude - 0.05, latitude: TALLINN.latitude - 0.03 },
@@ -236,12 +236,13 @@ export default function DiscoverScreen() {
     ? item.value.id === selectedMarkerId
     : `incident:${item.value.id}` === selectedMarkerId) ?? null : null;
   const countSource = viewportQuery.data?.items ?? [];
-  const showExtraPins = tourStep === "pins" || tourStep === "finish" || tourStep === "filters" || (tourStep === "apply" && !tourCategoryActive);
+  const markerLesson = tourStep === "pins" || tourStep === "preview";
+  const showExtraPins = markerLesson || tourStep === "finish" || tourStep === "filters" || (tourStep === "apply" && !tourCategoryActive);
   const tourMapEvents = showExtraPins && tourEvent ? [
     tourEvent,
     ...[-1, 1].map((side) => ({
       ...tourEvent, id: `tour-example-${side}`,
-      latitude: tourEvent.latitude + side * (bounds.northEast.latitude - bounds.southWest.latitude) / 8,
+      latitude: tourEvent.latitude + (markerLesson ? 1 : side) * (bounds.northEast.latitude - bounds.southWest.latitude) / 8,
       longitude: tourEvent.longitude + side * (bounds.northEast.longitude - bounds.southWest.longitude) / 4,
       tags: [side === 1 ? "Food" as const : "Sports" as const],
     })),
@@ -255,7 +256,8 @@ export default function DiscoverScreen() {
     tagLabel: event.tags[0] ? t(`tags.${event.tags[0]}`) : null,
     happeningNow: isHappeningNow(event.startAt, event.endAt, new Date(now)),
     tourPulse: tourStep === "finish" || tourStep === "pins",
-    tourHighlight: tourStep === "pins" && event.id === tourEvent?.id,
+    tourMarker: markerLesson,
+    tourHighlight: markerLesson && event.id === tourEvent?.id,
     verifiedLabel: event.hostVerification ? t("publicProfile.verified", { label: event.hostVerification.label }) : undefined,
   }));
   const incidentMarkers: MapMarker[] = (incidentsQuery.data ?? []).filter((incident) => incident.isActive).map((incident) => ({
@@ -289,7 +291,7 @@ export default function DiscoverScreen() {
   const wideList = wide && showList && !tour;
   const popupOpen = useSyncExternalStore(popupPresence.subscribe, popupPresence.getSnapshot, () => false);
   const hideWideToolbar = Platform.OS === "web" && !phone && Boolean(
-    tour ? tour.detailsOpen || tour.createOpen : popupOpen && showMap,
+    tour ? tour.createOpen : popupOpen && showMap,
   );
   const shownDrawer = tour ? tour.filterOpen : filtersOpen;
   const previewOpen = !tour && showMap && Boolean(selectedItem && selectedMarkerPosition);
@@ -651,7 +653,8 @@ export default function DiscoverScreen() {
                 {t("tour.example")}
               </Text>
             ) : null}
-            {tour?.previewOpen && tourEvent && pinPoint ? <MapMarkerPreview item={{ kind: "event", value: tourEvent }} now={now} position={pinPoint} mapSize={mapSize} topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={locateControlBottom + insets.bottom} onClose={() => {}} onOpen={() => {}} animateEntry={!reduceMotion} exampleLabel={t("tour.example")} /> : null}
+            {tour?.previewOpen && pinPoint ? <TourMarkerPreview pin={pinPoint} mapSize={mapSize}
+              topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={locateControlBottom + insets.bottom} /> : null}
             {!tour && selectedItem && selectedMarkerPosition ? <MapMarkerPreview item={selectedItem} now={now} onExpired={() => void activeQuery.refetch()} position={selectedMarkerPosition} mapSize={mapSize} topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={8 + insets.bottom} onClose={clearSelectedMarker} onOpen={() => {
               clearSelectedMarker();
               if (selectedItem.kind === "incident") router.push({ pathname: "/incidents/[id]" as never, params: { id: selectedItem.value.id } });
@@ -737,7 +740,6 @@ export default function DiscoverScreen() {
         />
       ) : null}
       {tour?.createOpen ? <TourCreatePreview /> : null}
-      {tour?.detailsOpen && tourEvent ? <TourEventDetails event={tourEvent} /> : null}
     </View>
   );
 }

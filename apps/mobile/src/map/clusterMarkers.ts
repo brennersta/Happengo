@@ -57,7 +57,7 @@ export function createMarkerIndex(markers: readonly MapMarker[]): MarkerIndex {
 }
 
 export function markerSignature(markers: readonly MapMarker[]): string {
-  return markers.map((marker) => `${marker.id}@${marker.coordinate.longitude},${marker.coordinate.latitude},${marker.kind ?? "event"},${marker.happeningNow ? 1 : 0}${marker.tourHighlight ? ", highlight" : ""}${marker.tourPulse ? ", tour" : ""}${marker.verifiedLabel ? `, ${marker.verifiedLabel}` : ""}`).join(";");
+  return markers.map((marker) => `${marker.id}@${marker.coordinate.longitude},${marker.coordinate.latitude},${marker.kind ?? "event"},${marker.happeningNow ? 1 : 0}${marker.tourMarker ? ", demo" : ""}${marker.tourHighlight ? ", highlight" : ""}${marker.tourPulse ? ", tour" : ""}${marker.verifiedLabel ? `, ${marker.verifiedLabel}` : ""}`).join(";");
 }
 
 export function isClusterFeature(
