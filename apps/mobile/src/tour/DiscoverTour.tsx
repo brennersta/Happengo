@@ -220,7 +220,8 @@ export function DiscoverTour() {
     bottom: Math.max(insets.bottom, 12),
     left: Math.max(insets.left, 12),
   };
-  const bubbleWidth = Math.min(360, width - safe.left - safe.right);
+  const controlsClearance = width < phoneLayoutWidth ? safe.right + 64 : safe.right;
+  const bubbleWidth = Math.min(360, width - safe.left - controlsClearance);
   const targetBox = target?.index === index ? target.box : null;
   const hole = !targetBox ? null : step.target === "map"
     ? frameMapHole(targetBox, { width, height })
@@ -262,7 +263,7 @@ export function DiscoverTour() {
         testID="tour-bubble"
         accessibilityLabel={t("tour.progress", { current: index + 1, total })}
         style={[styles.bubble, styles.lessonBubble, {
-          left: (width - bubbleWidth) / 2, bottom: safe.bottom, width: bubbleWidth, maxHeight: height - safe.top - safe.bottom,
+          left: safe.left, bottom: safe.bottom, width: bubbleWidth, maxHeight: height - safe.top - safe.bottom,
         }]}
         {...(Platform.OS === "web" ? { tabIndex: -1 as const } : {})}
       >
