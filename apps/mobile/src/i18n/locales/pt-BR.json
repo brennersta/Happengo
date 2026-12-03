@@ -375,7 +375,6 @@
   },
   "createEvent": {
     "advancedOptions": "Opções avançadas",
-    "quickDefaults": "Começa agora · 2 horas · Público · Qualquer pessoa pode participar",
     "title": "Criar evento",
     "heading": "Criar novo evento",
     "chooseKind": "O que você gostaria de criar?",

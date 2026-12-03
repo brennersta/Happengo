@@ -108,11 +108,11 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
   const editing = event !== null;
   const [tagsOpen, setTagsOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(editing);
-  const [mapOpen, setMapOpen] = useState(editing);
   const eventId = event?.id;
   const queryClient = useQueryClient();
   const { width } = useWindowDimensions();
   const wide = Platform.OS === "web" && width >= desktopFormWidth;
+  const showTagOptions = wide || tagsOpen;
   const created = defaultEventSchedule();
   const initialStart = event ? eventDateTimeFields(event.startAt, event.timeZoneId) ?? { date: created.startDate, time: created.startTime } : { date: created.startDate, time: created.startTime };
   const initialEnd = event ? eventDateTimeFields(event.endAt, event.timeZoneId) ?? { date: created.endDate, time: created.endTime } : { date: created.endDate, time: created.endTime };
@@ -347,14 +347,16 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
               placeholder={t("createEvent.titleExample", { example: t(`createEvent.titleExamples.${titleExample}`) })}
               onFocus={() => setTitleFocused(true)} onBlur={() => setTitleFocused(false)} />
             <SuspendedBanner suspension={suspension} />
-            <Pressable testID="event-create-tags" accessibilityRole="button"
-              accessibilityLabel={t("createEvent.tags")} accessibilityState={{ expanded: tagsOpen }} aria-expanded={tagsOpen}
-              onPress={() => setTagsOpen((open) => !open)} style={styles.disclosure}>
-              <Text style={[styles.label, styles.disclosureCopy]}>{t("createEvent.tags")}</Text>
-              <Ionicons name={tagsOpen ? "chevron-up" : "chevron-down"} size={20} color={theme.ink} />
-            </Pressable>
-            {tagsOpen || tags.length > 0 ? <View style={styles.chips} testID="event-create-tag-options">
-              {(tagsOpen ? EVENT_TAGS : tags).map((tag) => {
+            {wide ? <Text style={styles.label}>{t("createEvent.tags")}</Text> : (
+              <Pressable testID="event-create-tags" accessibilityRole="button"
+                accessibilityLabel={t("createEvent.tags")} accessibilityState={{ expanded: tagsOpen }} aria-expanded={tagsOpen}
+                onPress={() => setTagsOpen((open) => !open)} style={styles.disclosure}>
+                <Text style={[styles.label, styles.disclosureCopy]}>{t("createEvent.tags")}</Text>
+                <Ionicons name={tagsOpen ? "chevron-up" : "chevron-down"} size={20} color={theme.ink} />
+              </Pressable>
+            )}
+            {showTagOptions || tags.length > 0 ? <View style={styles.chips} testID="event-create-tag-options">
+              {(showTagOptions ? EVENT_TAGS : tags).map((tag) => {
                 const selected = tags.includes(tag);
                 const label = t(`tags.${tag}`);
                 return (
@@ -362,12 +364,28 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
                     key={tag}
                     label={selected && tags[0] === tag ? `${label} · ${t("createEvent.mainType")}` : label}
                     selected={selected}
-                    onPress={tagsOpen ? () => setTags((current) => selected ? current.filter((item) => item !== tag) : [...current, tag]) : undefined}
+                    onPress={showTagOptions ? () => setTags((current) => selected ? current.filter((item) => item !== tag) : [...current, tag]) : undefined}
                   />
                 );
               })}
             </View> : null}
             {validationError === "tags" ? <Text accessibilityRole="alert" style={styles.error}>{t("createEvent.errors.tags")}</Text> : null}
+            <EventTimingChoices
+              choice={whenDraft.choice}
+              duration={whenDraft.duration}
+              onChoice={(choice) => setWhenDraft((current) => choice === "now" ? selectStartNow(current) : selectScheduleLater(freshStartNow(current)))}
+              onDuration={(minutes) => setWhenDraft((current) => selectDuration(current, minutes))}
+            >
+              {whenDraft.choice === "now" ? <Text style={styles.helper}>{t("createEvent.startNowHelp")}</Text> : (
+                <View style={[styles.whenGrid, width < 360 && styles.whenGridStacked]}>
+                  <DateTimeField label={t("createEvent.startDate")} mode="date" value={whenDraft.start.date} onChange={changeStartDate} />
+                  <DateTimeField label={t("createEvent.startTime")} mode="time" value={whenDraft.start.time} onChange={changeStartTime} />
+                  <DateTimeField label={t("createEvent.endDate")} mode="date" value={whenDraft.end.date} onChange={changeEndDate} />
+                  <DateTimeField label={t("createEvent.endTime")} mode="time" value={whenDraft.end.time} onChange={changeEndTime} />
+                </View>
+              )}
+            </EventTimingChoices>
+            {scheduleError ? <Text accessibilityRole="alert" style={styles.error}>{t("createEvent.errors.end")}</Text> : null}
           </View>
           <View testID="event-create-location" style={[styles.card, wide && styles.cardSide]}>
             <GradientHeader>
@@ -401,12 +419,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
                 <Text style={styles.locationButtonText}>{locatingLocation ? t("createEvent.locating") : t("createEvent.useCurrentLocation")}</Text>
               </Pressable>
               {locationNotice ? <Text accessibilityLiveRegion="polite" style={locationNotice === "denied" ? styles.locationNoticeError : styles.helper}>{t(`createEvent.locationStatus.${locationNotice}`)}</Text> : null}
-              <Pressable testID="event-create-map-toggle" accessibilityRole="button"
-                accessibilityState={{ expanded: mapOpen }} aria-expanded={mapOpen} onPress={() => setMapOpen((open) => !open)}
-                style={styles.locationButton}>
-                <Text style={styles.locationButtonText}>{t("incidents.adjustMapPin")}</Text>
-              </Pressable>
-              {mapOpen ? <View testID="event-create-map" style={styles.map}>
+              <View testID="event-create-map" style={styles.map}>
                 <Map
                   center={mapView.center}
                   zoom={mapView.zoom}
@@ -415,7 +428,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
                   markers={location ? [{ id: "draft-location", title: address || t("createEvent.location"), coordinate: location }] : []}
                   onMapPress={(next) => void chooseMapLocation(next, Boolean(location))}
                 />
-              </View> : null}
+              </View>
             </View>
           </View>
         </View>
@@ -423,12 +436,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
           <Pressable testID="event-create-advanced" accessibilityRole="button"
             accessibilityLabel={t("createEvent.advancedOptions")} accessibilityState={{ expanded: advancedOpen }} aria-expanded={advancedOpen}
             onPress={() => setAdvancedOpen((open) => !open)} style={styles.disclosure}>
-            <View style={styles.disclosureCopy}>
-              <Text style={styles.label}>{t("createEvent.advancedOptions")}</Text>
-              {!advancedOpen && !editing && whenDraft.choice === "now" && whenDraft.duration === 120 &&
-                visibility === "public" && approvalMode === "open" ?
-                <Text style={styles.helper}>{t("createEvent.quickDefaults")}</Text> : null}
-            </View>
+            <Text style={[styles.label, styles.disclosureCopy]}>{t("createEvent.advancedOptions")}</Text>
             <Ionicons name={advancedOpen ? "chevron-up" : "chevron-down"} size={20} color={theme.ink} />
           </Pressable>
           {advancedOpen ? <>
@@ -449,22 +457,6 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
               onRemove={(id) => setRemovedPhotos((ids) => new Set([...ids, id]))}
               uploads={uploads} disabled={submitting || Boolean(suspension)} /> : null}
 
-            <EventTimingChoices
-              choice={whenDraft.choice}
-              duration={whenDraft.duration}
-              onChoice={(choice) => setWhenDraft((current) => choice === "now" ? selectStartNow(current) : selectScheduleLater(freshStartNow(current)))}
-              onDuration={(minutes) => setWhenDraft((current) => selectDuration(current, minutes))}
-            >
-              {whenDraft.choice === "now" ? <Text style={styles.helper}>{t("createEvent.startNowHelp")}</Text> : (
-                <View style={[styles.whenGrid, width < 360 && styles.whenGridStacked]}>
-                  <DateTimeField label={t("createEvent.startDate")} mode="date" value={whenDraft.start.date} onChange={changeStartDate} />
-                  <DateTimeField label={t("createEvent.startTime")} mode="time" value={whenDraft.start.time} onChange={changeStartTime} />
-                  <DateTimeField label={t("createEvent.endDate")} mode="date" value={whenDraft.end.date} onChange={changeEndDate} />
-                  <DateTimeField label={t("createEvent.endTime")} mode="time" value={whenDraft.end.time} onChange={changeEndTime} />
-                </View>
-              )}
-            </EventTimingChoices>
-            {scheduleError ? <Text accessibilityRole="alert" style={styles.error}>{t("createEvent.errors.end")}</Text> : null}
             {!editing ? <View style={styles.selects}>
               <SelectField
                 label={t("createEvent.visibility")}

@@ -375,7 +375,6 @@
   },
   "createEvent": {
     "advancedOptions": "Lisavalikud",
-    "quickDefaults": "Algab kohe · 2 tundi · Avalik · Kõik saavad liituda",
     "title": "Loo üritus",
     "heading": "Loo uus üritus",
     "chooseKind": "Mida soovid teha?",

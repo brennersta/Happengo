@@ -286,10 +286,13 @@ async function assertDurationGrid(page, width, pt) {
   const advanced = page.getByTestId("event-create-advanced");
   await advanced.waitFor();
   assert(await advanced.getAttribute("aria-expanded") === "false", "Advanced event settings opened by default.");
-  assert(!(await page.getByTestId("create-when").isVisible()), "Timing controls are visible on the basic form.");
+  assert(await page.getByTestId("create-when").isVisible(), "Timing controls should be visible on the basic form.");
   assert(!(await page.getByTestId("event-photo-grid").isVisible()), "The photo picker is visible on the basic form.");
-  assert(!(await page.getByTestId("event-create-map").isVisible()), "The map picker is visible on the basic form.");
-  await advanced.click();
+  assert(await page.getByTestId("event-create-map").isVisible(), "The map picker should be visible on the basic form.");
+  if (width >= 1024) {
+    assert(await page.getByTestId("event-create-tags").count() === 0, "Desktop tags have a disclosure button.");
+    assert(await page.getByTestId("event-create-tag-options").getByRole("checkbox").count() === 10, "Desktop should show all ten tags.");
+  }
   const mode = page.getByTestId("create-when");
   const now = mode.getByRole("radio", { name: pt ? "Começar agora" : "Start now", exact: true });
   await now.waitFor();
@@ -572,7 +575,7 @@ async function assertSavedEventsRefresh(browser) {
         await page.getByRole("button", { name: "Unlisted", exact: true }).click();
       }
       const location = page.getByTestId("event-create-location");
-      await location.getByTestId("event-create-map-toggle").click();
+      await location.getByTestId("event-create-map").waitFor();
       assert(await location.locator(".maplibregl-marker").count() === 0, "Create picked a pin automatically.");
       await location.getByRole("combobox").fill("Test Square");
       await location.getByRole("button", { name: "Test Square" }).click();

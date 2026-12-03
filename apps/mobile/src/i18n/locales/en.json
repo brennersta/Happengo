@@ -375,7 +375,6 @@
   },
   "createEvent": {
     "advancedOptions": "Advanced options",
-    "quickDefaults": "Starts now · 2 hours · Public · Anyone can join",
     "title": "Create an event",
     "heading": "Create New Event",
     "chooseKind": "What would you like to create?",
