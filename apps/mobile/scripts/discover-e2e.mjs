@@ -210,6 +210,30 @@ async function assertDismissibleMapInvite(browser) {
   } finally { await page.close(); }
 }
 
+async function assertSimpleIncidentCreate(browser) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 670 } });
+  try {
+    await prepare(page);
+    await page.addInitScript(() => {
+      localStorage.setItem("happengo.locale", "en");
+      localStorage.setItem("happengo.discover-tour", "seen");
+    });
+    await page.goto(`${base}/incidents/create`, { waitUntil: "domcontentloaded" });
+    const picker = page.getByRole("button", { name: "Choose a point on the map" });
+    await picker.waitFor();
+    await page.getByRole("textbox", { name: "What can people nearby see?" }).fill("Tree blocking the street");
+    await page.getByRole("combobox").waitFor();
+    const map = page.getByTestId("incident-create-map");
+    assert(!(await map.isVisible()), "The incident map picker opened by default.");
+    await picker.click();
+    await map.waitFor();
+    await picker.click();
+    await map.waitFor({ state: "hidden" });
+    assert(await page.getByRole("textbox", { name: "What can people nearby see?" }).inputValue() === "Tree blocking the street",
+      "Collapsing the map changed the report description.");
+  } finally { await page.close(); }
+}
+
 async function assertEscapeSkips(browser) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await context.addInitScript(() => {
@@ -253,6 +277,13 @@ async function assertTextFits(label, container = label) {
 }
 
 async function assertDurationGrid(page, width, pt) {
+  const advanced = page.getByTestId("event-create-advanced");
+  await advanced.waitFor();
+  assert(await advanced.getAttribute("aria-expanded") === "false", "Advanced event settings opened by default.");
+  assert(!(await page.getByTestId("create-when").isVisible()), "Timing controls are visible on the basic form.");
+  assert(!(await page.getByTestId("event-photo-grid").isVisible()), "The photo picker is visible on the basic form.");
+  assert(!(await page.getByTestId("event-create-map").isVisible()), "The map picker is visible on the basic form.");
+  await advanced.click();
   const mode = page.getByTestId("create-when");
   const now = mode.getByRole("radio", { name: pt ? "Começar agora" : "Start now", exact: true });
   await now.waitFor();
@@ -522,10 +553,12 @@ async function assertSavedEventsRefresh(browser) {
       await page.getByRole("textbox", { name: "Event name" }).fill(title);
       await page.getByRole("checkbox", { name: "Music", exact: true }).click();
       if (unlisted) {
+        await page.getByTestId("event-create-advanced").click();
         await page.getByRole("button", { name: "Who can find this event?", exact: true }).click();
         await page.getByRole("button", { name: "Unlisted", exact: true }).click();
       }
       const location = page.getByTestId("event-create-location");
+      await location.getByTestId("event-create-map-toggle").click();
       assert(await location.locator(".maplibregl-marker").count() === 0, "Create picked a pin automatically.");
       await location.getByRole("combobox").fill("Test Square");
       await location.getByRole("button", { name: "Test Square" }).click();
@@ -993,6 +1026,7 @@ async function shot(page, name) {
 }
 
 async function assertPhotoPicker(page, width, pt, suffix) {
+  await page.getByTestId("event-create-advanced").click();
   const title = page.getByText(pt ? "Fotos · 0/10" : "Photos · 0/10", { exact: true });
   await title.waitFor();
   await title.scrollIntoViewIfNeeded();
@@ -1236,6 +1270,7 @@ async function run() {
 
     await assertEscapeSkips(browser);
     await assertDismissibleMapInvite(browser);
+    await assertSimpleIncidentCreate(browser);
     await assertCompactWelcome(browser);
     await assertEstonianFilters(browser);
 

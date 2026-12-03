@@ -317,6 +317,7 @@
     "emptyInvite": "Mis oleks, kui alustaksid ise? Jalgpall, kitarring, garaažimüük…"
   },
   "incidents": {
+    "adjustMapPin": "Vali kaardil asukoht",
     "title": "Intsidendid",
     "createTitle": "Teata intsidendist",
     "category": "Mis juhtus?",
@@ -373,6 +374,8 @@
     "Education": "Haridus"
   },
   "createEvent": {
+    "advancedOptions": "Lisavalikud",
+    "quickDefaults": "Algab kohe · 2 tundi · Avalik · Kõik saavad liituda",
     "title": "Loo üritus",
     "heading": "Loo uus üritus",
     "chooseKind": "Mida soovid teha?",

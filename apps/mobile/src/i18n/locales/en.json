@@ -317,6 +317,7 @@
     "emptyInvite": "Why not start something? A pickup game, a guitar circle, a garage sale…"
   },
   "incidents": {
+    "adjustMapPin": "Choose a point on the map",
     "title": "Incidents",
     "createTitle": "Report an incident",
     "category": "What happened?",
@@ -373,6 +374,8 @@
     "Education": "Education"
   },
   "createEvent": {
+    "advancedOptions": "Advanced options",
+    "quickDefaults": "Starts now · 2 hours · Public · Anyone can join",
     "title": "Create an event",
     "heading": "Create New Event",
     "chooseKind": "What would you like to create?",

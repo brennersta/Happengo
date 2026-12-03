@@ -105,6 +105,8 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
   const router = useRouter();
   const sheet = usePopupSheet();
   const editing = event !== null;
+  const [advancedOpen, setAdvancedOpen] = useState(editing);
+  const [mapOpen, setMapOpen] = useState(editing);
   const eventId = event?.id;
   const queryClient = useQueryClient();
   const { width } = useWindowDimensions();
@@ -342,13 +344,93 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
             <Field label={t("createEvent.titleLabel")} value={title} onChangeText={setTitle} maxLength={200}
               placeholder={t("createEvent.titleExample", { example: t(`createEvent.titleExamples.${titleExample}`) })}
               onFocus={() => setTitleFocused(true)} onBlur={() => setTitleFocused(false)} />
+            <SuspendedBanner suspension={suspension} />
+            <Text style={styles.label}>{t("createEvent.tags")}</Text>
+            <View style={styles.chips}>
+              {EVENT_TAGS.map((tag) => {
+                const selected = tags.includes(tag);
+                const label = t(`tags.${tag}`);
+                return (
+                  <Chip
+                    key={tag}
+                    label={selected && tags[0] === tag ? `${label} · ${t("createEvent.mainType")}` : label}
+                    selected={selected}
+                    onPress={() => setTags((current) => selected ? current.filter((item) => item !== tag) : [...current, tag])}
+                  />
+                );
+              })}
+            </View>
+            {validationError === "tags" ? <Text accessibilityRole="alert" style={styles.error}>{t("createEvent.errors.tags")}</Text> : null}
+          </View>
+          <View testID="event-create-location" style={[styles.card, wide && styles.cardSide]}>
+            <GradientHeader>
+              <Text style={styles.locationTitle}>{t("createEvent.locationTitle")}</Text>
+              <Text style={styles.locationHelp}>{t("createEvent.locationTap")}</Text>
+            </GradientHeader>
+            <View style={styles.locationBody}>
+              <AddressSearch
+                center={location ?? mapView.center}
+                value={address}
+                includePostcode
+                skipSearchValue={skipAddressSearch ?? undefined}
+                onChangeText={(value) => {
+                  locationSequence.current++;
+                  setLocationNotice(null);
+                  setAddress(value);
+                  setSkipAddressSearch(null);
+                  if (!value.trim()) setLocation(null);
+                }}
+                onSelect={(place) => {
+                  locationSequence.current++;
+                  setAddress(place.label);
+                  setSkipAddressSearch(place.label);
+                  const next = { longitude: place.longitude, latitude: place.latitude };
+                  setLocation(next);
+                  setFocus({ ...next, key: Date.now() });
+                  setLocationNotice(null);
+                }}
+              />
+              <Pressable accessibilityRole="button" disabled={locatingLocation} onPress={() => void locateDevice()} style={styles.locationButton}>
+                <Text style={styles.locationButtonText}>{locatingLocation ? t("createEvent.locating") : t("createEvent.useCurrentLocation")}</Text>
+              </Pressable>
+              {locationNotice ? <Text accessibilityLiveRegion="polite" style={locationNotice === "denied" ? styles.locationNoticeError : styles.helper}>{t(`createEvent.locationStatus.${locationNotice}`)}</Text> : null}
+              <Pressable testID="event-create-map-toggle" accessibilityRole="button"
+                accessibilityState={{ expanded: mapOpen }} onPress={() => setMapOpen((open) => !open)}
+                style={styles.locationButton}>
+                <Text style={styles.locationButtonText}>{t("incidents.adjustMapPin")}</Text>
+              </Pressable>
+              {mapOpen ? <View testID="event-create-map" style={styles.map}>
+                <Map
+                  center={mapView.center}
+                  zoom={mapView.zoom}
+                  focus={focus}
+                  styleUrl={mapStyleUrl()}
+                  markers={location ? [{ id: "draft-location", title: address || t("createEvent.location"), coordinate: location }] : []}
+                  onMapPress={(next) => void chooseMapLocation(next, Boolean(location))}
+                />
+              </View> : null}
+            </View>
+          </View>
+        </View>
+        <View style={styles.card}>
+          <Pressable testID="event-create-advanced" accessibilityRole="button"
+            accessibilityLabel={t("createEvent.advancedOptions")} accessibilityState={{ expanded: advancedOpen }}
+            onPress={() => setAdvancedOpen((open) => !open)} style={styles.disclosure}>
+            <View style={styles.disclosureCopy}>
+              <Text style={styles.label}>{t("createEvent.advancedOptions")}</Text>
+              {!advancedOpen && !editing && whenDraft.choice === "now" && whenDraft.duration === 120 &&
+                visibility === "public" && approvalMode === "open" ?
+                <Text style={styles.helper}>{t("createEvent.quickDefaults")}</Text> : null}
+            </View>
+            <Ionicons name={advancedOpen ? "chevron-up" : "chevron-down"} size={20} color={theme.ink} />
+          </Pressable>
+          {advancedOpen ? <>
             <Field label={t("createEvent.descriptionLabel")} value={description} onChangeText={setDescription} multiline maxLength={4000} />
             <Field label={t("createEvent.externalUrlLabel")} value={externalUrl} onChangeText={setExternalUrl}
               url placeholder="https://" />
             {externalUrl.trim() && !parseEventExternalUrl(externalUrl) ? <Text accessibilityRole="alert" style={styles.error}>
               {t("createEvent.errors.externalUrl")}
             </Text> : null}
-            <SuspendedBanner suspension={suspension} />
             <EventContentSwitches value={settings} onChange={(next) => {
               if (!next.photosEnabled) {
                 for (const photo of uploads.photos) uploads.drop(photo.key);
@@ -376,22 +458,6 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
               )}
             </EventTimingChoices>
             {scheduleError ? <Text accessibilityRole="alert" style={styles.error}>{t("createEvent.errors.end")}</Text> : null}
-            <Text style={styles.label}>{t("createEvent.tags")}</Text>
-            <View style={styles.chips}>
-              {EVENT_TAGS.map((tag) => {
-                const selected = tags.includes(tag);
-                const label = t(`tags.${tag}`);
-                return (
-                  <Chip
-                    key={tag}
-                    label={selected && tags[0] === tag ? `${label} · ${t("createEvent.mainType")}` : label}
-                    selected={selected}
-                    onPress={() => setTags((current) => selected ? current.filter((item) => item !== tag) : [...current, tag])}
-                  />
-                );
-              })}
-            </View>
-            {validationError === "tags" ? <Text accessibilityRole="alert" style={styles.error}>{t("createEvent.errors.tags")}</Text> : null}
             {!editing ? <View style={styles.selects}>
               <SelectField
                 label={t("createEvent.visibility")}
@@ -436,51 +502,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
                 )}
               </View>
             ) : null}
-          </View>
-          <View testID="event-create-location" style={[styles.card, wide && styles.cardSide]}>
-            <GradientHeader>
-              <Text style={styles.locationTitle}>{t("createEvent.locationTitle")}</Text>
-              <Text style={styles.locationHelp}>{t("createEvent.locationTap")}</Text>
-            </GradientHeader>
-            <View style={styles.locationBody}>
-              <AddressSearch
-                center={location ?? mapView.center}
-                value={address}
-                includePostcode
-                skipSearchValue={skipAddressSearch ?? undefined}
-                onChangeText={(value) => {
-                  locationSequence.current++;
-                  setLocationNotice(null);
-                  setAddress(value);
-                  setSkipAddressSearch(null);
-                  if (!value.trim()) setLocation(null);
-                }}
-                onSelect={(place) => {
-                  locationSequence.current++;
-                  setAddress(place.label);
-                  setSkipAddressSearch(place.label);
-                  const next = { longitude: place.longitude, latitude: place.latitude };
-                  setLocation(next);
-                  setFocus({ ...next, key: Date.now() });
-                  setLocationNotice(null);
-                }}
-              />
-              <Pressable accessibilityRole="button" disabled={locatingLocation} onPress={() => void locateDevice()} style={styles.locationButton}>
-                <Text style={styles.locationButtonText}>{locatingLocation ? t("createEvent.locating") : t("createEvent.useCurrentLocation")}</Text>
-              </Pressable>
-              {locationNotice ? <Text accessibilityLiveRegion="polite" style={locationNotice === "denied" ? styles.locationNoticeError : styles.helper}>{t(`createEvent.locationStatus.${locationNotice}`)}</Text> : null}
-              <View style={styles.map}>
-                <Map
-                  center={mapView.center}
-                  zoom={mapView.zoom}
-                  focus={focus}
-                  styleUrl={mapStyleUrl()}
-                  markers={location ? [{ id: "draft-location", title: address || t("createEvent.location"), coordinate: location }] : []}
-                  onMapPress={(next) => void chooseMapLocation(next, Boolean(location))}
-                />
-              </View>
-            </View>
-          </View>
+          </> : null}
         </View>
       </ScrollView>
       <View testID="event-create-footer" style={styles.footer}>
@@ -574,6 +596,8 @@ function createStyles(theme: Palette) {
     backText: { color: theme.primaryText, fontSize: 15, fontWeight: "700" },
     heading: { color: theme.primaryText, ...typography.heading, fontSize: 32, lineHeight: 40 },
     demoNotice: { color: theme.warning, backgroundColor: theme.warningSubtle, borderRadius: 10, padding: 12, fontSize: 14, lineHeight: 20 },
+    disclosure: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 12 },
+    disclosureCopy: { flex: 1, gap: 3 },
     columns: { gap: 16 },
     columnsWide: { flexDirection: "row", alignItems: "flex-start" },
     selects: { gap: 12 },

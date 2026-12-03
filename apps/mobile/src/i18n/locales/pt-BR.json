@@ -317,6 +317,7 @@
     "emptyInvite": "Que tal criar o primeiro? Um futebol, uma roda de violão, um bazar…"
   },
   "incidents": {
+    "adjustMapPin": "Escolher um ponto no mapa",
     "title": "Ocorrências",
     "createTitle": "Relatar uma ocorrência",
     "category": "O que aconteceu?",
@@ -373,6 +374,8 @@
     "Education": "Educação"
   },
   "createEvent": {
+    "advancedOptions": "Opções avançadas",
+    "quickDefaults": "Começa agora · 2 horas · Público · Qualquer pessoa pode participar",
     "title": "Criar evento",
     "heading": "Criar novo evento",
     "chooseKind": "O que você gostaria de criar?",

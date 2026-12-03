@@ -52,6 +52,7 @@ function CreateIncidentForm() {
   const [address, setAddress] = useState("");
   const [skipAddressSearch, setSkipAddressSearch] = useState<string | null>(null);
   const [location, setLocation] = useState<LngLat | null>(null);
+  const [mapOpen, setMapOpen] = useState(false);
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const [error, setError] = useState<"description" | "location" | "locationPermission" | "signIn" | "limit" | "save" | null>(null);
   const [saving, setSaving] = useState(false);
@@ -141,8 +142,8 @@ function CreateIncidentForm() {
           <Text style={[styles.categoryText, category === item && styles.categoryTextSelected]}>{t(`incidents.categories.${item}`)}</Text>
         </Pressable>)}</View>
         <Text style={styles.label}>{t("incidents.description")}</Text>
-        <TextInput value={description} onChangeText={setDescription} maxLength={500} multiline placeholder={t("incidents.descriptionPlaceholder")} style={[styles.input, styles.multiline]} />
-        <Text style={styles.helper}>{t("incidents.descriptionCount", { count: description.length })}</Text>
+        <TextInput accessibilityLabel={t("incidents.description")} value={description} onChangeText={setDescription} maxLength={500} multiline placeholder={t("incidents.descriptionPlaceholder")} style={[styles.input, styles.multiline]} />
+        {description.length >= 450 ? <Text style={styles.helper}>{t("incidents.descriptionCount", { count: description.length })}</Text> : null}
         <Text style={styles.label}>{t("incidents.location")}</Text>
         <AddressSearch center={location ?? TALLINN} value={address} skipSearchValue={skipAddressSearch ?? undefined} onChangeText={(value) => {
           selectionSequence.current++;
@@ -163,8 +164,15 @@ function CreateIncidentForm() {
           <Text style={styles.locateText}>{locating ? t("incidents.locating") : t("incidents.useCurrentLocation")}</Text>
         </Pressable>
         {resolvingAddress ? <Text style={styles.helper}>{t("incidents.resolvingAddress")}</Text> : null}
-        <Text style={styles.helper}>{t("incidents.mapHelp")}</Text>
-        <View style={styles.map}><Map center={TALLINN} zoom={11} styleUrl={mapStyleUrl()} focus={focus} markers={location ? [{ id: "incident-draft", title: t(`incidents.categories.${category}`), coordinate: location, kind: "incident", incidentCategory: category }] : []} onMapPress={(next) => void chooseMapLocation(next)} /></View>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: mapOpen }}
+          onPress={() => setMapOpen((open) => !open)} style={styles.locateButton}>
+          <Ionicons name={mapOpen ? "chevron-up" : "chevron-down"} size={17} color={theme.primaryText} />
+          <Text style={styles.locateText}>{t("incidents.adjustMapPin")}</Text>
+        </Pressable>
+        {mapOpen ? <>
+          <Text style={styles.helper}>{t("incidents.mapHelp")}</Text>
+          <View testID="incident-create-map" style={styles.map}><Map center={TALLINN} zoom={11} styleUrl={mapStyleUrl()} focus={focus} markers={location ? [{ id: "incident-draft", title: t(`incidents.categories.${category}`), coordinate: location, kind: "incident", incidentCategory: category }] : []} onMapPress={(next) => void chooseMapLocation(next)} /></View>
+        </> : null}
         {error ? <Text accessibilityRole="alert" style={styles.error}>{t(`incidents.errors.${error}`)}</Text> : null}
         {error === "signIn" ? <SignInButton onSignedIn={() => setError(null)} /> : null}
         <SuspendedBanner suspension={suspension} />
