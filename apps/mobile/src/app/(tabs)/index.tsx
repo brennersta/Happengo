@@ -236,7 +236,7 @@ export default function DiscoverScreen() {
     ? item.value.id === selectedMarkerId
     : `incident:${item.value.id}` === selectedMarkerId) ?? null : null;
   const countSource = viewportQuery.data?.items ?? [];
-  const showExtraPins = tourStep === "finish" || tourStep === "filters" || (tourStep === "apply" && !tourCategoryActive);
+  const showExtraPins = tourStep === "pins" || tourStep === "finish" || tourStep === "filters" || (tourStep === "apply" && !tourCategoryActive);
   const tourMapEvents = showExtraPins && tourEvent ? [
     tourEvent,
     ...[-1, 1].map((side) => ({
@@ -254,7 +254,8 @@ export default function DiscoverScreen() {
     mainTag: event.tags[0] ?? null,
     tagLabel: event.tags[0] ? t(`tags.${event.tags[0]}`) : null,
     happeningNow: isHappeningNow(event.startAt, event.endAt, new Date(now)),
-    tourPulse: tourStep === "finish",
+    tourPulse: tourStep === "finish" || tourStep === "pins",
+    tourHighlight: tourStep === "pins" && event.id === tourEvent?.id,
     verifiedLabel: event.hostVerification ? t("publicProfile.verified", { label: event.hostVerification.label }) : undefined,
   }));
   const incidentMarkers: MapMarker[] = (incidentsQuery.data ?? []).filter((incident) => incident.isActive).map((incident) => ({

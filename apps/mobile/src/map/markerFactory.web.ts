@@ -19,6 +19,7 @@ export function createWebMarker(
 ): MapLibreMarker {
   const element = documentRef.createElement("button");
   element.type = "button";
+  if (item.tourHighlight) element.setAttribute("data-tour-highlight", "true");
   const tag = item.tagLabel || item.mainTag;
   element.setAttribute("aria-label", `${item.title}${tag ? `, ${tag}` : ""}${item.happeningNow ? ", happening now" : ""}${item.verifiedLabel ? `, ${item.verifiedLabel}` : ""}`);
   element.title = item.title;
@@ -53,7 +54,18 @@ export function createWebMarker(
   element.append(wrapper);
 
   const auraColor = item.tourPulse ? EVENT_MARKER_COLOR : LIVE_AURA_COLOR;
-  if (liveAuraMode(item.happeningNow || item.tourPulse, reduceMotion) === "pulse") {
+  if (item.tourHighlight && !reduceMotion) {
+    wrapper.style.transformOrigin = "center bottom";
+    wrapper.animate([
+      { transform: "scale(1)", offset: 0 },
+      { transform: "scale(1.25)", offset: 0.55 },
+      { transform: "scale(1)", offset: 1 },
+    ], { duration: 1500, easing: "ease-in-out" });
+    aura.animate([
+      { boxShadow: `0 0 0 0 ${auraColor}85` },
+      { boxShadow: `0 0 0 15px ${auraColor}00` },
+    ], { delay: 650, duration: 650 });
+  } else if (liveAuraMode(item.happeningNow || item.tourPulse, reduceMotion) === "pulse") {
     aura.animate(
       [{ boxShadow: `0 0 0 0 ${auraColor}73` }, { boxShadow: `0 0 0 12px ${auraColor}00` }],
       { duration: 1600, iterations: item.tourPulse ? 3 : Infinity },
