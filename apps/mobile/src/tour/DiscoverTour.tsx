@@ -221,7 +221,8 @@ export function DiscoverTour() {
     bottom: Math.max(insets.bottom, 12),
     left: Math.max(insets.left, 12),
   };
-  const bubbleWidth = Math.min(360, Math.max(220, width - safe.left - safe.right));
+  const maxBubbleWidth = width >= phoneLayoutWidth && (step.id === "details" || step.id === "when") ? 500 : 360;
+  const bubbleWidth = Math.min(maxBubbleWidth, Math.max(220, width - safe.left - safe.right));
   const targetBox = target?.index === index ? target.box : null;
   const mapHole = step.target === "map" && targetBox ? frameMapHole(targetBox, { width, height }) : null;
   const useScreenEdge = mapHole && mapHole.y < safe.top + bubbleHeight + 12
