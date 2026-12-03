@@ -1293,7 +1293,7 @@ async function run() {
     await page.getByText("Step 1 of 10").waitFor();
     await page.getByRole("button", { name: "Next" }).click();
     await page.getByText("Step 2 of 10").waitFor();
-    await page.getByRole("heading", { name: "Explore the map!" }).waitFor();
+    await page.getByRole("heading", { name: "Explore what’s around you!" }).waitFor();
     await page.getByRole("button", { name: "Back" }).click();
     await page.getByText("Step 1 of 10").waitFor();
     await page.getByRole("button", { name: "Skip tour" }).click();
