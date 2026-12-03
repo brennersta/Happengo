@@ -312,6 +312,7 @@
       "mixed": "{count, plural, one {# nearby item} other {# nearby items}}"
     },
     "itemsNearYou": "Nearby reports and events ({count})",
+    "dismissEmptyInvite": "Dismiss event suggestion",
     "emptyTitle": "Nothing happening here yet",
     "emptyInvite": "Why not start something? A pickup game, a guitar circle, a garage sale…"
   },
@@ -460,12 +461,6 @@
       "guitarCircle": "Guitar circle in the square",
       "garageSale": "Garage sale on Saturday",
       "happyHour": "Happy hour with friends, come along"
-    },
-    "suggestions": {
-      "pickupFootball": "Football",
-      "guitarCircle": "Guitar circle",
-      "garageSale": "Garage sale",
-      "happyHour": "Happy hour"
     }
   },
   "eventDetail": {

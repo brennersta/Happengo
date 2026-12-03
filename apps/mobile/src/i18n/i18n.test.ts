@@ -151,9 +151,6 @@ test("personal event examples and invitation use the agreed Brazilian Portuguese
     pickupFootball: "Futebol no campinho às 18h", guitarCircle: "Roda de violão na praça",
     garageSale: "Bazar de garagem no sábado", happyHour: "Happy hour com a galera, chega mais",
   });
-  expect(ptBR.createEvent.suggestions).toEqual({
-    pickupFootball: "Futebol", guitarCircle: "Roda de violão", garageSale: "Bazar de garagem", happyHour: "Happy hour",
-  });
   expect(ptBR.discover.emptyTitle).toBe("Nada acontecendo por aqui ainda");
   expect(ptBR.discover.emptyInvite).toBe("Que tal criar o primeiro? Um futebol, uma roda de violão, um bazar…");
   const sentence = "Pode ser um futebol, uma roda de violão, um bazar ou um happy hour com a galera.";

@@ -1,5 +1,5 @@
 import { useReduceMotion } from "@/theme/useReduceMotion";
-import { addSuggestionTag, showTitleSuggestions, suggestionKeys, useTitleExample } from "@/events/titleSuggestions";
+import { useTitleExample } from "@/events/titleSuggestions";
 import { parseEventExternalUrl } from "@/events/eventExternalUrl";
 import { FullscreenDialog } from "@/navigation/FullscreenDialog";
 import { useRef, useState } from "react";
@@ -342,13 +342,6 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
             <Field label={t("createEvent.titleLabel")} value={title} onChangeText={setTitle} maxLength={200}
               placeholder={t("createEvent.titleExample", { example: t(`createEvent.titleExamples.${titleExample}`) })}
               onFocus={() => setTitleFocused(true)} onBlur={() => setTitleFocused(false)} />
-            {showTitleSuggestions(editing, title) ? <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {suggestionKeys.map((key) => <GradientButton key={key} variant="tonal" label={t(`createEvent.suggestions.${key}`)}
-                onPress={() => {
-                  setTitle(t(`createEvent.titleExamples.${key}`));
-                  setTags((current) => addSuggestionTag(current, key));
-                }} />)}
-            </View> : null}
             <Field label={t("createEvent.descriptionLabel")} value={description} onChangeText={setDescription} multiline maxLength={4000} />
             <Field label={t("createEvent.externalUrlLabel")} value={externalUrl} onChangeText={setExternalUrl}
               url placeholder="https://" />

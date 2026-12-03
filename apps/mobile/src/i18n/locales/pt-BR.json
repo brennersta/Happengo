@@ -312,6 +312,7 @@
       "mixed": "{count, plural, one {# item por perto} other {# itens por perto}}"
     },
     "itemsNearYou": "Eventos e ocorrências próximas ({count})",
+    "dismissEmptyInvite": "Fechar sugestão de evento",
     "emptyTitle": "Nada acontecendo por aqui ainda",
     "emptyInvite": "Que tal criar o primeiro? Um futebol, uma roda de violão, um bazar…"
   },
@@ -460,12 +461,6 @@
       "guitarCircle": "Roda de violão na praça",
       "garageSale": "Bazar de garagem no sábado",
       "happyHour": "Happy hour com a galera, chega mais"
-    },
-    "suggestions": {
-      "pickupFootball": "Futebol",
-      "guitarCircle": "Roda de violão",
-      "garageSale": "Bazar de garagem",
-      "happyHour": "Happy hour"
     }
   },
   "eventDetail": {

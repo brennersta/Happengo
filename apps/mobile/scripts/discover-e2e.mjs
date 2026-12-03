@@ -181,6 +181,35 @@ async function assertCompactWelcome(browser) {
   } finally { await context.close(); }
 }
 
+async function assertDismissibleMapInvite(browser) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 670 }, colorScheme: "dark" });
+  try {
+    await prepare(page);
+    await page.addInitScript(() => {
+      localStorage.setItem("happengo.locale", "en");
+      localStorage.setItem("happengo.discover-tour", "seen");
+      localStorage.setItem("happengo.last-map-view", JSON.stringify({
+        center: { latitude: 38.7223, longitude: -9.1393 }, zoom: 12,
+      }));
+    });
+    await page.goto(base, { waitUntil: "domcontentloaded" });
+    const invite = page.getByTestId("map-empty-invite");
+    const list = page.getByRole("button", { name: "List", exact: true });
+    await invite.waitFor();
+    await list.waitFor();
+    const cardBox = await invite.boundingBox();
+    const listBox = await list.boundingBox();
+    assert(cardBox && listBox && cardBox.x + cardBox.width + 8 <= listBox.x, "The empty map card overlaps the list button.");
+    await invite.getByRole("button", { name: "Dismiss event suggestion" }).click();
+    await invite.waitFor({ state: "hidden" });
+    await list.click();
+    await page.getByTestId("tour-list-panel").getByRole("heading", { name: "Nothing happening here yet" }).waitFor();
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await list.waitFor();
+    assert(!(await invite.isVisible()), "The dismissed map invitation reappeared after switching views.");
+  } finally { await page.close(); }
+}
+
 async function assertEscapeSkips(browser) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await context.addInitScript(() => {
@@ -1206,6 +1235,7 @@ async function run() {
     assert(await page.getByTestId("discover-tour").count() === 0, "The tour showed again after Skip.");
 
     await assertEscapeSkips(browser);
+    await assertDismissibleMapInvite(browser);
     await assertCompactWelcome(browser);
     await assertEstonianFilters(browser);
 
