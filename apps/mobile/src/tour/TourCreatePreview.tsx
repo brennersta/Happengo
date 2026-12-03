@@ -32,8 +32,7 @@ export function TourCreatePreview() {
     <View pointerEvents="box-none" style={StyleSheet.absoluteFill} testID="tour-create-form">
       <MapPopup dialog="tour" onClose={() => {}}>
         <View ref={dialog ? ref : undefined} collapsable={false} style={styles.content}>
-          <Text testID="tour-card-title" style={styles.title}>{t("createEvent.heading")}</Text>
-          <Text style={styles.text}>{t("tour.example")}</Text>
+          <Text testID="tour-card-title" style={styles.title}>{t("tour.example")}</Text>
           <View ref={dialog ? undefined : ref} collapsable={false} testID="tour-when" style={styles.section}>
             <EventTimingChoices choice={scheduled ? "later" : "now"} duration={duration}>
               {scheduled ? <DateTimeField label={t("createEvent.startDate")} mode="date" value={date} onChange={() => {}} /> : null}
@@ -49,7 +48,6 @@ function createStyles(theme: Palette) {
   return StyleSheet.create({
     content: { padding: 18, gap: 8 },
     title: { color: theme.ink, ...typography.heading },
-    text: { color: theme.ink, fontSize: 15 },
     section: { gap: 8, padding: 5 },
   });
 }

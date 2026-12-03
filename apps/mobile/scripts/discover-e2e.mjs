@@ -735,10 +735,19 @@ async function captureTour(browser, options) {
           const ring = document.querySelector('[data-testid="tour-spotlight"]')?.getBoundingClientRect();
           return apply && ring && ring.left <= apply.left && ring.right >= apply.right && ring.top <= apply.top && ring.bottom >= apply.bottom;
         });
-        if (options.width >= 768) await assertTourFilterPanel(page);
+        if (options.width >= 768) {
+          await page.waitForFunction(() => {
+            const panel = document.querySelector('[data-testid="filters-panel"]')?.getBoundingClientRect();
+            const bubble = document.querySelector('[data-testid="tour-bubble"]')?.getBoundingClientRect();
+            return panel && bubble && bubble.right <= panel.left;
+          });
+          await assertTourFilterPanel(page);
+        }
       }
       if (step === 9) {
         await page.getByTestId("tour-create-form").locator('input[type="date"]').waitFor();
+        await page.waitForFunction(() =>
+          document.querySelector('[data-testid="create-durations"] [aria-label="1h"]')?.getAttribute("aria-checked") === "true");
       }
       if (step === 5 || step === 9) await assertTourCard(page, options, step);
       if (options.steps.includes(step)) await shot(page, `${options.prefix}-step-${step}.png`);
@@ -822,7 +831,7 @@ async function assertTourCard(page, options, step) {
   const ring = await page.getByTestId("tour-spotlight").boundingBox();
   const bubble = await page.getByTestId("tour-bubble").boundingBox();
   assert(dialog && ring && bubble && Math.abs(dialog.x + dialog.width / 2 - options.width / 2) < 3 &&
-    !intersects(dialog, bubble), "Desktop tutorial dialog is off-center or overlaps its tooltip.");
+    !intersects(dialog, bubble), `Desktop tutorial dialog or tooltip is misplaced at step ${step}: ${JSON.stringify({ dialog, ring, bubble })}.`);
   for (const testId of ["discover-kind", "tour-results"]) {
     const chrome = await page.getByTestId(testId).first().boundingBox();
     assert(!chrome || (!intersects(chrome, ring) && !intersects(chrome, bubble)), `${testId} overlaps tour step ${step}.`);
