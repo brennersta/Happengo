@@ -256,7 +256,8 @@
   "discover": {
     "locateMe": "Leia mu asukoht",
     "closePreview": "Sulge eelvaade",
-    "locationDenied": "Asukoht pole saadaval. Kuvame varasemat piirkonda või Tallinna.",
+    "locating": "Otsime sinu asukohta…",
+    "locationDenied": "Asukohta ei leitud. Kontrolli seadetes asukoha luba ja proovi uuesti.",
     "eventCount": "{count, plural, one {Selles piirkonnas on # üritus} other {Selles piirkonnas on # üritust}}",
     "friendsGoingBadge": "{count, plural, one {# sõber} other {# sõpra}}",
     "eventsInView": "Üritused kaardil",

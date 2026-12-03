@@ -187,6 +187,50 @@ async function assertCompactWelcome(browser) {
   } finally { await context.close(); }
 }
 
+async function assertLocateFeedback(browser) {
+  for (const width of [1440, 390]) {
+    const page = await browser.newPage({ viewport: { width, height: 844 }, locale: "pt-BR" });
+    try {
+      await page.addInitScript(() => {
+        localStorage.setItem("happengo.locale", "pt-BR");
+        localStorage.setItem("happengo.discover-tour", "seen");
+        Object.defineProperty(navigator, "permissions", {
+          value: { query: async () => ({ state: "prompt" }) },
+        });
+        Object.defineProperty(navigator.geolocation, "getCurrentPosition", {
+          value: (success, failure) => {
+            window.completeLocate = (granted) => {
+              if (granted) success({ coords: { latitude: 58.378, longitude: 26.729 } });
+              else failure({ code: 1 });
+            };
+          },
+        });
+      });
+      await prepare(page);
+      await page.goto(base, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector("canvas.maplibregl-canvas");
+      const locate = page.getByRole("button", { name: "Usar minha localização" });
+      await locate.click();
+      await page.getByText("Buscando sua localização…").waitFor();
+      assert(await locate.isDisabled(), "Locate should wait for the pending request.");
+      await page.evaluate(() => window.completeLocate(false));
+      const failure = page.getByText("Não foi possível encontrar sua localização.", { exact: false });
+      await failure.waitFor();
+      await locate.click();
+      await page.getByText("Buscando sua localização…").waitFor();
+      await page.evaluate(() => window.completeLocate(true));
+      await failure.waitFor({ state: "hidden" });
+      await page.waitForFunction(() => {
+        const view = JSON.parse(localStorage.getItem("happengo.last-map-view") ?? "null");
+        return view && Math.abs(view.center.latitude - 58.378) < 0.001 &&
+          Math.abs(view.center.longitude - 26.729) < 0.001;
+      });
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 async function assertDismissibleMapHint(browser) {
   const page = await browser.newPage({ viewport: { width: 390, height: 670 }, colorScheme: "dark" });
   try {
@@ -1384,6 +1428,7 @@ async function run() {
 
     await assertEscapeSkips(browser);
     await assertDismissibleMapHint(browser);
+    await assertLocateFeedback(browser);
     await assertSimpleIncidentCreate(browser);
     await assertCompactWelcome(browser);
     await assertEstonianFilters(browser);

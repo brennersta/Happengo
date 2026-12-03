@@ -122,11 +122,6 @@ export default function DiscoverScreen() {
     });
     return () => { active = false; };
   }, []);
-  useEffect(() => {
-    if (!locationDenied) return;
-    const timer = setTimeout(() => setLocationDenied(false), 3500);
-    return () => clearTimeout(timer);
-  }, [locationDenied]);
   const gestureRef = useRef(gesture);
   const onUserMove = useCallback((active: boolean) => {
     if (tourSession.isActive()) return;
@@ -563,8 +558,8 @@ export default function DiscoverScreen() {
     <Animated.View pointerEvents={chromeHidden ? "none" : "box-none"} style={[styles.phoneControls, fabMotionStyle]} {...discoverChromeProps()}>
       {showMap ? (
         <View style={[styles.phoneLocateRow, { right: frame.locateRight, bottom: safeEdge(phoneStack.locateBottom, insets.bottom, "bottom"), maxWidth: Math.max(160, width - 28 - insets.left - insets.right) }]}>
-          {locationDenied ? <Text accessibilityLiveRegion="polite" style={styles.locationMessage}>{t("discover.locationDenied")}</Text> : null}
-          <Pressable accessibilityRole="button" accessibilityLabel={t("discover.locateMe")} disabled={locating} onPress={() => void locateMe()} style={styles.phoneIcon}>
+          {locating || locationDenied ? <Text accessibilityLiveRegion="polite" aria-live="polite" style={styles.locationMessage}>{t(locating ? "discover.locating" : "discover.locationDenied")}</Text> : null}
+          <Pressable accessibilityRole="button" accessibilityLabel={t("discover.locateMe")} accessibilityState={{ busy: locating }} disabled={locating} onPress={() => void locateMe()} style={styles.phoneIcon}>
             {locating ? <ActivityIndicator size="small" color={theme.primaryText} /> : <Ionicons name="locate-outline" size={22} color={theme.primaryText} />}
           </Pressable>
         </View>
@@ -655,9 +650,9 @@ export default function DiscoverScreen() {
                 </Pressable>
               </View>
             ) : null}
-            {!phone && !hideFloatingControls ? <View style={[styles.locationControl, { right: frame.locateRight, bottom: frame.locateBottom, maxWidth: Math.max(160, width - 28 - insets.left - insets.right) }]}>
-              {locationDenied ? <Text accessibilityLiveRegion="polite" style={styles.locationMessage}>{t("discover.locationDenied")}</Text> : null}
-              <Pressable accessibilityRole="button" accessibilityLabel={t("discover.locateMe")} disabled={locating} onPress={() => void locateMe()} style={styles.locateButton}>
+            {!phone && !hideFloatingControls ? <View pointerEvents="box-none" {...discoverChromeProps()} style={[styles.locationControl, { right: frame.locateRight, bottom: frame.locateBottom, maxWidth: Math.max(160, width - 28 - insets.left - insets.right) }]}>
+              {locating || locationDenied ? <Text accessibilityLiveRegion="polite" aria-live="polite" style={styles.locationMessage}>{t(locating ? "discover.locating" : "discover.locationDenied")}</Text> : null}
+              <Pressable accessibilityRole="button" accessibilityLabel={t("discover.locateMe")} accessibilityState={{ busy: locating }} disabled={locating} onPress={() => void locateMe()} style={styles.locateButton}>
                 {locating ? <ActivityIndicator size="small" color={theme.primaryText} /> : <Ionicons name="locate-outline" size={18} color={theme.primaryText} />}
                 <Text numberOfLines={1} style={styles.locateText}>{t("discover.locateMe")}</Text>
               </Pressable>

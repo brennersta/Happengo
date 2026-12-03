@@ -5,11 +5,23 @@ import type { LngLat } from "./types";
 function currentPosition(): Promise<LngLat | null> {
   if (Platform.OS === "web") {
     if (typeof navigator === "undefined" || !navigator.geolocation) return Promise.resolve(null);
-    return new Promise((resolve) => navigator.geolocation.getCurrentPosition(
-      ({ coords }) => resolve({ longitude: coords.longitude, latitude: coords.latitude }),
-      () => resolve(null),
-      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 60_000 },
-    ));
+    return new Promise((resolve) => {
+      // The browser's acquisition timeout may not include time spent waiting for permission.
+      const timeout = setTimeout(() => resolve(null), 12_000);
+      const finish = (location: LngLat | null) => {
+        clearTimeout(timeout);
+        resolve(location);
+      };
+      try {
+        navigator.geolocation.getCurrentPosition(
+          ({ coords }) => finish({ longitude: coords.longitude, latitude: coords.latitude }),
+          () => finish(null),
+          { enableHighAccuracy: false, timeout: 10_000, maximumAge: 60_000 },
+        );
+      } catch {
+        finish(null);
+      }
+    });
   }
   return Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).then((location) => ({
     longitude: location.coords.longitude,

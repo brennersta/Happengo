@@ -256,7 +256,8 @@
   "discover": {
     "locateMe": "Usar minha localização",
     "closePreview": "Fechar prévia",
-    "locationDenied": "Localização indisponível. Exibindo sua última área ou Tallinn.",
+    "locating": "Buscando sua localização…",
+    "locationDenied": "Não foi possível encontrar sua localização. Confira a permissão de localização e tente de novo.",
     "eventCount": "{count, plural, one {# evento nesta área} other {# eventos nesta área}}",
     "friendsGoingBadge": "{count, plural, one {# amigo} other {# amigos}}",
     "eventsInView": "Eventos nesta visualização",
