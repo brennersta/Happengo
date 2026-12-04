@@ -23,7 +23,7 @@ export function MapPopup({ children, onClose, dialog, reserveTabSpace = true, fi
   const { width, height } = useWindowDimensions();
   const placement = mapPopupPlacement(width, Platform.OS === "web", dialog);
   const sheet = placement === "sheet";
-  const tourDialog = placement === "dialog" && dialog === "tour";
+  const tourPopup = dialog === "tour";
   const detailDialog = placement === "dialog" && dialog === "detail";
   const bottom = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
   const clearance = reserveTabSpace ? mapPopupTabClearance : 8;
@@ -72,18 +72,18 @@ export function MapPopup({ children, onClose, dialog, reserveTabSpace = true, fi
 
   return (
     <View pointerEvents="box-none" style={[styles.host, Platform.OS === "web" && !sheet && styles.wideHost]} {...webData("mapPopup", "true")}>
-      {!tourDialog && <Pressable accessibilityLabel={t("popup.close")} onPress={close} style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrim }]} />}
+      {!tourPopup && <Pressable accessibilityLabel={t("popup.close")} onPress={close} style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrim }]} />}
       <View
         ref={cardRef}
         style={[
           styles.card,
-          sheet ? styles.sheet : placement === "dialog" && dialog ? [styles.dialog, { width: mapPopupDialogWidths[dialog] }, tourDialog ? styles.tourDialog : detailDialog ? { maxHeight: dialogHeight } : { height: dialogHeight }] : styles.panel,
+          sheet ? styles.sheet : placement === "dialog" && dialog ? [styles.dialog, { width: mapPopupDialogWidths[dialog] }, tourPopup ? styles.tourDialog : detailDialog ? { maxHeight: dialogHeight } : { height: dialogHeight }] : styles.panel,
           placement !== "dialog" && (fitContent ? { maxHeight: dialogHeight } : { bottom: safeEdge(clearance, bottom, "bottom") }),
           { transform: [{ translateY: drag }] },
         ]}
         {...webData("popupPlacement", placement)} {...(Platform.OS === "web" ? { tabIndex: -1 as const } : {})}
       >
-        {!tourDialog && <View
+        {!tourPopup && <View
           accessibilityLabel={sheet ? t("popup.drag") : undefined}
           accessibilityRole={sheet ? "adjustable" : undefined}
           style={styles.handleRow}
@@ -94,7 +94,7 @@ export function MapPopup({ children, onClose, dialog, reserveTabSpace = true, fi
             <Ionicons name="close" size={22} color={theme.ink} />
           </Pressable>
         </View>}
-        <View style={tourDialog ? undefined : [styles.body, (detailDialog || fitContent) && styles.detailBody]}>{children}</View>
+        <View style={tourPopup ? undefined : [styles.body, (detailDialog || fitContent) && styles.detailBody]}>{children}</View>
       </View>
     </View>
   );

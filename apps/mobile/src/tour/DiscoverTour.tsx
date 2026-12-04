@@ -221,6 +221,7 @@ export function DiscoverTour() {
     bottom: Math.max(insets.bottom, 12),
     left: Math.max(insets.left, 12),
   };
+  const compactDetails = detailsLesson && height < 680;
   const controlsClearance = width < phoneLayoutWidth && !detailsLesson ? safe.right + 64 : safe.right;
   const bubbleWidth = Math.min(360, width - safe.left - controlsClearance);
   const targetBox = target?.index === index ? target.box : null;
@@ -263,7 +264,7 @@ export function DiscoverTour() {
         ref={bubbleRef}
         testID="tour-bubble"
         accessibilityLabel={t("tour.progress", { current: index + 1, total })}
-        style={[styles.bubble, styles.lessonBubble, detailsLesson && styles.detailsBubble, {
+        style={[styles.bubble, styles.lessonBubble, detailsLesson && styles.detailsBubble, compactDetails && styles.compactDetailsBubble, {
           left: safe.left, bottom: safe.bottom, width: bubbleWidth, maxHeight: height - safe.top - safe.bottom,
         }]}
         {...(Platform.OS === "web" ? { tabIndex: -1 as const } : {})}
@@ -272,7 +273,7 @@ export function DiscoverTour() {
           <Text accessibilityRole="header" nativeID="discover-tour-title" style={[styles.title, styles.lessonTitle, detailsLesson && styles.detailsTitle]}>{title}</Text>
           <Text ref={bodyRef} accessibilityLiveRegion="polite" style={[styles.body, styles.lessonText, detailsLesson && styles.detailsText]}>{body}</Text>
         </ScrollView>
-        <View testID="tour-footer" style={[styles.footer, detailsLesson ? styles.detailsFooter : styles.lessonFooter]}>
+        <View testID="tour-footer" style={[styles.footer, detailsLesson ? styles.detailsFooter : styles.lessonFooter, compactDetails && styles.compactDetailsFooter]}>
           <View testID="tour-progress-track" style={styles.progressTrack} accessibilityRole="progressbar"
             aria-valuemin={0} aria-valuemax={total} aria-valuenow={index + 1}
             aria-valuetext={t("tour.progress", { current: index + 1, total })}
@@ -424,9 +425,11 @@ function createStyles(theme: Palette) {
     lessonPrimary: { backgroundColor: lessonColors.coral, borderRadius: 10, justifyContent: "center" },
     lessonPrimaryText: { color: lessonColors.background, fontSize: 14, lineHeight: 18, fontWeight: "800", textAlign: "center" },
     detailsBubble: { padding: 14, gap: 12, shadowOpacity: 0, elevation: 0 },
+    compactDetailsBubble: { padding: 12, gap: 8 },
     detailsTitle: { fontSize: 21, lineHeight: 25 },
     detailsText: { fontSize: 14, lineHeight: 20 },
     detailsFooter: { padding: 0, gap: 12, backgroundColor: "transparent" },
+    compactDetailsFooter: { gap: 8 },
     detailsSegment: { height: 3, backgroundColor: "#565656" },
     detailsActions: { gap: 2 },
     detailsPrimary: { minHeight: 48, borderRadius: 12 },
