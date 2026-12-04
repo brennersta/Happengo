@@ -79,9 +79,9 @@ test("normal shell preserves caching while crawlers cache only public metadata",
   assert.equal(browser.headers.get("Cache-Control"), "public, max-age=900");
   assert.equal(browser.headers.get("ETag"), '"shell"');
   assert.match(browser.headers.get("Vary"), /User-Agent/i);
-  const policy = browser.headers.get("Content-Security-Policy-Report-Only");
-  assert.equal(policy, webSecurityHeaders()["Content-Security-Policy-Report-Only"]);
-  assert.equal(browser.headers.get("Content-Security-Policy"), null);
+  const policy = browser.headers.get("Content-Security-Policy");
+  assert.equal(policy, webSecurityHeaders()["Content-Security-Policy"]);
+  assert.equal(browser.headers.get("Content-Security-Policy-Report-Only"), null);
   const directives = Object.fromEntries(policy.split("; ").map((directive) => {
     const [name, ...sources] = directive.split(" ");
     return [name, sources];
@@ -95,7 +95,7 @@ test("normal shell preserves caching while crawlers cache only public metadata",
   assert.equal(calls, 0);
 
   const first = await load("WhatsApp");
-  assert.equal(first.headers.get("Content-Security-Policy-Report-Only"), policy);
+  assert.equal(first.headers.get("Content-Security-Policy"), policy);
   assert.match(await first.text(), /Football &quot;&lt;today&gt;&quot;/);
   await Promise.all(writes);
   const cached = await load("TelegramBot", new URL(`${url}/?utm_source=chat`));
@@ -121,4 +121,37 @@ test("normal shell preserves caching while crawlers cache only public metadata",
     assert.equal(values.size, 0);
   }
   assert.equal(calls, 6);
+});
+
+
+test("the exported Pages rules and bundled worker enforce the same policy", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const { cp, mkdir, mkdtemp, readFile, rm, writeFile } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { pathToFileURL } = await import("node:url");
+  const root = await mkdtemp(join(tmpdir(), "happengo-csp-"));
+  try {
+    await mkdir(join(root, "dist"));
+    await mkdir(join(root, "scripts"));
+    await writeFile(join(root, "dist/index.html"), "<html><head></head><body></body></html>");
+    for (const script of ["inject-web-icons.mjs", "event-preview-worker.mjs", "web-security-headers.mjs"]) {
+      await cp(new URL(script, import.meta.url), join(root, "scripts", script));
+    }
+    execFileSync(process.execPath, [join(root, "scripts/inject-web-icons.mjs")], {
+      env: { ...process.env, EXPO_PUBLIC_API_URL: "https://api.happengo.app", EXPO_PUBLIC_DEMO_MODE: "false" },
+    });
+    const rules = await readFile(join(root, "dist/_headers"), "utf8");
+    const policy = rules.match(/^  Content-Security-Policy: (.+)$/m)?.[1];
+    assert.ok(policy);
+    assert.doesNotMatch(rules, /Content-Security-Policy-Report-Only:/i);
+    const { default: exportedWorker } = await import(pathToFileURL(join(root, "dist/_worker.js")).href);
+    const response = await exportedWorker.fetch(new Request(url), {
+      ASSETS: { fetch: async () => new Response("<html></html>", { headers: { "Content-Type": "text/html" } }) },
+    });
+    assert.equal(response.headers.get("Content-Security-Policy"), policy);
+    assert.equal(response.headers.get("Content-Security-Policy-Report-Only"), null);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

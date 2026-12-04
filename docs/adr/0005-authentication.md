@@ -23,9 +23,9 @@ Public discovery and public event reads accept anonymous callers. Every other ro
 
 ## Consequences
 
-Browser storage is accessible to scripts on the origin. XSS can expose a usable refresh token until expiration or rotation and reuse detection revoke it. Configure rotation with reuse detection and keep access tokens short-lived. CSP remains in report-only and permits MapLibre’s blob connections. See [ADR 0020](0020-preview-worker-and-web-csp.md) for the policy and the inline script and style allowances.
+Browser storage is accessible to scripts on the origin. XSS can expose a usable refresh token until expiration or rotation and reuse detection revoke it. Configure rotation with reuse detection and keep access tokens short-lived. CSP enforced as of 2026-12-04. Before the switch, Brenner verified login, the map, event details, photo upload, and event creation in production Chrome with no report-only violations. See [ADR 0020](0020-preview-worker-and-web-csp.md) for the policy and the follow-up to replace inline allowances with hashes or nonces.
 
-After the web deployment, open DevTools Console and keep logs across navigation. Sign in, load and move the map, open an event, upload a photo, and create an event. Confirm that there are no `connect-src` reports for `blob:` during map use. Check for violations labeled report-only or referring to `Content-Security-Policy-Report-Only` and send their directive and blocked origin to Atlas. After resolving the reported violations and verifying the same flows, change the header name to `Content-Security-Policy` in the shared export configuration.
+After the web deployment, open DevTools Console, preserve logs across navigation, and repeat those five checks. Send any blocked resource or Content Security Policy message to Atlas. To roll back, set `CSP_ENFORCE = false` in `apps/mobile/scripts/web-security-headers.mjs` and redeploy web.
 
 - An issuer cutover must account for existing user rows. Happengo looks up users by issuer and subject, so users signed in under the previous issuer will get separate accounts unless their existing mappings are migrated. Existing sessions issued under the previous domain must sign in again. Coordinate the API authority and web rollout.
 

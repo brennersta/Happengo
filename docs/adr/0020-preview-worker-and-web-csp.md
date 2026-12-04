@@ -1,6 +1,6 @@
 # ADR 0020 – Link previews and web security headers
 
-Status: Accepted. CSP remains in report-only with explicit blob connection support.
+Status: CSP enforced as of 2026-12-04.
 
 Cloudflare Pages can enrich Open Graph previews for event links without pre-rendering the Expo app. The worker recognizes crawler User-Agents and serves everyone else the static shell with its asset caching headers. Event responses vary by User-Agent.
 
@@ -8,7 +8,7 @@ The worker makes an anonymous event-detail request with a 1.5-second timeout and
 
 The event-detail GET currently has no endpoint rate limit. Other read policies use the remote IP for anonymous requests and remain unchanged. If a limit is added to the event-detail GET, Cloudflare worker traffic sharing egress IPs can hit the same budget. Keep the existing limits and avoid treating a caller-supplied header as trusted identity.
 
-## Report-only directives
+## Enforced directives
 
 The export emits Pages `_headers` for static routes and embeds the same values in worker responses. The policy has no report endpoint.
 
@@ -17,7 +17,7 @@ The export emits Pages `_headers` for static routes and embeds the same values i
 | `default-src 'self'` | Use same-origin assets unless explicitly allowed. |
 | `base-uri 'self'` | Keep relative asset resolution on the app's origin. |
 | `object-src 'none'` | The app uses no plug-in objects. |
-| `frame-ancestors 'none'` | Prevent other sites from framing Happengo once enforced. |
+| `frame-ancestors 'none'` | Prevent other sites from framing Happengo. |
 | `form-action 'self' https://login.happengo.app` | Allow app forms and the configured Auth0 login origin. |
 | `script-src 'self' 'unsafe-inline'` | Expo exports first-party scripts and can emit inline bootstrapping. |
 | `style-src 'self' 'unsafe-inline'` | Expo and React Native Web use inline styling. |
@@ -29,4 +29,8 @@ The export emits Pages `_headers` for static routes and embeds the same values i
 
 The default map style, vector TileJSON, raster tiles, glyphs and sprites use `tiles.openfreemap.org`. The worker script is exported under `/maplibre/`. MapLibre also creates blob URLs at runtime. The client redirects into Auth0's hosted login page and does not load an Auth0 CDN script on the app origin. Photo selection uses the file library; Pages disables camera and microphone and permits same-origin geolocation. It also sends `nosniff` and `strict-origin-when-cross-origin`.
 
-After deployment, confirm that Chrome reports no `connect-src` violations for `blob:` while the map loads and moves. Then follow the browser-console walkthrough in [ADR 0005](0005-authentication.md). Replace inline bootstrapping with external scripts or build-generated hashes where practical. Consider response nonces if inline scripts must remain dynamic, and audit React Native Web inline styling separately. Switch to enforcement only after checking the actual deployed application.
+Before switching to enforcement on 2026-12-04, Brenner checked production in Chrome with the report-only policy. Login, map, event details, photo upload, and event creation yielded no CSP violations. After deployment, repeat those checks in the DevTools Console and report any CSP violations or blocked resources to Atlas.
+
+To roll back, set `CSP_ENFORCE = false` in `apps/mobile/scripts/web-security-headers.mjs` and redeploy web. The shared export changes both Pages and worker responses back to report-only.
+
+In a follow-up, replace inline bootstrapping with external scripts or build-generated hashes where practical. Consider response nonces for dynamic inline scripts and audit React Native Web inline styling separately before removing the inline allowances.

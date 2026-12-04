@@ -3,7 +3,6 @@
  * Starts the demo web app, then checks that map pins render and the filter
  * sheet can be tapped. Set SCREENSHOT_DIR to also save 375, 390, 1024, and 1440 shots.
  */
-import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -11,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium, webkit } from "playwright";
 
-import { webSecurityHeaders } from "./web-security-headers.mjs";
+import { serveE2eExport } from "./serve-e2e-export.mjs";
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const port = Number(process.env.E2E_PORT ?? 8095);
@@ -23,56 +22,8 @@ const incidentPath = "/incidents/00000000-0000-4000-8000-000000000202";
 const require = createRequire(import.meta.url);
 const workerSource = readFileSync(require.resolve("maplibre-gl/dist/maplibre-gl-worker.mjs"));
 
-if (!process.env.E2E_BASE_URL && process.platform !== "win32") {
-  const { execSync } = await import("node:child_process");
-  try {
-    const pids = execSync("ps -eo pid,cmd", { encoding: "utf8" })
-      .split("\n")
-      .filter((line) => line.includes(`expo start --web --port ${port}`) && !line.includes("ps -eo"))
-      .map((line) => line.trim().split(/\s+/)[0]);
-    for (const pid of pids) process.kill(Number(pid), "SIGKILL");
-  } catch {
-    // Nothing was listening.
-  }
-}
-
-function startExpo(port, demo) {
-  const processHandle = spawn(process.execPath, [require.resolve("expo/bin/cli"), "start", "--web", "--port", String(port)], {
-    cwd: appRoot,
-    env: {
-      ...process.env,
-      CI: "1",
-      EXPO_NO_TELEMETRY: "1",
-      EXPO_PUBLIC_DEMO_MODE: String(demo),
-      ...(demo ? {} : { EXPO_PUBLIC_API_MOCK: "false", EXPO_PUBLIC_API_URL: "http://localhost:5080" }),
-    },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  let log = "";
-  for (const stream of [processHandle.stdout, processHandle.stderr]) {
-    stream.on("data", (chunk) => { log += chunk.toString(); });
-  }
-  return { processHandle, getLog: () => log };
-}
-
-const server = process.env.E2E_BASE_URL ? null : startExpo(port, true);
-
-async function waitForServer(url, server) {
-  const deadline = Date.now() + 120_000;
-  while (Date.now() < deadline) {
-    if (server?.processHandle.exitCode != null) {
-      throw new Error(`Expo exited ${server.processHandle.exitCode} before the server was ready.\n${server.getLog().slice(-2000)}`);
-    }
-    try {
-      const response = await fetch(url);
-      if (response.ok) return;
-    } catch {
-      // Metro is still booting.
-    }
-    await delay(500);
-  }
-  throw new Error(`Timed out waiting for ${url}.\n${server?.getLog().slice(-2000) ?? ""}`);
-}
+const cspErrors = new Set();
+const appOrigins = new Set([new URL(base).origin]);
 
 async function launchBrowser() {
   const shared = { args: ["--no-sandbox", "--disable-dev-shm-usage"] };
@@ -94,17 +45,17 @@ function assert(condition, message) {
 }
 
 async function prepare(page) {
-  // Expo's development server does not read Pages _headers. Exercise the
-  // same response headers on its document navigations.
-  if (!process.env.E2E_BASE_URL) {
-    await page.route((url) => url.origin === new URL(base).origin, async (route) => {
-      if (route.request().resourceType() !== "document") return route.fallback();
-      const response = await route.fetch({ maxRedirects: 0 });
-      await route.fulfill({ response, headers: { ...response.headers(), ...webSecurityHeaders({
-        ...process.env, EXPO_PUBLIC_API_URL: "http://localhost:5080",
-      }) } });
-    });
-  }
+  page.on("console", (message) => {
+    if (/content security policy/i.test(message.text())) cspErrors.add(message.text());
+  });
+  page.on("response", (response) => {
+    if (!response.request().isNavigationRequest() || !appOrigins.has(new URL(response.url()).origin)
+      || response.status() >= 300) return;
+    const headers = response.headers();
+    if (!headers["content-security-policy"] || headers["content-security-policy-report-only"]) {
+      cspErrors.add(`Expected an enforcing-only Content Security Policy on ${new URL(response.url()).pathname}`);
+    }
+  });
   await page.route("**/maplibre-gl-worker.mjs", (route) => {
     route.fulfill({
       status: 200,
@@ -983,9 +934,9 @@ async function captureCreate(page, options) {
 async function captureEventDetails(browser, event) {
   const authPort = port + 1;
   const authBase = `http://127.0.0.1:${authPort}`;
-  const authServer = startExpo(authPort, false);
+  appOrigins.add(authBase);
+  const authServer = await serveE2eExport(appRoot, authPort, false);
   try {
-    await waitForServer(authBase, authServer);
     for (const [width, height, colorScheme] of [
       [1440, 900, "light"], [1440, 900, "dark"], [1024, 768, "dark"], [390, 844, "light"], [390, 844, "dark"],
     ]) {
@@ -1083,7 +1034,7 @@ async function captureEventDetails(browser, event) {
       }
     }
   } finally {
-    authServer.processHandle.kill("SIGTERM");
+    await authServer.close();
   }
 }
 
@@ -1392,7 +1343,7 @@ async function assertDesktopSearch(page, width, minimum, maximum = 520) {
 }
 
 async function run() {
-  await waitForServer(base, server);
+
   const browser = await launchBrowser();
   const page = await browser.newPage();
   await page.addInitScript(() => {
@@ -1525,14 +1476,16 @@ async function run() {
   }
 }
 
+let server;
 try {
+  if (!process.env.E2E_BASE_URL) server = await serveE2eExport(appRoot, port, true);
   await run();
+  assert(cspErrors.size === 0, [...cspErrors].join("\n"));
   console.log("Discover map and filter regressions passed.");
 } catch (error) {
   console.error(error);
   process.exitCode = 1;
 } finally {
-  server?.processHandle.kill("SIGTERM");
-  await delay(300);
-  if (server?.processHandle.exitCode === null) server.processHandle.kill("SIGKILL");
+  if (cspErrors.size > 0) console.error([...cspErrors].join("\n"));
+  await server?.close();
 }
