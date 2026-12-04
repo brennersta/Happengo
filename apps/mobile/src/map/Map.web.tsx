@@ -5,7 +5,7 @@ import type { Map as MapLibreMap, Marker as MapLibreMarker } from "maplibre-gl";
 import { MAPLIBRE_WORKER_URL } from "./config";
 import type { HappengoMapProps } from "./types";
 import { createClusterMarker, createWebMarker } from "./markerFactory.web";
-import { clusterColors, clusterGroup, clusterMaxZoom, clusterTarget, createMarkerIndex, isClusterFeature, markerSignature, spiderOffsets, type MarkerIndex } from "./clusterMarkers";
+import { clusterColors, clusterGroup, clusterMaxZoom, clusterTarget, createMarkerIndex, isClusterFeature, markerFeatures, markerSignature, spiderOffsets, type MarkerIndex } from "./clusterMarkers";
 
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./attribution.css";
@@ -206,7 +206,7 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset = null, large
         const bounds = map.getBounds();
         const zoom = map.getZoom();
         const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const features = index.getClusters([bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()], Math.floor(zoom));
+        const features = markerFeatures(index, markers, [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()], zoom);
         const shown = new globalThis.Map<string, { longitude: number; latitude: number }>();
         for (const feature of features) {
           const [longitude, latitude] = feature.geometry.coordinates;

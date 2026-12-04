@@ -23,6 +23,7 @@ import { bboxForBounds, formatEventTime, type MapEvent } from "@/events/mapEvent
 import { popupPresence } from "@/navigation/popupPresence";
 import { MapMarkerPreview } from "@/map/MapMarkerPreview";
 import { discoverMapHandlers, discoverMapStore } from "@/map/discoverMapStore";
+import { groupSamePlaceEvents } from "@/map/samePlaceEvents";
 import { markerSignature } from "@/map/clusterMarkers";
 import { MapPopup } from "@/navigation/MapPopup";
 import { mapPopupPanelWidth } from "@/navigation/mapPopupLayout";
@@ -30,7 +31,7 @@ import { TALLINN } from "@/map/config";
 import { EVENT_TAGS } from "@/map/markerStyle";
 import type { LngLat, MapBounds, MapCamera, MapFocus, MapMarker, MapPoint } from "@/map/types";
 import type { SavedMapView } from "@/map/mapView";
-import { mergeDiscoverItems, type DiscoverKind, type Incident } from "@/incidents/discoverItems";
+import { mergeDiscoverItems, type DiscoverItem, type DiscoverKind, type Incident } from "@/incidents/discoverItems";
 import { initialMapView } from "@/map/mapView";
 import { readSavedMapView, saveMapView } from "@/map/mapViewStorage";
 import { readGrantedDeviceLocation, requestDeviceLocation } from "@/map/deviceLocation";
@@ -71,6 +72,7 @@ export default function DiscoverScreen() {
   const [bounds, setBounds] = useState(initialBounds);
   const [focus, setFocus] = useState<MapFocus | null>(null);
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null);
+  const [previewEventId, setPreviewEventId] = useState<string | null>(null);
   const [selectedMarkerPosition, setSelectedMarkerPosition] = useState<MapPoint | null>(null);
   const [phoneHeaderHeight, setPhoneHeaderHeight] = useState(56);
   const [mapSize, setMapSize] = useState({ width: 0, height: 0 });
@@ -221,9 +223,6 @@ export default function DiscoverScreen() {
     wasDiscoverVisible.current = discoverVisible;
   }, [discoverKind, discoverVisible, refetchEvents, refetchIncidents, tourActive]);
   const items = mergeDiscoverItems(events, tour ? [] : incidentsQuery.data ?? [], tour ? "events" : discoverKind, !tour && mode === "list");
-  const selectedItem = selectedMarkerId ? items.find((item) => item.kind === "event"
-    ? item.value.id === selectedMarkerId
-    : `incident:${item.value.id}` === selectedMarkerId) ?? null : null;
   const countSource = viewportQuery.data?.items ?? [];
   const markerLesson = tourStep === "pins" || tourStep === "preview";
   const showExtraPins = markerLesson || tourStep === "finish" || tourStep === "filters";
@@ -236,11 +235,24 @@ export default function DiscoverScreen() {
       tags: [side === 1 ? "Food" as const : "Sports" as const],
     })),
   ] : tourEvents;
-  const mapEvents = tourActive ? tourMapEvents : mapQuery.data?.items ?? [];
-  const markers: MapMarker[] = (tourStep === "welcome" && !welcomePin ? [] : mapEvents).map((event) => ({
-    id: event.id,
+  const filteredMapEvents = mapQuery.data?.items;
+  const places = useMemo(() => groupSamePlaceEvents(
+    (filteredMapEvents ?? []).map((value) => ({ kind: "event" as const, value })), new Date(now),
+  ), [filteredMapEvents, now]);
+  const selectedPlace = !tourActive && discoverKind !== "incidents"
+    ? places.find(({ anchor }) => anchor.id === selectedMarkerId) : undefined;
+  const selectedEvent = selectedPlace?.events.find((event) => event.id === previewEventId) ?? selectedPlace?.first;
+  const selectedItem: DiscoverItem | null = selectedEvent ? { kind: "event", value: selectedEvent }
+    : selectedMarkerId ? items.find((item) => item.kind === "incident" && `incident:${item.value.id}` === selectedMarkerId) ?? null : null;
+  const markerPlaces = tourActive
+    ? (tourStep === "welcome" && !welcomePin ? [] : tourMapEvents).map((event) => ({ anchor: event, first: event, events: [event] }))
+    : places;
+  const markers: MapMarker[] = markerPlaces.map(({ first: event, anchor, events }) => ({
+    id: anchor.id,
+    placeCount: events.length > 1 ? events.length : undefined,
+    placeLabel: events.length > 1 ? t("discover.samePlacePin", { count: events.length }) : undefined,
     title: markerLesson && event.id === tourEvent?.id ? t("tour.previewEventName") : event.title,
-    coordinate: tourStep === "welcome" && welcomePin ? welcomePin.coordinate : { longitude: event.longitude, latitude: event.latitude },
+    coordinate: tourStep === "welcome" && welcomePin ? welcomePin.coordinate : { longitude: anchor.longitude, latitude: anchor.latitude },
     mainTag: event.tags[0] ?? null,
     tagLabel: event.tags[0] ? t(`tags.${event.tags[0]}`) : null,
     happeningNow: isHappeningNow(event.startAt, event.endAt, new Date(now)),
@@ -393,6 +405,7 @@ export default function DiscoverScreen() {
   });
   const clearSelectedMarker = useCallback(() => {
     setSelectedMarkerId(null);
+    setPreviewEventId(null);
     setSelectedMarkerPosition(null);
   }, []);
   const dismissPreviewOnMap = useCallback(() => {
@@ -406,6 +419,7 @@ export default function DiscoverScreen() {
   const selectMarker = useCallback((id: string, point: MapPoint) => {
     if (tourSession.isActive()) return;
     setSelectedMarkerId(id);
+    setPreviewEventId(null);
     setSelectedMarkerPosition(point);
   }, []);
   useEffect(() => {
@@ -668,7 +682,7 @@ export default function DiscoverScreen() {
             {initialView ? null : <View style={styles.mapLoading}><ActivityIndicator /></View>}
             {tour?.previewOpen && pinPoint ? <TourMarkerPreview pin={pinPoint} mapSize={mapSize}
               topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={locateControlBottom + insets.bottom} /> : null}
-            {!tour && selectedItem && selectedMarkerPosition ? <MapMarkerPreview item={selectedItem} now={now} onExpired={() => void activeQuery.refetch()} position={selectedMarkerPosition} mapSize={mapSize} topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={8 + insets.bottom} onClose={clearSelectedMarker} onOpen={() => {
+            {!tour && selectedItem && selectedMarkerPosition ? <MapMarkerPreview item={selectedItem} placeEvents={selectedPlace?.events} onSelectEvent={setPreviewEventId} now={now} onExpired={() => void activeQuery.refetch()} position={selectedMarkerPosition} mapSize={mapSize} topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={8 + insets.bottom} onClose={clearSelectedMarker} onOpen={() => {
               clearSelectedMarker();
               if (selectedItem.kind === "incident") router.push({ pathname: "/incidents/[id]" as never, params: { id: selectedItem.value.id } });
               else router.push({ pathname: "/events/[id]", params: { id: selectedItem.value.id } });

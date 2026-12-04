@@ -13,6 +13,8 @@ export type MapMarker = {
   mainTag?: string | null;
   tagLabel?: string | null;
   happeningNow?: boolean;
+  placeCount?: number;
+  placeLabel?: string;
   tourPulse?: boolean;
   /** Shared start time for the welcome pin, or zero for reduced motion. */
   tourEntranceAt?: number;
