@@ -29,6 +29,8 @@ jobs:
           persist-credentials: false
 
       - name: Prepare and check deployment inputs
+        env:
+          IMPORT_IDS: ${{ secrets.IMPORT_USER_IDS }}
         run: |
           set -euo pipefail
           : "${RESOURCE_GROUP:?Set AZURE_RESOURCE_GROUP}"
@@ -37,13 +39,23 @@ jobs:
           image="ghcr.io/brennersta/happengo-api:$GITHUB_SHA"
           docker manifest inspect "$image" >/dev/null
           jq -n --arg image "$image" --arg authority "$AUTH_AUTHORITY" --arg audience "$AUTH_AUDIENCE" \
-            --arg origin "${WEB_ORIGIN:-https://happengo.app}" --argjson moderators "${MODERATOR_IDS:-[]}" '
-            if ($moderators | type == "array" and all(.[]; type == "string")) then
+            --arg origin "${WEB_ORIGIN:-https://happengo.app}" --argjson moderators "${MODERATOR_IDS:-[]}" \
+            --arg importIds "${IMPORT_IDS:-[]}" '
+            (try ($importIds | fromjson) catch null) as $importAdmins |
+            if ($moderators | type == "array" and all(.[]; type == "string") | not) then
+              error("MODERATOR_USER_IDS must be a JSON array of strings")
+            elif ($importAdmins | type == "array" and all(.[]; type == "string") | not) then
+              error("IMPORT_USER_IDS must be a JSON array of strings")
+            else
               {parameters: {image: {value: $image}, authAuthority: {value: $authority},
-                authAudience: {value: $audience}, moderatorUserIds: {value: $moderators}, webOrigin: {value: $origin}}}
-            else error("MODERATOR_USER_IDS must be a JSON array of strings") end
+                authAudience: {value: $audience}, moderatorUserIds: {value: $moderators},
+                importUserIds: {value: $importAdmins}, webOrigin: {value: $origin}}}
+            end
             + {"$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#", contentVersion: "1.0.0.0"}
           ' > "$RUNNER_TEMP/happengo.parameters.json"
+          jq -r '.parameters.importUserIds.value[] | select(length > 0) |
+            "::add-mask::" + (gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A"))' \
+            "$RUNNER_TEMP/happengo.parameters.json"
 
       - uses: azure/login@7ddb5af1ef8758cf1353cf3b42f940aee27ba21c # v3.0.2
         with:
@@ -70,7 +82,7 @@ jobs:
 
       - name: Preview infrastructure
         run: |
-          az deployment group what-if --resource-group "$RESOURCE_GROUP" \
+          az deployment group what-if --resource-group "$RESOURCE_GROUP" --result-format ResourceIdOnly \
             --template-file infra/azure/main.bicep --parameters @"$RUNNER_TEMP/happengo.parameters.json"
 
       - name: Apply infrastructure
