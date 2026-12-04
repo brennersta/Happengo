@@ -200,6 +200,9 @@ export default function EventDetailScreen() {
   });
 
   const address = displayAddress(event?.address);
+  const sourceLicense = event?.imported ? event.sourceLicense : null;
+  const licenseCharacters = sourceLicense ? Array.from(sourceLicense) : [];
+  const licensePreview = licenseCharacters.length > 80 ? `${licenseCharacters.slice(0, 79).join("")}…` : sourceLicense;
   const attendance = event ? attendanceView(event) : null;
   const friendsLine = attendance ? friendsGoingMessage((key, options) => t(key, options), attendance.friendsGoing) : null;
   const live = event ? !event.cancelledAt && isHappeningNow(event.startAt, event.endAt, new Date()) : false;
@@ -324,11 +327,9 @@ export default function EventDetailScreen() {
                 ) : null}
               </View>
             ) : null}
-            {event.description ? <Text style={styles.description}>{event.description}</Text> : null}
-            <EventExternalLink externalUrl={event.externalUrl}
-              label={event.imported && event.sourceName ? t("eventImport.source", { name: event.sourceName }) : undefined} />
             {event.imported && event.organiserName ? <Text style={styles.meta}>{event.organiserName}</Text> : null}
-            {event.imported && event.sourceLicense ? <Text style={styles.meta}>{event.sourceLicense}</Text> : null}
+            {event.description ? <Text style={styles.description}>{event.description}</Text> : null}
+            {!event.imported ? <EventExternalLink externalUrl={event.externalUrl} /> : null}
             <View testID="event-detail-facts" style={styles.facts}>
               {detailFacts(event).map((fact) => {
                 if (fact === "when") {
@@ -444,6 +445,15 @@ export default function EventDetailScreen() {
             ) : (
               <InlineSignIn message={t("auth.joinAndComment")} queryKeys={[["event", id], ["event-attendance", id], ["event-attendance-requests", id], ["event-comments", id]]} />
             )}
+            {event.imported ? <>
+              <EventExternalLink externalUrl={event.externalUrl}
+                label={event.sourceName ? t("eventImport.source", { name: event.sourceName }) : undefined} />
+              {sourceLicense && licensePreview ? (
+                <Text accessibilityLabel={sourceLicense} numberOfLines={1} ellipsizeMode="tail" style={styles.meta}>
+                  {licensePreview}
+                </Text>
+              ) : null}
+            </> : null}
             {event.isOwner ? null : <ReportAction hideWhenSignedOut targetType="event" targetId={event.id} shareToken={shareToken} signedIn={signedIn || isDemo} />}
             {!event.imported ? <EventComments key={event.id} eventId={event.id} shareToken={shareToken}
               signedIn={signedIn || isDemo} participating={event.isOwner || attendanceQuery.data?.status === "attending"}

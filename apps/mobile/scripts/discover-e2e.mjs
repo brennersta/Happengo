@@ -1072,8 +1072,11 @@ async function captureEventDetails(browser, event) {
         localStorage.setItem("happengo.discover-tour", "seen");
       });
       const sourceUrl = "https://example.org/programacao";
+      const organiserName = "Coletivo cultural";
+      const sourceLicense = "Licença aberta para divulgação com atribuição, conforme os termos publicados no portal cultural.";
+      const description = "Programação cultural aberta ao público.";
       await mockDetailRequests(importContext, authBase, {
-        ...event, imported: true, visibility: "public", sourceName: "Portal cultural", sourceUrl,
+        ...event, imported: true, visibility: "public", sourceName: "Portal cultural", sourceUrl, organiserName, sourceLicense, description,
         externalUrl: sourceUrl, hostUserId: null, hostDisplayName: null, hostVerified: false,
         commentsEnabled: false, photosEnabled: false, photos: [], photoCount: 0,
       }, { noCoverPhoto: true });
@@ -1083,6 +1086,19 @@ async function captureEventDetails(browser, event) {
       const source = page.getByRole("link", { name: /Fonte: Portal cultural/ });
       await source.waitFor({ timeout: 45_000 });
       assert(await source.getAttribute("href") === sourceUrl, "Imported event did not link back to its source.");
+      const license = page.getByLabel(sourceLicense, { exact: true });
+      await license.waitFor();
+      assert(await license.textContent() === `${sourceLicense.slice(0, 79)}…`, "The source license was not shortened.");
+      assert(await source.evaluate((link, { organiserName, description, sourceLicense }) => {
+        const card = link.closest('[data-testid="event-detail-card"]');
+        const text = (value) => [...card.querySelectorAll("div, span")].find((node) =>
+          node.childElementCount === 0 && node.textContent === value);
+        const facts = card.querySelector('[data-testid="event-detail-facts"]');
+        const license = [...card.querySelectorAll("[aria-label]")].find((node) => node.getAttribute("aria-label") === sourceLicense);
+        const order = [text(organiserName), text(description), facts, link, license];
+        return order.every((node, index) => node && (!index ||
+          (order[index - 1].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)));
+      }, { organiserName, description, sourceLicense }), "Imported attribution did not follow the expected order.");
     } finally {
       await importContext.close();
     }
