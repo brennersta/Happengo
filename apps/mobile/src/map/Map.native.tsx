@@ -238,8 +238,8 @@ const styles = StyleSheet.create({
   aura: { position: "absolute", top: nativeAuraPosition.top, left: nativeAuraPosition.left, width: LIVE_AURA_SIZE, height: LIVE_AURA_SIZE, borderRadius: LIVE_AURA_SIZE / 2, backgroundColor: LIVE_AURA_COLOR },
   staticAura: { borderWidth: 3, borderColor: LIVE_AURA_COLOR, backgroundColor: "rgba(24,168,121,.14)" },
   cluster: { minWidth: 36, height: 36, paddingHorizontal: 8, borderRadius: 18, borderWidth: 2, borderColor: MARKER_STROKE_COLOR, alignItems: "center", justifyContent: "center" },
-  placeBadge: { position: "absolute", top: 3, left: 0, minWidth: 16, height: 16, paddingHorizontal: 3, borderRadius: 8,
-    backgroundColor: MARKER_STROKE_COLOR, color: "#14213d", textAlign: "center", fontSize: 11, lineHeight: 16, fontWeight: "800" },
+  placeBadge: { position: "absolute", top: 3, left: 0, minWidth: 18, height: 18, paddingHorizontal: 3, borderRadius: 9,
+    backgroundColor: MARKER_STROKE_COLOR, color: "#14213d", textAlign: "center", fontSize: 14, lineHeight: 18, fontWeight: "800" },
   clusterText: { fontSize: 14, fontWeight: "800" },
 });
 

@@ -55,7 +55,7 @@ export function createWebMarker(
     badge.setAttribute("data-place-count", String(item.placeCount));
     badge.setAttribute("aria-hidden", "true");
     badge.textContent = String(item.placeCount);
-    badge.style.cssText = "position:absolute;top:3px;left:0;min-width:16px;height:16px;padding:0 3px;box-sizing:border-box;border-radius:8px;background:#fff;color:#14213d;font:800 11px/16px sans-serif;text-align:center;pointer-events:none;";
+    badge.style.cssText = "position:absolute;top:3px;left:0;min-width:18px;height:18px;padding:0 3px;box-sizing:border-box;border-radius:9px;background:#fff;color:#14213d;font:800 14px/18px sans-serif;text-align:center;pointer-events:none;";
     wrapper.append(badge);
   }
   if (item.verifiedLabel) {
