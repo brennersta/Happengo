@@ -1038,7 +1038,8 @@ async function assertPhotoFreeEventDetails(browser, appUrl, event) {
             return rect.width > 0 && rect.left >= box.left && rect.right <= box.right &&
               rect.top >= box.top && rect.bottom <= box.bottom && item.scrollWidth <= item.clientWidth + 1;
           };
-          return title && chips?.children.length === 2 && facts?.children.length > 0 &&
+          return title && chips?.querySelectorAll('[data-testid="event-detail-tag"]').length === 2 &&
+            facts?.children.length > 0 &&
             [title, chips, facts, ...chips.children, ...facts.children].every(contained) &&
             title.getBoundingClientRect().bottom <= chips.getBoundingClientRect().top &&
             chips.getBoundingClientRect().bottom <= facts.getBoundingClientRect().top &&
