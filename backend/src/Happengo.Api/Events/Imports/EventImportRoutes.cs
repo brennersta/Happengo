@@ -1,0 +1,261 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Happengo.Api.Admin;
+using Happengo.Api.Events.CreateEvent;
+using Happengo.Api.Infrastructure;
+using Happengo.Api.Infrastructure.Auth;
+using Happengo.Api.Infrastructure.Persistence;
+using Happengo.Api.Moderation;
+using Microsoft.EntityFrameworkCore;
+using NodaTime;
+
+namespace Happengo.Api.Events.Imports;
+
+public sealed record ImportEventRequest(string? Title, string? Description, DateTimeOffset? StartAt,
+    DateTimeOffset? EndAt, string? TimeZoneId, string? Address, double? Longitude, double? Latitude,
+    EventTag[]? Tags, string? SourceName, string? SourceUrl, string? SourceLicense, string? OrganiserName);
+
+public sealed record ImportEventOutcome(int Index, Guid? Id = null, string? Reason = null);
+
+public sealed record EventImportReport(IReadOnlyList<ImportEventOutcome> Created,
+    IReadOnlyList<ImportEventOutcome> Skipped, IReadOnlyList<ImportEventOutcome> Invalid);
+
+public sealed record ImportedEventReview(Guid Id, string Title, string? Description,
+    DateTimeOffset StartAt, DateTimeOffset EndAt, string TimeZoneId, string Address,
+    double Longitude, double Latitude, IReadOnlyList<EventTag> Tags,
+    string SourceName, string SourceUrl, string? SourceLicense, string? OrganiserName, string State);
+
+internal static class EventImportRoutes
+{
+    private static readonly JsonSerializerOptions ImportJson = new(JsonSerializerDefaults.Web)
+    {
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        NumberHandling = JsonNumberHandling.Strict,
+        Converters = { new JsonStringEnumConverter(allowIntegerValues: false) },
+    };
+
+    internal static void Map(RouteGroupBuilder v1)
+    {
+        var group = v1.MapGroup("/admin/imports").RequireAuthorization(ImportAdminAccess.Policy)
+            .WithTags("Admin").ProducesProblem(401).ProducesProblem(403);
+        group.MapPost("", Import).WithName("ImportEvents")
+            .Accepts<ImportEventRequest[]>("application/json").Produces<EventImportReport>()
+            .RequireRateLimiting(RateLimitPolicies.Writes).ProducesProblem(400).Produces(415).ProducesProblem(429);
+        group.MapGet("", List).WithName("ListEventImports").Produces<ImportedEventReview[]>()
+            .RequireRateLimiting(RateLimitPolicies.AdminReads).ProducesProblem(400).ProducesProblem(429);
+        group.MapPost("/{id:guid}/publish", Publish).WithName("PublishEventImport")
+            .RequireRateLimiting(RateLimitPolicies.Writes).Produces(204).ProducesProblem(404).ProducesProblem(409);
+        group.MapPost("/{id:guid}/reject", Reject).WithName("RejectEventImport")
+            .RequireRateLimiting(RateLimitPolicies.Writes).Produces(204).ProducesProblem(404).ProducesProblem(409);
+    }
+
+    private static async Task<IResult> Import(HttpRequest request, HappengoDbContext db, ViewerContext viewer,
+        IClock clock, CancellationToken ct)
+    {
+        if (viewer.Viewer.UserId is not { } actor) return Problems.Unauthorized("A signed-in administrator is required.");
+        if (!request.HasJsonContentType()) return TypedResults.StatusCode(StatusCodes.Status415UnsupportedMediaType);
+        JsonElement[]? items;
+        try
+        {
+            items = await request.ReadFromJsonAsync<JsonElement[]>(ct);
+        }
+        catch (JsonException)
+        {
+            return Problems.InvalidEvent("Provide a valid JSON array of events.");
+        }
+        if (items is not { Length: >= 1 and <= 100 }) return Problems.InvalidEvent("Provide 1 to 100 events per import.");
+
+        var now = clock.GetCurrentInstant();
+        var created = new List<ImportEventOutcome>();
+        var skipped = new List<ImportEventOutcome>();
+        var invalid = new List<ImportEventOutcome>();
+        var added = new List<Event>();
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // Serialize import batches so both duplicate checks account for previously committed files.
+        await db.Database.ExecuteSqlRawAsync(
+            "SELECT pg_advisory_xact_lock(hashtextextended('happengo:event-import', 0))", ct);
+        for (var index = 0; index < items.Length; index++)
+        {
+            if (!TryRead(items[index], now, out var row, out var reason))
+            {
+                invalid.Add(new ImportEventOutcome(index, Reason: reason));
+                continue;
+            }
+
+            var duplicate = await FindDuplicateAsync(db, added, row!, ct);
+            if (duplicate is not null)
+            {
+                skipped.Add(new ImportEventOutcome(index, Reason: duplicate));
+                continue;
+            }
+
+            db.Events.Add(row!);
+            added.Add(row!);
+            created.Add(new ImportEventOutcome(index, row!.Id));
+            ModerationAudit.Record(db, actor, "event", row!.Id, "import_event", "Imported for review", now);
+        }
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return TypedResults.Ok(new EventImportReport(created, skipped, invalid));
+    }
+
+    private static bool TryRead(JsonElement item, Instant now, out Event? row, out string reason)
+    {
+        row = null;
+        ImportEventRequest? request;
+        try
+        {
+            request = item.Deserialize<ImportEventRequest>(ImportJson);
+        }
+        catch (JsonException exception)
+        {
+            reason = $"Invalid or unsupported field: {exception.Path ?? "$"}.";
+            return false;
+        }
+        var sourceName = request?.SourceName?.Trim();
+        if (request is null || sourceName is not { Length: > 0 and <= 160 } || sourceName.Any(char.IsControl))
+        {
+            reason = "SourceName is required and must be at most 160 characters.";
+            return false;
+        }
+        if (!PublicHttpsUrl.TryNormalize(request.SourceUrl, out var sourceUrl))
+        {
+            reason = "SourceUrl must be a public HTTPS URL.";
+            return false;
+        }
+        var license = request.SourceLicense?.Trim();
+        var organiser = request.OrganiserName?.Trim();
+        if (license?.Length > 240 || organiser?.Length > 160 || organiser?.Contains('@') == true
+            || organiser?.Count(char.IsDigit) >= 7)
+        {
+            reason = "Use a license of up to 240 characters and a public organiser name of up to 160 characters without contact details.";
+            return false;
+        }
+        if (new[] { request.Title, request.Description, request.Address, license, organiser }
+            .Any(text => text?.Contains('\0') == true))
+        {
+            reason = "Event text cannot contain a null character.";
+            return false;
+        }
+        if (!CreateEventValidator.TryValidate(new CreateEventRequest
+        {
+            Title = request.Title,
+            Description = request.Description,
+            StartAt = request.StartAt,
+            EndAt = request.EndAt,
+            TimeZoneId = request.TimeZoneId,
+            Address = request.Address,
+            Longitude = request.Longitude,
+            Latitude = request.Latitude,
+            Tags = request.Tags,
+            Visibility = EventVisibility.Public,
+            ApprovalMode = ApprovalMode.Open,
+        }, now, out var validated, out reason)) return false;
+
+        if (validated!.StartAt > now + Duration.FromDays(120))
+        {
+            reason = "StartAt cannot be more than 120 days ahead.";
+            return false;
+        }
+
+        row = new Event
+        {
+            Id = Guid.CreateVersion7(),
+            Imported = true,
+            PublishState = "pending",
+            SourceName = sourceName,
+            SourceUrl = sourceUrl,
+            ExternalUrl = sourceUrl,
+            SourceLicense = string.IsNullOrEmpty(license) ? null : license,
+            OrganiserName = string.IsNullOrEmpty(organiser) ? null : organiser,
+            Title = validated.Title,
+            Description = validated.Description,
+            StartAt = validated.StartAt,
+            EndAt = validated.EndAt,
+            TimeZoneId = validated.TimeZoneId,
+            Address = validated.Address,
+            Location = GeoPoint.FromLngLat(validated.Longitude, validated.Latitude),
+            Tags = validated.Tags,
+            Visibility = EventVisibility.Public,
+            ApprovalMode = ApprovalMode.Open,
+            ShareTokenHash = ShareToken.Hash(ShareToken.New()),
+            CreatedAt = now,
+            UpdatedAt = now,
+            PhotosEnabled = false,
+            CommentsEnabled = false,
+        };
+        return true;
+    }
+
+    private static async Task<string?> FindDuplicateAsync(HappengoDbContext db, List<Event> added, Event row, CancellationToken ct)
+    {
+        var all = db.Events.IgnoreQueryFilters().AsNoTracking();
+        if (added.Any(item => item.SourceUrl == row.SourceUrl) || await all.AnyAsync(item => item.SourceUrl == row.SourceUrl, ct))
+            return "Source URL already exists.";
+
+        var title = NormalizeTitle(row.Title);
+        var nearby = await db.Events.FromSqlInterpolated($"""
+            SELECT * FROM events
+            WHERE start_at = {row.StartAt}
+              AND ST_DWithin(location::geography, ST_SetSRID(ST_MakePoint({row.Location.X}, {row.Location.Y}), 4326)::geography, 100)
+            """).IgnoreQueryFilters().AsNoTracking().Select(item => item.Title).ToListAsync(ct);
+        if (nearby.Any(candidate => NormalizeTitle(candidate) == title)) return "Same title and start within 100 meters.";
+
+        foreach (var item in added.Where(candidate => candidate.StartAt == row.StartAt && NormalizeTitle(candidate.Title) == title))
+        {
+            var within = await db.Database.SqlQuery<bool>($"""
+                SELECT ST_DWithin(
+                    ST_SetSRID(ST_MakePoint({row.Location.X}, {row.Location.Y}), 4326)::geography,
+                    ST_SetSRID(ST_MakePoint({item.Location.X}, {item.Location.Y}), 4326)::geography, 100) AS "Value"
+                """).SingleAsync(ct);
+            if (within) return "Same title and start within 100 meters.";
+        }
+        return null;
+    }
+
+    private static string NormalizeTitle(string title) =>
+        string.Join(' ', title.Normalize(NormalizationForm.FormKC).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+            .ToUpperInvariant();
+
+    private static async Task<IResult> List(string? state, HttpContext http, HappengoDbContext db, CancellationToken ct)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        state ??= "pending";
+        if (state is not ("pending" or "published" or "rejected")) return Problems.InvalidEvent("Unsupported import state.");
+        var imported = await db.Events.IgnoreQueryFilters().AsNoTracking()
+            .Where(item => item.Imported && item.PublishState == state)
+            .OrderBy(item => item.StartAt).ThenBy(item => item.Id).ToListAsync(ct);
+        return TypedResults.Ok(imported.Select(item => new ImportedEventReview(item.Id, item.Title, item.Description,
+            item.StartAt.ToDateTimeOffset(), item.EndAt.ToDateTimeOffset(), item.TimeZoneId, item.Address,
+            item.Location.X, item.Location.Y, item.Tags, item.SourceName!, item.SourceUrl!,
+            item.SourceLicense, item.OrganiserName, item.PublishState)).ToArray());
+    }
+
+    private static Task<IResult> Publish(Guid id, HappengoDbContext db, ViewerContext viewer, IClock clock, CancellationToken ct) =>
+        Review(id, "published", "publish_import", db, viewer, clock, ct);
+
+    private static Task<IResult> Reject(Guid id, HappengoDbContext db, ViewerContext viewer, IClock clock, CancellationToken ct) =>
+        Review(id, "rejected", "reject_import", db, viewer, clock, ct);
+
+    private static async Task<IResult> Review(Guid id, string state, string action, HappengoDbContext db,
+        ViewerContext viewer, IClock clock, CancellationToken ct)
+    {
+        if (viewer.Viewer.UserId is not { } actor) return Problems.Unauthorized("A signed-in administrator is required.");
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await EventAccess.LockForUpdateAsync(db, id, ct);
+        var row = await db.Events.IgnoreQueryFilters().SingleOrDefaultAsync(item => item.Id == id && item.Imported, ct);
+        if (row is null) return Problems.NotFoundEvent();
+        if (row.PublishState == state) return TypedResults.NoContent();
+        if (row.PublishState != "pending") return Problems.EventConflict("Only pending imports can be reviewed.");
+        var now = clock.GetCurrentInstant();
+        if (state == "published" && row.EndAt <= now) return Problems.EventConflict("An ended import cannot be published.");
+        row.PublishState = state;
+        row.UpdatedAt = now;
+        ModerationAudit.Record(db, actor, "event", id, action, "Reviewed imported event", now);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return TypedResults.NoContent();
+    }
+}

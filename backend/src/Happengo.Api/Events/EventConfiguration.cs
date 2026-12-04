@@ -9,6 +9,13 @@ internal sealed class EventConfiguration : IEntityTypeConfiguration<Event>
     {
         builder.ToTable("events", table =>
         {
+            table.HasCheckConstraint("ck_events_import", """
+                (imported AND owner_id IS NULL AND visibility = 'public'
+                 AND source_name IS NOT NULL AND source_url IS NOT NULL
+                 AND publish_state IN ('pending', 'published', 'rejected'))
+                OR (NOT imported AND owner_id IS NOT NULL AND publish_state = 'published'
+                    AND source_name IS NULL AND source_url IS NULL AND source_license IS NULL AND organiser_name IS NULL)
+                """);
             table.HasCheckConstraint("ck_events_time_order", "end_at > start_at");
             table.HasCheckConstraint(
                 "ck_events_duration",
@@ -20,6 +27,14 @@ internal sealed class EventConfiguration : IEntityTypeConfiguration<Event>
             table.HasCheckConstraint("ck_events_hide_reason", "hide_reason IS NULL OR char_length(hide_reason) BETWEEN 1 AND 500");
         });
 
+        builder.HasQueryFilter("PublishedEvents", e => e.PublishState == "published");
+        builder.Property(e => e.Imported).HasDefaultValue(false);
+        builder.Property(e => e.PublishState).HasMaxLength(16).HasDefaultValue("published");
+        builder.Property(e => e.SourceName).HasMaxLength(160);
+        builder.Property(e => e.SourceUrl).HasMaxLength(300);
+        builder.Property(e => e.SourceLicense).HasMaxLength(240);
+        builder.Property(e => e.OrganiserName).HasMaxLength(160);
+        builder.HasIndex(e => e.SourceUrl).IsUnique();
         builder.Property(e => e.Title).HasMaxLength(200).IsRequired();
         builder.Property(e => e.ExternalUrl).HasColumnName("external_url").HasMaxLength(300);
         builder.Property(e => e.Description).HasMaxLength(4000);

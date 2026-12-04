@@ -97,7 +97,7 @@ public sealed class EventInterestTests(ApiFactory factory) : IntegrationTest
             var ownerId = await db.Events.Where(e => e.Id == privateId).Select(e => e.OwnerId).SingleAsync();
             var friend = EventReadTests.NewUser("invited-friend");
             db.Users.Add(friend);
-            db.Friendships.Add(Friendship.Between(ownerId, friend.Id, TestData.Now));
+            db.Friendships.Add(Friendship.Between(ownerId!.Value, friend.Id, TestData.Now));
             await db.SaveChangesAsync();
         });
         Assert.Equal(HttpStatusCode.NoContent, (await client.SendAsync(ApiJson.Put($"/v1/events/{privateId}/interest", new { }, "invited-friend"))).StatusCode);

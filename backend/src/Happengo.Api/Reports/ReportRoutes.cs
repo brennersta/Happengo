@@ -61,7 +61,8 @@ internal static class ReportRoutes
         if (request.TargetType == ReportTargetType.Event)
         {
             var target = await EventAccess.FindReadableAsync(db, request.TargetId, viewer.Viewer, now, request.ShareToken, cancellationToken);
-            ownerId = target is { CancelledAt: null } ? target.OwnerId : null;
+            if (target is null || target.CancelledAt is not null) return Problems.NotFoundReportTarget();
+            ownerId = target.OwnerId;
         }
         else if (request.TargetType == ReportTargetType.User)
         {
@@ -83,7 +84,7 @@ internal static class ReportRoutes
             };
         }
 
-        if (ownerId is null) return Problems.NotFoundReportTarget();
+        if (ownerId is null && request.TargetType != ReportTargetType.Event) return Problems.NotFoundReportTarget();
         if (ownerId == reporterId) return Problems.OwnContent();
 
         var cutoff = now - Duration.FromHours(24);

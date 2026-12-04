@@ -10,7 +10,14 @@ internal sealed class Event
 {
     public Guid Id { get; set; }
 
-    public Guid OwnerId { get; set; }
+    public Guid? OwnerId { get; set; }
+
+    public bool Imported { get; set; }
+    public string? SourceName { get; set; }
+    public string? SourceUrl { get; set; }
+    public string? SourceLicense { get; set; }
+    public string? OrganiserName { get; set; }
+    public string PublishState { get; set; } = "published";
 
     public string Title { get; set; } = "";
 

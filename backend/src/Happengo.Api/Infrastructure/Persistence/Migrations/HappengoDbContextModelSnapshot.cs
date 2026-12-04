@@ -197,12 +197,23 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(16)")
                         .HasColumnName("hide_source");
 
+                    b.Property<bool>("Imported")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("imported");
+
                     b.Property<Point>("Location")
                         .IsRequired()
                         .HasColumnType("geometry(Point,4326)")
                         .HasColumnName("location");
 
-                    b.Property<Guid>("OwnerId")
+                    b.Property<string>("OrganiserName")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("organiser_name");
+
+                    b.Property<Guid?>("OwnerId")
                         .HasColumnType("uuid")
                         .HasColumnName("owner_id");
 
@@ -217,10 +228,33 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         .HasDefaultValue(true)
                         .HasColumnName("photos_enabled");
 
+                    b.Property<string>("PublishState")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("published")
+                        .HasColumnName("publish_state");
+
                     b.Property<byte[]>("ShareTokenHash")
                         .IsRequired()
                         .HasColumnType("bytea")
                         .HasColumnName("share_token_hash");
+
+                    b.Property<string>("SourceLicense")
+                        .HasMaxLength(240)
+                        .HasColumnType("character varying(240)")
+                        .HasColumnName("source_license");
+
+                    b.Property<string>("SourceName")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)")
+                        .HasColumnName("source_name");
+
+                    b.Property<string>("SourceUrl")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("source_url");
 
                     b.Property<Instant>("StartAt")
                         .HasColumnType("timestamp with time zone")
@@ -271,6 +305,10 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_events_share_token_hash");
 
+                    b.HasIndex("SourceUrl")
+                        .IsUnique()
+                        .HasDatabaseName("ix_events_source_url");
+
                     b.ToTable("events", null, t =>
                         {
                             t.HasCheckConstraint("ck_events_approval_mode", "approval_mode IN ('open', 'approval')");
@@ -280,6 +318,8 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("ck_events_hide_reason", "hide_reason IS NULL OR char_length(hide_reason) BETWEEN 1 AND 500");
 
                             t.HasCheckConstraint("ck_events_hide_source", "(hidden_at IS NULL AND hide_source IS NULL) OR (hidden_at IS NOT NULL AND hide_source IS NOT NULL AND hide_source IN ('moderator', 'auto_reports'))");
+
+                            t.HasCheckConstraint("ck_events_import", "(imported AND owner_id IS NULL AND visibility = 'public'\n AND source_name IS NOT NULL AND source_url IS NOT NULL\n AND publish_state IN ('pending', 'published', 'rejected'))\nOR (NOT imported AND owner_id IS NOT NULL AND publish_state = 'published'\n    AND source_name IS NULL AND source_url IS NULL AND source_license IS NULL AND organiser_name IS NULL)");
 
                             t.HasCheckConstraint("ck_events_tags", "tags <@ ARRAY['Music','Sports','Food','Art','Family','Tech','Nightlife','Outdoor','Culture','Education']::text[]");
 
@@ -1040,7 +1080,7 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
 
                     b.ToTable("moderation_actions", null, t =>
                         {
-                            t.HasCheckConstraint("ck_moderation_actions_action", "action IN ('hide_event', 'close_incident', 'auto_hide_event', 'dismiss_reports', 'restore_event', 'suspend_user', 'unsuspend_user', 'auto_hide_comment', 'hide_comment', 'restore_comment', 'restore_photo', 'remove_photo', 'auto_hide_photo', 'delete_reported_comment', 'delete_reported_photo', 'remove_avatar', 'clear_profile', 'verify_user', 'update_verification', 'unverify_user', 'approve_verification_request', 'reject_verification_request')");
+                            t.HasCheckConstraint("ck_moderation_actions_action", "action IN ('hide_event', 'close_incident', 'auto_hide_event', 'dismiss_reports', 'restore_event', 'suspend_user', 'unsuspend_user', 'auto_hide_comment', 'hide_comment', 'restore_comment', 'restore_photo', 'remove_photo', 'auto_hide_photo', 'delete_reported_comment', 'delete_reported_photo', 'remove_avatar', 'clear_profile', 'verify_user', 'update_verification', 'unverify_user', 'approve_verification_request', 'reject_verification_request', 'import_event', 'publish_import', 'reject_import')");
 
                             t.HasCheckConstraint("ck_moderation_actions_actor", "actor_user_id IS NOT NULL OR left(action, 5) = 'auto_'");
 
@@ -1166,7 +1206,6 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("OwnerId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_events_users_owner_id");
                 });
 

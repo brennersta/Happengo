@@ -40,7 +40,7 @@ internal static class EventViewRoutes
         var now = clock.GetCurrentInstant();
         var context = await EventAccess.FindReadableAsync(db, id, viewer.Viewer, now, request.ShareToken, ct);
         if (context is null) return Problems.NotFoundEvent();
-        if (viewer.Viewer.UserId == context.OwnerId) return TypedResults.NoContent();
+        if (context.OwnerId is { } ownerId && viewer.Viewer.UserId == ownerId) return TypedResults.NoContent();
 
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO event_views (id, event_id, kind, viewer_key, viewed_on, created_at)

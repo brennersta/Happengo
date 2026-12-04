@@ -50,7 +50,12 @@ public sealed record EventResponse(
     string? HostAvatarUrl = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PreviewOpenCount = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? PageViewCount = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExternalUrl = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ExternalUrl = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? Imported = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SourceName = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SourceUrl = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SourceLicense = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? OrganiserName = null);
 
 public enum ModerationState
 {
@@ -109,7 +114,7 @@ internal static class EventMapping
             CancelledAt: e.CancelledAt?.ToDateTimeOffset(),
             FriendsGoing: friendsGoing,
             CoverPhotoUrl: coverPhotoUrl,
-            ModerationState: viewerId == e.OwnerId && e.HiddenAt is not null
+            ModerationState: viewerId != null && viewerId == e.OwnerId && e.HiddenAt is not null
                 ? e.HideSource == "auto_reports" ? ModerationState.UnderReview : ModerationState.Hidden
                 : ModerationState.None,
             PhotosEnabled: e.PhotosEnabled,
@@ -127,7 +132,9 @@ internal static class EventMapping
             HostVerification: host?.Verification,
             HostAvatarUrl: !firstPhotoOnly && (viewerId is not null || host?.Verification is not null) ? host?.AvatarUrl : null,
             PreviewOpenCount: viewTotals?.Preview, PageViewCount: viewTotals?.Page,
-            ExternalUrl: firstPhotoOnly ? null : e.ExternalUrl);
+            ExternalUrl: firstPhotoOnly ? null : e.ExternalUrl,
+            Imported: e.Imported ? true : null, SourceName: e.SourceName, SourceUrl: e.SourceUrl,
+            SourceLicense: e.SourceLicense, OrganiserName: e.OrganiserName);
 
     public static async Task<EventResponse[]> ToResponsesAsync(
         this IReadOnlyList<Event> events,
@@ -187,7 +194,7 @@ internal static class EventMapping
         var statuses = viewerId is Guid attendee
             ? await AttendanceAccess.StatusesAsync(db, eventIds, attendee, cancellationToken)
             : new Dictionary<Guid, AttendanceStatus>();
-        var hosts = await AvatarAccess.ForUsersAsync(db, events.Select(row => row.OwnerId).Distinct().ToArray(),
+        var hosts = await AvatarAccess.ForUsersAsync(db, events.Select(row => row.OwnerId).OfType<Guid>().Distinct().ToArray(),
             viewerId, now, storage, logger, cancellationToken, includeAvatars: !firstPhotoOnly, verifiedAvatarsOnly: viewerId is null);
         var viewerSuspended = viewerId is Guid viewer && await UserDirectory.IsSuspendedForWritesAsync(db, viewer, now, cancellationToken);
         var moderator = eventIds.Length > 0 && viewerId is { } userId && await UserDirectory.IsModeratorAsync(db, userId, cancellationToken);
@@ -207,7 +214,7 @@ internal static class EventMapping
                 marked.Contains(e.Id),
                 gallery,
                 statuses.TryGetValue(e.Id, out var status) ? status : null,
-                hosts.GetValueOrDefault(e.OwnerId),
+                e.OwnerId is { } hostId ? hosts.GetValueOrDefault(hostId) : null,
                 viewerSuspended, firstPhotoOnly, moderator || e.OwnerId == viewerId ? totals.GetValueOrDefault(e.Id) : null);
         }).ToArray();
     }

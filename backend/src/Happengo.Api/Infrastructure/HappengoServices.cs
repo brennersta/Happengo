@@ -126,6 +126,8 @@ public static class HappengoServices
 
         services.AddAuthorization(options =>
         {
+            options.AddPolicy(ImportAdminAccess.Policy, policy => policy.RequireAuthenticatedUser()
+                .RequireAssertion(context => ImportAdminAccess.IsAdmin(context.User, configuration)));
             options.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
                 .Build();
@@ -330,6 +332,7 @@ public static class HappengoServices
         IncidentRoutes.Map(v1);
         ReportRoutes.Map(v1);
         AdminRoutes.Map(v1);
+        Events.Imports.EventImportRoutes.Map(v1);
         ModerationRoutes.Map(v1);
 
         // Map reads and the share-link read carry their own per-IP policies.

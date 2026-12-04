@@ -18,7 +18,8 @@ public sealed class SuspensionTests(ApiFactory factory) : IntegrationTest
     public async Task Suspension_blocks_every_registered_write_except_profile_settings_deletes_and_moderator_routes()
     {
         await factory.ResetAsync();
-        using var moderatorHost = factory.WithWebHostBuilder(builder => builder.UseSetting("Moderation:ModeratorUserIds:0", "moderator"));
+        using var moderatorHost = factory.WithWebHostBuilder(builder => builder.UseSetting("Moderation:ModeratorUserIds:0", "moderator")
+            .UseSetting("Admin:ImportUserIds:0", "suspended"));
         using var client = moderatorHost.CreateClient();
         using var signedIn = await client.SendAsync(ApiJson.Get("/v1/me", "suspended"));
         var id = (await signedIn.Content.Read<ProfileResponse>())!.Id;

@@ -17,14 +17,14 @@ public sealed record EventAttendanceContext(
     bool IsInvited,
     bool ShareTokenMatches);
 
-public sealed record EventModerationSummary(Guid Id, Guid OwnerId, string Title, string? Description, string Address, bool IsHidden, string? HiddenSource);
+public sealed record EventModerationSummary(Guid Id, Guid? OwnerId, string Title, string? Description, string Address, bool IsHidden, string? HiddenSource);
 
-public sealed record ReadableEventContext(Guid OwnerId, Instant StartAt, Instant EndAt, Instant? CancelledAt, bool PhotosEnabled, bool CommentsEnabled);
+public sealed record ReadableEventContext(Guid? OwnerId, Instant StartAt, Instant EndAt, Instant? CancelledAt, bool PhotosEnabled, bool CommentsEnabled);
 
 public static class EventAccess
 {
     public static Task<Dictionary<Guid, int>> HostedCountsAsync(HappengoDbContext db, Guid[] owners, CancellationToken ct) =>
-        db.Set<Event>().Where(e => owners.Contains(e.OwnerId)).GroupBy(e => e.OwnerId)
+        db.Set<Event>().Where(e => e.OwnerId != null && owners.Contains(e.OwnerId.Value)).GroupBy(e => e.OwnerId!.Value)
             .Select(group => new { Owner = group.Key, Count = group.Count() })
             .ToDictionaryAsync(row => row.Owner, row => row.Count, ct);
 
@@ -49,7 +49,7 @@ public static class EventAccess
         db.Database.ExecuteSqlInterpolatedAsync($"SELECT id FROM events WHERE id = {eventId} FOR UPDATE", ct);
 
     public static Task<Guid?> FindOwnerAsync(HappengoDbContext db, Guid eventId, CancellationToken ct) =>
-        db.Events.Where(row => row.Id == eventId).Select(row => (Guid?)row.OwnerId).SingleOrDefaultAsync(ct);
+        db.Events.Where(row => row.Id == eventId).Select(row => row.OwnerId).SingleOrDefaultAsync(ct);
 
     public static async Task<EventResponse?> PhotoMutationResponseAsync(HappengoDbContext db, Guid eventId, Guid userId,
         Instant now, IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken ct)
@@ -153,9 +153,9 @@ public static class EventAccess
         var compareHash = tokenHash is not null;
         var hash = tokenHash ?? [];
         return db.Events.AsNoTracking().WithVisibleModeration(db, new Viewer(userId), now)
-            .Where(e => e.Id == eventId)
+            .Where(e => e.Id == eventId && e.OwnerId != null)
             .Select(e => new EventAttendanceContext(
-                e.OwnerId,
+                e.OwnerId!.Value,
                 e.Visibility,
                 e.ApprovalMode,
                 e.EndAt,
