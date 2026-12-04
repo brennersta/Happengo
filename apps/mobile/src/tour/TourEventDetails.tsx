@@ -81,7 +81,7 @@ function SoundWaves() {
 }
 
 const styles = StyleSheet.create({
-  host: { ...StyleSheet.absoluteFillObject, zIndex: 24 },
+  host: { ...StyleSheet.absoluteFill, zIndex: 24 },
   content: { padding: 14, gap: 8, backgroundColor: colors.background },
   compactContent: { paddingVertical: 10, gap: 6 },
   cover: { height: 100, borderRadius: 12, overflow: "hidden" },
