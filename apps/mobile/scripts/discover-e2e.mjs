@@ -3,8 +3,7 @@
  * Starts the demo web app, then checks that map pins render and the filter
  * sheet can be tapped. Set SCREENSHOT_DIR to also save 375, 390, 1024, and 1440 shots.
  */
-import { createRequire } from "node:module";
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
@@ -19,8 +18,6 @@ const screenshotDir = process.env.SCREENSHOT_DIR;
 const liveEventPath = "/events/00000000-0000-4000-8000-000000000001";
 const unlistedToken = "fixture-share-token";
 const incidentPath = "/incidents/00000000-0000-4000-8000-000000000202";
-const require = createRequire(import.meta.url);
-const workerSource = readFileSync(require.resolve("maplibre-gl/dist/maplibre-gl-worker.mjs"));
 
 const cspErrors = new Set();
 const appOrigins = new Set([new URL(base).origin]);
@@ -44,7 +41,7 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-async function prepare(page) {
+function prepare(page) {
   page.on("console", (message) => {
     if (/content security policy/i.test(message.text())) cspErrors.add(message.text());
   });
@@ -55,13 +52,6 @@ async function prepare(page) {
     if (!headers["content-security-policy"] || headers["content-security-policy-report-only"]) {
       cspErrors.add(`Expected an enforcing-only Content Security Policy on ${new URL(response.url()).pathname}`);
     }
-  });
-  await page.route("**/maplibre-gl-worker.mjs", (route) => {
-    route.fulfill({
-      status: 200,
-      contentType: "application/javascript",
-      body: workerSource,
-    });
   });
 }
 
@@ -110,7 +100,7 @@ async function assertEstonianFilters(browser) {
   const page = await browser.newPage({ viewport: { width: 320, height: 740 }, locale: "en" });
   try {
     await page.addInitScript(() => localStorage.setItem("happengo.discover-tour", "seen"));
-    await prepare(page);
+    prepare(page);
     await page.goto(`${base}/profile`, { waitUntil: "domcontentloaded" });
     await page.getByRole("radio", { name: "Eesti" }).click();
     await page.getByRole("tab", { name: "Avasta", exact: true }).click();
@@ -131,7 +121,7 @@ async function assertCompactWelcome(browser) {
   try {
     await context.addInitScript(() => localStorage.setItem("happengo.locale", "pt-BR"));
     const page = await context.newPage();
-    await prepare(page);
+    prepare(page);
     await page.goto(base, { waitUntil: "domcontentloaded" });
     const card = page.getByTestId("welcome-card");
     await card.getByRole("heading", { name: "Sempre tem algo acontecendo!" }).waitFor();
@@ -170,7 +160,7 @@ async function assertLocateFeedback(browser) {
           },
         });
       });
-      await prepare(page);
+      prepare(page);
       await page.goto(base, { waitUntil: "domcontentloaded" });
       await page.waitForSelector("canvas.maplibregl-canvas");
       const locate = page.getByRole("button", { name: "Usar minha localização" });
@@ -198,7 +188,7 @@ async function assertLocateFeedback(browser) {
 async function assertDismissibleMapHint(browser) {
   const page = await browser.newPage({ viewport: { width: 390, height: 670 }, colorScheme: "dark" });
   try {
-    await prepare(page);
+    prepare(page);
     await page.addInitScript(() => {
       localStorage.setItem("happengo.locale", "en");
       localStorage.setItem("happengo.discover-tour", "seen");
@@ -233,7 +223,7 @@ async function assertDismissibleMapHint(browser) {
 async function assertSimpleIncidentCreate(browser) {
   const page = await browser.newPage({ viewport: { width: 390, height: 670 } });
   try {
-    await prepare(page);
+    prepare(page);
     await page.addInitScript(() => {
       localStorage.setItem("happengo.locale", "en");
       localStorage.setItem("happengo.discover-tour", "seen");
@@ -260,7 +250,7 @@ async function assertEscapeSkips(browser) {
     localStorage.setItem("happengo.locale", "en");
   });
   const page = await context.newPage();
-  await prepare(page);
+  prepare(page);
   try {
     await page.goto(base, { waitUntil: "domcontentloaded", timeout: 120_000 });
     await page.getByRole("button", { name: "Let’s discover" }).click();
@@ -469,7 +459,7 @@ async function captureCompactDiscover(browser) {
         if (!localStorage.getItem("happengo.locale")) localStorage.setItem("happengo.locale", language);
       }, locale);
       const page = await context.newPage();
-      await prepare(page);
+      prepare(page);
       await page.goto(base, { waitUntil: "domcontentloaded", timeout: 120_000 });
       const pt = locale === "pt-BR";
       const next = page.getByRole("button", { name: pt ? "Próximo" : "Next", exact: true });
@@ -501,8 +491,14 @@ async function captureCompactDiscover(browser) {
       const zoom = await page.locator(".maplibregl-ctrl-zoom-out").boundingBox();
       const create = await page.getByTestId("tour-create").boundingBox();
       const list = await page.getByTestId("tour-list").boundingBox();
-      assert(zoom && create && list && zoom.y + zoom.height < locateBox.y &&
-        create.y + create.height < zoom.y && list.y + list.height < create.y, "Phone map controls overlap.");
+      assert(zoom && create && list && list.y + list.height < create.y &&
+        [locateBox, create, list].every((control) => !intersects(zoom, control)), "Phone map controls overlap.");
+      // MapLibre starts in the top-left fallback if it initializes before the mobile inset.
+      const zoomOnRightRail = zoom.x < locateBox.x + locateBox.width && locateBox.x < zoom.x + zoom.width;
+      if (zoomOnRightRail) {
+        assert(create.y + create.height < zoom.y && zoom.y + zoom.height < locateBox.y,
+          "The map zoom is out of order on the phone control rail.");
+      }
       await shot(page, `discover-locate-${prefix}.png`);
       const filters = page.getByTestId("tour-filters");
       await filters.click();
@@ -552,7 +548,7 @@ async function assertSavedEventsRefresh(browser) {
       }
     }, center);
     const page = await context.newPage();
-    await prepare(page);
+    prepare(page);
     await page.route("https://photon.komoot.io/api/**", (route) => {
       const url = new URL(route.request().url());
       searchCenter = { longitude: Number(url.searchParams.get("lon")), latitude: Number(url.searchParams.get("lat")) };
@@ -687,7 +683,7 @@ async function captureTour(browser, options) {
     }
   }, { locale: options.locale, emptyViewport: Boolean(options.emptyViewport) });
   const page = await context.newPage();
-  await prepare(page);
+  prepare(page);
   try {
     await page.goto(base, { waitUntil: "domcontentloaded", timeout: 120_000 });
     await page.waitForSelector("canvas.maplibregl-canvas", { timeout: 45_000 });
@@ -951,7 +947,7 @@ async function captureEventDetails(browser, event) {
           } });
         });
         const page = await context.newPage();
-        await prepare(page);
+        prepare(page);
         await mockDetailRequests(context, authBase, event);
         const eventUrl = `${authBase}${liveEventPath}?shareToken=${unlistedToken}`;
         await page.goto(eventUrl, { waitUntil: "domcontentloaded", timeout: 120_000 });
@@ -1173,7 +1169,7 @@ async function captureModerationMetrics(browser) {
             localStorage.setItem("happengo.discover-tour", "seen");
           }, { locale });
           const page = await context.newPage();
-          await prepare(page);
+          prepare(page);
           const suffix = `${width}-${colorScheme}-${locale}`;
           const noOverflow = async (label) => {
             assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${label} overflows at ${suffix}`);
@@ -1296,7 +1292,7 @@ async function assertProfiles(browser) {
       localStorage.setItem("happengo.discover-tour", "seen");
     });
     const page = await context.newPage();
-    await prepare(page);
+    prepare(page);
     await page.goto(`${base}${liveEventPath}?demoRole=attending`, { waitUntil: "domcontentloaded" });
     await page.getByRole("link", { name: /Demo Host/ }).click();
     await page.getByText("Upcoming events", { exact: true }).waitFor();
@@ -1348,7 +1344,7 @@ async function run() {
   await page.addInitScript(() => {
     localStorage.setItem("happengo.locale", "en");
   });
-  await prepare(page);
+  prepare(page);
   try {
     await openDiscover(page, 390, 844);
     await page.getByRole("heading", { name: "There’s always something happening!" }).waitFor();

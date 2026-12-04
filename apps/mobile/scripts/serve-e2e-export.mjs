@@ -9,6 +9,7 @@ import { webSecurityHeaders } from "./web-security-headers.mjs";
 
 const require = createRequire(import.meta.url);
 const exec = promisify(execFile);
+const mapWorker = require.resolve("maplibre-gl/dist/maplibre-gl-worker.mjs");
 const types = {
   ".css": "text/css",
   ".html": "text/html",
@@ -43,7 +44,9 @@ export async function serveE2eExport(appRoot, port, demo) {
         response.writeHead(404, headers).end();
         return;
       }
-      const file = extname(asset) ? asset : join(output, "index.html");
+      const file = ["/maplibre/maplibre-gl-worker.mjs", "/Happengo/maplibre/maplibre-gl-worker.mjs"].includes(pathname)
+        ? mapWorker
+        : extname(asset) ? asset : join(output, "index.html");
       const body = await readFile(file);
       response.writeHead(200, {
         ...headers,
