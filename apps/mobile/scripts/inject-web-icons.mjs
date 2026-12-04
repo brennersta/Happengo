@@ -1,3 +1,4 @@
+import { webSecurityHeaders } from "./web-security-headers.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -26,10 +27,16 @@ if (!html.includes('name="theme-color"')) {
 writeFileSync(distIndex, html);
 console.log(`Web icons linked in dist/index.html (base ${base || "/"})`);
 
+const securityHeaders = webSecurityHeaders(process.env);
+writeFileSync(resolve(dirname(distIndex), "_headers"),
+  ["/*", ...Object.entries(securityHeaders).map(([name, value]) => `  ${name}: ${value}`), ""].join("\n"));
+
 // Pages advanced mode runs this entry point from the existing production export.
 if (process.env.EXPO_PUBLIC_API_URL === "https://api.happengo.app" && process.env.EXPO_PUBLIC_DEMO_MODE !== "true") {
   const worker = resolve(dirname(fileURLToPath(import.meta.url)), "event-preview-worker.mjs");
-  writeFileSync(resolve(dirname(distIndex), "_worker.js"), readFileSync(worker));
+  writeFileSync(resolve(dirname(distIndex), "_worker.js"), readFileSync(worker, "utf8")
+    .replace(/^import .*?\n/, "")
+    .replace("const securityHeaders = webSecurityHeaders();", () => `const securityHeaders = ${JSON.stringify(securityHeaders)};`));
   writeFileSync(resolve(dirname(distIndex), "_routes.json"), JSON.stringify({
     version: 1, include: ["/events/*"], exclude: [],
   }) + "\n");

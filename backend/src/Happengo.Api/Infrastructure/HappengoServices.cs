@@ -80,6 +80,7 @@ public static class HappengoServices
             services.AddDbContext<HappengoDbContext>(options => options.UseHappengo(connectionString));
         }
         services.AddSingleton<IClock>(SystemClock.Instance);
+        services.AddHostedService<EventViewRetention>();
         services.AddScoped<ViewerContext>();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)

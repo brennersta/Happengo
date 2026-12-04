@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 
@@ -28,6 +29,12 @@ internal static class RateLimiting
 
         services.AddRateLimiter(options =>
         {
+            // Layer an anonymous IP budget across every view endpoint, in addition to the existing policy.
+            options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(http =>
+                http.User.Identity?.IsAuthenticated != true &&
+                http.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName == RateLimitPolicies.Views
+                    ? Partition(http, RateLimitPolicies.Views, new Limit(30, 3600))
+                    : RateLimitPartition.GetNoLimiter("unrestricted"));
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.OnRejected = async (context, cancellationToken) =>
             {
