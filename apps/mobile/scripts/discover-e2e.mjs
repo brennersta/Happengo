@@ -667,6 +667,35 @@ async function captureTourShots(browser) {
     });
   }
 }
+async function assertWelcomePinSettles(page) {
+  const selector = ".maplibregl-marker[data-tour-entrance]";
+  const pin = page.locator(selector);
+  await pin.waitFor({ timeout: 12_000 });
+  await page.waitForFunction((markerSelector) => {
+    const marker = document.querySelector(markerSelector);
+    return marker && marker.getAnimations({ subtree: true }).length === 0;
+  }, selector);
+  assert(await pin.count() === 1 && await pin.isVisible(), "The welcome pin disappeared after the entrance.");
+}
+
+async function assertReducedMotionWelcome(browser) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  try {
+    prepare(page);
+    await page.addInitScript(() => localStorage.setItem("happengo.locale", "en"));
+    await page.goto(base, { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "Let’s discover" }).click();
+    const pin = page.locator(".maplibregl-marker[data-tour-entrance]");
+    await pin.waitFor();
+    assert(await pin.evaluate((marker) => marker.getAnimations({ subtree: true }).length === 0),
+      "Reduced motion should display a static welcome pin.");
+    await page.getByRole("button", { name: "Skip tour" }).click();
+    await pin.waitFor({ state: "detached" });
+  } finally {
+    await page.close();
+  }
+}
+
 async function captureTour(browser, options) {
   const context = await browser.newContext({
     viewport: { width: options.width, height: options.height },
@@ -751,6 +780,7 @@ async function captureTour(browser, options) {
           `The Next button moved at step ${step}: ${JSON.stringify({ previous: nextPosition, current: next })}.`);
         nextPosition = next;
       }
+      if (step === 1) await assertWelcomePinSettles(page);
       if (step === 2) {
         assert(await page.getByTestId("tour-pinch-hand").count() === 2, "Zoom should show two pointing hands.");
         await page.waitForFunction(() => {
@@ -1403,6 +1433,7 @@ async function run() {
     await page.getByRole("heading", { name: "Explore what’s around you!" }).waitFor();
     await page.getByRole("button", { name: "Back" }).click();
     await page.locator(`[data-testid="tour-progress-track"][aria-valuetext=${JSON.stringify("Step 1 of 9")}]`).waitFor();
+    await assertWelcomePinSettles(page);
     await page.getByRole("button", { name: "Skip tour" }).click();
     await page.getByTestId("discover-tour").waitFor({ state: "hidden" });
     await page.reload({ waitUntil: "domcontentloaded", timeout: 120_000 });
@@ -1411,6 +1442,7 @@ async function run() {
     await delay(600);
     assert(await page.getByTestId("discover-tour").count() === 0, "The tour showed again after Skip.");
 
+    await assertReducedMotionWelcome(browser);
     await assertEscapeSkips(browser);
     await assertDismissibleMapHint(browser);
     await assertLocateFeedback(browser);
