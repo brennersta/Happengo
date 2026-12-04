@@ -341,20 +341,23 @@ async function assertFilterSheet(page, pt, prefix) {
 }
 
 async function assertSamePlaceEvents(browser) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
   try {
     prepare(page);
     await page.addInitScript(() => {
       localStorage.setItem("happengo.locale", "en");
       localStorage.setItem("happengo.discover-tour", "seen");
+      localStorage.setItem("happengo.last-map-view", JSON.stringify({
+        center: { longitude: 24.7536, latitude: 59.437 }, zoom: 12,
+      }));
     });
     await openDiscover(page, 390, 844);
     await page.evaluate(async () => {
       const now = Date.now();
       for (const [title, latitude, minutes, tag] of [
-        ["Same place early", 59.476, 2, "Music"],
-        ["Same place later", 59.476, 20, "Family"],
-        ["Elsewhere event", 59.383, 10, "Tech"],
+        ["Same place early", 59.459, 2, "Music"],
+        ["Same place later", 59.459, 20, "Family"],
+        ["Elsewhere event", 59.414, 10, "Tech"],
       ]) {
         const response = await fetch("http://localhost:5080/v1/events", {
           method: "POST",
@@ -372,7 +375,11 @@ async function assertSamePlaceEvents(browser) {
     for (const tag of [/^Music/, /^Family/, /^Tech/]) await page.getByRole("checkbox", { name: tag }).click();
     await page.getByRole("button", { name: "Apply Filters" }).click();
     const pin = page.getByRole("button", { name: "Same place early, 2 events at this place", exact: true });
-    await pin.locator('[data-place-count="2"]').waitFor();
+    await pin.locator('[data-place-count="2"]').waitFor().catch(async (error) => {
+      const labels = await page.locator(".maplibregl-marker").evaluateAll((pins) =>
+        pins.map((pin) => pin.getAttribute("aria-label")));
+      throw new Error(`The same-place pin did not appear. Rendered pins: ${JSON.stringify(labels)}`, { cause: error });
+    });
     assert(await pin.count() === 1, "The same-place events did not share one pin.");
     await page.locator('.maplibregl-marker[aria-label^="Elsewhere event"]').waitFor();
     await pin.click();
