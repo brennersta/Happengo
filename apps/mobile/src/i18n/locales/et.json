@@ -2,14 +2,10 @@
   "contact": {
     "link": "Kontakt",
     "title": "Võta Happengoga ühendust",
-    "description": "Happengo kaardilt leiad lühiajalisi üritusi oma kandis.",
-    "general": "Üldised küsimused",
-    "email": "Saada e-kiri",
-    "verification": "Kinnitamine",
-    "verificationHelp": "Happengo moderaatorid annavad kinnitusmärke. Logi sisse ja taotle kinnitamist profiilil. Muude küsimuste korral kirjuta meile.",
-    "verificationEmail": "Küsi kinnitamise kohta e-posti teel",
-    "partnerships": "Koostöö ja sponsorlus",
-    "partnershipsHelp": "Koostöö- ja sponsorluspakkumistega kirjuta meile."
+    "description": "Kirjuta Happengole, kui vajad abi või soovid küsida kinnitamise või koostöö kohta.",
+    "requestVerification": "Taotle kinnitamist profiilil",
+    "verificationEmail": "Küsimused kinnitamise kohta",
+    "partnerships": "Koostöö ja sponsorlus"
   },
   "verificationRequests": {
     "title": "Kinnitustaotlused",
