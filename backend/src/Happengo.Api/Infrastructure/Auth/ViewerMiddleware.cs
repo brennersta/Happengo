@@ -20,6 +20,18 @@ internal sealed class ViewerMiddleware(RequestDelegate next)
     {
         if (context.User.Identity?.IsAuthenticated == true)
         {
+            if (AllowsImportService.IsMachine(context.User))
+            {
+                if (context.GetEndpoint()?.Metadata.GetMetadata<AllowsImportService>() is null)
+                {
+                    await Problems.Forbidden("Service accounts can only upload event imports.").ExecuteAsync(context);
+                    return;
+                }
+
+                await next(context);
+                return;
+            }
+
             var issuer = context.User.FindFirst("iss")?.Value;
             var subject = context.User.FindFirst("sub")?.Value;
             if (!string.IsNullOrWhiteSpace(issuer) && !string.IsNullOrWhiteSpace(subject))
