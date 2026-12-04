@@ -3,6 +3,7 @@ param image string
 param authAuthority string = 'https://login.happengo.app/'
 param authAudience string = 'https://api.happengo'
 param moderatorUserIds array = []
+param importUserIds array = []
 @description('Comma-separated browser origins allowed by the API.')
 param webOrigin string = 'https://happengo.app'
 param bootstrap bool = false
@@ -91,6 +92,10 @@ var moderatorEnv = [for (id, i) in moderatorUserIds: {
   name: 'Moderation__ModeratorUserIds__${i}'
   value: string(id)
 }]
+var importAdminEnv = [for (id, i) in importUserIds: {
+  name: 'Admin__ImportUserIds__${i}'
+  value: string(id)
+}]
 
 resource app 'Microsoft.App/containerApps@2024-03-01' = {
   name: appName
@@ -124,7 +129,7 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
           env: concat(commonEnv, [
             { name: 'ConnectionStrings__Happengo', value: 'Host=${postgres.properties.fullyQualifiedDomainName};Database=${dbName};Username=${appName};SSL Mode=VerifyFull' }
             { name: 'HAPPENGO_WEB_ORIGIN', value: empty(trim(webOrigin)) ? 'https://happengo.app' : webOrigin }
-          ], moderatorEnv)
+          ], moderatorEnv, importAdminEnv)
           probes: [
             bootstrap ? {
               type: 'Readiness'

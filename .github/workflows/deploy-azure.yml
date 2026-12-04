@@ -22,6 +22,7 @@ jobs:
       AUTH_AUTHORITY: https://login.happengo.app/
       AUTH_AUDIENCE: https://api.happengo
       MODERATOR_IDS: ${{ vars.MODERATOR_USER_IDS }}
+      IMPORT_IDS: ${{ vars.IMPORT_USER_IDS }}
       WEB_ORIGIN: ${{ vars.HAPPENGO_WEB_ORIGIN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -37,11 +38,18 @@ jobs:
           image="ghcr.io/brennersta/happengo-api:$GITHUB_SHA"
           docker manifest inspect "$image" >/dev/null
           jq -n --arg image "$image" --arg authority "$AUTH_AUTHORITY" --arg audience "$AUTH_AUDIENCE" \
-            --arg origin "${WEB_ORIGIN:-https://happengo.app}" --argjson moderators "${MODERATOR_IDS:-[]}" '
-            if ($moderators | type == "array" and all(.[]; type == "string")) then
+            --arg origin "${WEB_ORIGIN:-https://happengo.app}" --argjson moderators "${MODERATOR_IDS:-[]}" \
+            --arg importIds "${IMPORT_IDS:-[]}" '
+            (try ($importIds | fromjson) catch null) as $importAdmins |
+            if ($moderators | type == "array" and all(.[]; type == "string") | not) then
+              error("MODERATOR_USER_IDS must be a JSON array of strings")
+            elif ($importAdmins | type == "array" and all(.[]; type == "string") | not) then
+              error("IMPORT_USER_IDS must be a JSON array of strings")
+            else
               {parameters: {image: {value: $image}, authAuthority: {value: $authority},
-                authAudience: {value: $audience}, moderatorUserIds: {value: $moderators}, webOrigin: {value: $origin}}}
-            else error("MODERATOR_USER_IDS must be a JSON array of strings") end
+                authAudience: {value: $audience}, moderatorUserIds: {value: $moderators},
+                importUserIds: {value: $importAdmins}, webOrigin: {value: $origin}}}
+            end
             + {"$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#", contentVersion: "1.0.0.0"}
           ' > "$RUNNER_TEMP/happengo.parameters.json"
 
@@ -70,7 +78,7 @@ jobs:
 
       - name: Preview infrastructure
         run: |
-          az deployment group what-if --resource-group "$RESOURCE_GROUP" \
+          az deployment group what-if --resource-group "$RESOURCE_GROUP" --result-format ResourceIdOnly \
             --template-file infra/azure/main.bicep --parameters @"$RUNNER_TEMP/happengo.parameters.json"
 
       - name: Apply infrastructure
