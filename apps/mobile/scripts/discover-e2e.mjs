@@ -352,7 +352,7 @@ async function assertPhonePreview(page, pt, prefix) {
         body: JSON.stringify({
           title, startAt: new Date(now + 60_000).toISOString(), endAt: new Date(now + 7_200_000).toISOString(),
           timeZoneId: "Europe/Tallinn", address: "Tallinn", longitude: 24.7536,
-          latitude: index ? 59.383 : 59.476, tags: ["Music"], visibility: "public", approvalMode: "open",
+          latitude: index ? 59.383 : 59.476, tags: index ? ["Outdoor", "Music"] : ["Music"], visibility: "public", approvalMode: "open",
         }),
       });
       if (!response.ok) throw new Error(`Fixture create failed: ${response.status}`);
@@ -408,6 +408,9 @@ async function assertPhonePreview(page, pt, prefix) {
   await marker(markers[1]).click();
   await preview.getByText(markers[1], { exact: true }).waitFor();
   assert(await preview.getByText("+9", { exact: true }).count() === 0, "A marker without a gallery showed another event's count.");
+  await preview.getByTestId("event-preview-waves").waitFor();
+  await preview.getByTestId("event-preview-tags").getByText(pt ? "Ao ar livre" : "Outdoor", { exact: true }).waitFor();
+  assert(await preview.getByTestId("event-preview-cover").locator("img").count() === 0, "The photo-free preview should use the wave artwork.");
   const background = await page.locator("canvas.maplibregl-canvas").evaluate((canvas) => {
     const box = canvas.getBoundingClientRect();
     for (let y = box.top + 75; y < box.bottom - 15; y += 20) {
@@ -729,6 +732,7 @@ async function captureTour(browser, options) {
       await page.locator(`[data-testid="tour-progress-track"][aria-valuetext=${JSON.stringify(options.progress(step))}]`).waitFor();
       const bubble = page.getByTestId("tour-bubble");
       const heading = bubble.getByRole("heading");
+      if (step === 9) assert(await heading.textContent() === "Você já pode explorar!", "The tour should end with an affirmation.");
       const titleColor = await heading.evaluate((node) => getComputedStyle(node).color);
       assert(titleColor === "rgb(255, 255, 255)", `Expected a white tour title, got ${titleColor}.`);
       assert(await bubble.evaluate((node) => getComputedStyle(node).backgroundColor) === "rgb(21, 21, 21)",

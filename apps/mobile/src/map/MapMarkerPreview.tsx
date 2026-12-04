@@ -12,7 +12,9 @@ import { isHappeningNow } from "@/events/liveState";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
 import { EventCoverImage } from "@/events/EventCoverImage";
-import { GradientButton } from "@/theme/ui";
+import { EventFactRow } from "@/events/EventFactRow";
+import { EventWaves } from "@/events/EventWaves";
+import { CoverPlaceholder, GradientButton } from "@/theme/ui";
 import { previewPlacement } from "./previewPlacement";
 import type { MapPoint } from "./types";
 import { useAnchorRef, useTourAnchor } from "@/tour/tourAnchors";
@@ -60,7 +62,12 @@ export function MapMarkerPreview({ item, now, position, mapSize, topInset, botto
       }} style={[styles.card, !isEvent && styles.incidentCard, placement]}>
         <Animated.View style={{ flexShrink: 1, transform: [{ translateY: entry }] }}>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
-          {isEvent ? <View testID="event-preview-cover" style={styles.cover}><EventCoverImage uri={item.value.coverPhotoUrl} tag={item.value.tags[0]} onExpired={onExpired} />
+          {isEvent ? <View testID="event-preview-cover" style={styles.cover}><EventCoverImage uri={item.value.coverPhotoUrl} onExpired={onExpired} placeholder={
+            <View style={StyleSheet.absoluteFill}>
+              <CoverPlaceholder tag={item.value.tags[0]} />
+              <EventWaves testID="event-preview-waves" />
+            </View>
+          } />
             {exampleLabel ? <Text style={styles.exampleBadge}>{exampleLabel}</Text> : null}
             {item.value.photoCount > 1 ? <Text style={styles.morePhotos}>+{item.value.photoCount - 1}</Text> : null}
           </View> : null}
@@ -73,19 +80,19 @@ export function MapMarkerPreview({ item, now, position, mapSize, topInset, botto
           </View>
           {isEvent ? (
             <>
+              <View testID="event-preview-tags" style={styles.tags}>
+                {item.value.tags.slice(0, 3).map((tag) => <Text key={tag} style={styles.tag}>{t(`tags.${tag}`)}</Text>)}
+              </View>
               {item.value.hostVerification && item.value.hostUserId ? <Pressable accessibilityRole="link"
                 style={{ minHeight: 44, justifyContent: "center" }}
                 onPress={() => router.push({ pathname: "/users/[id]" as never, params: { id: item.value.hostUserId!, fromEvent: item.value.id } })}>
                 <Text numberOfLines={1} style={styles.meta}>{item.value.hostDisplayName}</Text>
                 <VerificationBadge verification={item.value.hostVerification} />
               </Pressable> : null}
-              <Text style={styles.meta}>{formatEventTime(item.value, t("localeCode"))}</Text>
-              {address ? <Text numberOfLines={1} style={styles.meta}>{address}</Text> : null}
               {item.value.description ? <Text numberOfLines={2} style={styles.description}>{item.value.description}</Text> : null}
-              <Text style={styles.meta}>{attendanceCountsMessage(t, item.value)}</Text>
-              <View style={styles.tags}>
-                {item.value.tags.slice(0, 3).map((tag) => <Text key={tag} style={styles.tag}>{t(`tags.${tag}`)}</Text>)}
-              </View>
+              <EventFactRow icon="calendar-outline" label={t("eventDetail.when")} value={formatEventTime(item.value, t("localeCode"))} />
+              {address ? <EventFactRow icon="location-outline" label={t("eventDetail.where")} value={address} /> : null}
+              <EventFactRow icon="people-outline" label={t("eventDetail.attendees")} value={attendanceCountsMessage(t, item.value)} />
             </>
           ) : (
             <>
@@ -131,6 +138,6 @@ function createStyles(theme: Palette) {
     meta: { color: theme.muted, fontSize: 14, lineHeight: 20 },
     description: { color: theme.ink, fontSize: 14, lineHeight: 20 },
     tags: { flexDirection: "row", flexWrap: "wrap", gap: 5 },
-    tag: { color: theme.primaryText, backgroundColor: theme.primarySubtle, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, fontSize: 14, lineHeight: 20, overflow: "hidden" },
+    tag: { color: theme.muted, backgroundColor: theme.surfaceMuted, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, fontSize: 14, lineHeight: 20, overflow: "hidden" },
   });
 }
