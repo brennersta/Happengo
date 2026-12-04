@@ -2,7 +2,6 @@ import { useRouter } from "expo-router";
 import { VerificationBadge } from "@/profiles/ProfileIdentity";
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useEffect, useState } from "react";
-import { LinearGradient } from "expo-linear-gradient";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
 import type { DiscoverItem } from "@/incidents/discoverItems";
@@ -15,7 +14,7 @@ import type { Palette } from "@/theme/theme";
 import { EventCoverImage } from "@/events/EventCoverImage";
 import { EventFactRow } from "@/events/EventFactRow";
 import { EventWaves } from "@/events/EventWaves";
-import { GradientButton } from "@/theme/ui";
+import { CoverPlaceholder, GradientButton } from "@/theme/ui";
 import { previewPlacement } from "./previewPlacement";
 import type { MapPoint } from "./types";
 import { useAnchorRef, useTourAnchor } from "@/tour/tourAnchors";
@@ -64,10 +63,10 @@ export function MapMarkerPreview({ item, now, position, mapSize, topInset, botto
         <Animated.View style={{ flexShrink: 1, transform: [{ translateY: entry }] }}>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
           {isEvent ? <View testID="event-preview-cover" style={styles.cover}><EventCoverImage uri={item.value.coverPhotoUrl} onExpired={onExpired} placeholder={
-            <LinearGradient colors={["#9333EA", "#C64F82", theme.primary]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
-              style={StyleSheet.absoluteFill}>
+            <View style={StyleSheet.absoluteFill}>
+              <CoverPlaceholder tag={item.value.tags[0]} />
               <EventWaves testID="event-preview-waves" />
-            </LinearGradient>
+            </View>
           } />
             {exampleLabel ? <Text style={styles.exampleBadge}>{exampleLabel}</Text> : null}
             {item.value.photoCount > 1 ? <Text style={styles.morePhotos}>+{item.value.photoCount - 1}</Text> : null}
