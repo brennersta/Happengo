@@ -1,3 +1,6 @@
+// If enforcement blocks a production flow, set this to false and redeploy web.
+export const CSP_ENFORCE = true;
+
 export function webSecurityHeaders(env = {}) {
   const origin = (value) => new URL(value).origin;
   const auth = origin(`https://${env.EXPO_PUBLIC_AUTH0_DOMAIN || "login.happengo.app"}`);
@@ -5,7 +8,7 @@ export function webSecurityHeaders(env = {}) {
   const map = origin((env.EXPO_PUBLIC_MAP_STYLE_URL || "https://tiles.openfreemap.org/styles/positron").replace("{key}", ""));
   const geocoder = origin(env.EXPO_PUBLIC_GEOCODER_URL || "https://photon.komoot.io");
   return {
-    "Content-Security-Policy-Report-Only": [
+    [CSP_ENFORCE ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only"]: [
       "default-src 'self'",
       "base-uri 'self'",
       "object-src 'none'",

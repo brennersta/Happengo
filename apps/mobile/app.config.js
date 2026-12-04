@@ -7,7 +7,7 @@ module.exports = {
     ...appJson.expo,
     experiments: {
       ...appJson.expo.experiments,
-      ...(demo ? { baseUrl: "/Happengo" } : {}),
+      ...(demo ? { baseUrl: process.env.EXPO_BASE_URL ?? "/Happengo" } : {}),
     },
   },
 };
