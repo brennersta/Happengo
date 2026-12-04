@@ -85,7 +85,7 @@ const styles = StyleSheet.create({
   content: { padding: 14, gap: 8, backgroundColor: colors.background },
   compactContent: { paddingVertical: 10, gap: 6 },
   cover: { height: 100, borderRadius: 12, overflow: "hidden" },
-  compactCover: { height: 62 },
+  compactCover: { height: 56 },
   title: { ...typography.heading, color: colors.text, fontSize: 24, lineHeight: 28 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   chip: { backgroundColor: colors.footer, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 3 },
@@ -93,6 +93,6 @@ const styles = StyleSheet.create({
   description: { color: colors.secondary, fontSize: 14, lineHeight: 20 },
   facts: { gap: 3 },
   compactFacts: { flexDirection: "row", flexWrap: "wrap", columnGap: 14 },
-  fact: { flexDirection: "row", alignItems: "center", gap: 8 },
+  fact: { maxWidth: "100%", flexDirection: "row", alignItems: "center", gap: 8 },
   factText: { flexShrink: 1, color: colors.secondary, fontSize: 14, lineHeight: 18 },
 });

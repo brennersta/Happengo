@@ -25,7 +25,8 @@ export function MapPopup({ children, onClose, dialog, reserveTabSpace = true, fi
   const sheet = placement === "sheet";
   const tourPopup = dialog === "tour";
   const detailDialog = placement === "dialog" && dialog === "detail";
-  const bottom = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
+  const insets = useContext(SafeAreaInsetsContext);
+  const bottom = insets?.bottom ?? 0;
   const clearance = reserveTabSpace ? mapPopupTabClearance : 8;
   const dialogHeight = height - clearance - bottom - 56;
   const cardRef = useRef<ComponentRef<typeof View>>(null);
@@ -78,6 +79,7 @@ export function MapPopup({ children, onClose, dialog, reserveTabSpace = true, fi
         style={[
           styles.card,
           sheet ? styles.sheet : placement === "dialog" && dialog ? [styles.dialog, { width: mapPopupDialogWidths[dialog] }, tourPopup ? styles.tourDialog : detailDialog ? { maxHeight: dialogHeight } : { height: dialogHeight }] : styles.panel,
+          sheet && tourPopup && height < 680 && { top: safeEdge(10, insets?.top ?? 0, "top") },
           placement !== "dialog" && (fitContent ? { maxHeight: dialogHeight } : { bottom: safeEdge(clearance, bottom, "bottom") }),
           { transform: [{ translateY: drag }] },
         ]}
