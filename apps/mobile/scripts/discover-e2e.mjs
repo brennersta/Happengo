@@ -715,7 +715,27 @@ async function captureTour(browser, options) {
         const footer = node.getBoundingClientRect();
         return track.bottom <= primary.y && primary.left >= footer.left && primary.right <= footer.right;
       }), "Expected centered tour progress and primary action in the footer.");
-      if (step < 9) {
+      if (step === 5) {
+        const actions = footer.getByRole("button");
+        assert(JSON.stringify(await actions.allTextContents()) === JSON.stringify([options.next, "Voltar", "Pular tour"]),
+          "The details lesson should put Next above the secondary controls.");
+        const [next, back, skip] = await actions.evaluateAll((nodes) => nodes.map((node) => {
+          const { bottom, top, left, width, height } = node.getBoundingClientRect();
+          return { bottom, top, left, width, height };
+        }));
+        assert(next.bottom <= back.top && back.top === skip.top && back.left < skip.left &&
+          next.width >= back.width + skip.width && back.height >= 44 && skip.height >= 44,
+        "Details navigation lacks room for the primary and secondary actions.");
+        assert(await footer.evaluate((node) => getComputedStyle(node).backgroundColor === "rgba(0, 0, 0, 0)"),
+          "The details footer should share the tutorial surface.");
+        const segments = await track.locator(":scope > *").evaluateAll((nodes) => nodes.map((node) => {
+          const style = getComputedStyle(node);
+          return [style.height, style.backgroundColor];
+        }));
+        assert(segments.every(([height, color], index) => height === "3px" &&
+          color === (index < 5 ? "rgb(255, 118, 40)" : "rgb(86, 86, 86)")), "Details progress colors or height are incorrect.");
+      }
+      if (step < 9 && step !== 5) {
         const actions = footer.getByRole("button");
         const labels = step === 1 ? [options.next, "Pular tour"] : ["Voltar", options.next, "Pular tour"];
         assert(JSON.stringify(await actions.allTextContents()) === JSON.stringify(labels),
@@ -808,8 +828,27 @@ async function captureTour(browser, options) {
       if (step === 5) {
         const details = page.getByTestId("tour-details");
         await details.getByRole("heading", { name: "Música ao vivo", exact: true }).waitFor();
-        await details.getByTestId("tour-detail-facts").getByText("Parque central").waitFor();
+        await details.getByTestId("tour-detail-waves").waitFor();
+        for (const text of ["Vida noturna", "Música", "Uma noite de música, boas conversas e diversão. Venha participar!", "Hoje, às 18h30", "Parque central"]) {
+          await details.getByText(text, { exact: true }).waitFor();
+        }
+        await bubble.getByText("Toque no cartão de prévia para abrir a página completa do evento e descobrir todos os detalhes.", { exact: true }).waitFor();
         await assertTourCard(page, options);
+        if (options.width === 375 && options.colorScheme === "dark") {
+          await page.setViewportSize({ width: 320, height: 568 });
+          await assertTourCard(page, options);
+          await shot(page, "tour-320-step-5.png");
+          await page.setViewportSize({ width: options.width, height: options.height });
+          await bubble.getByRole("button", { name: "Voltar", exact: true }).click();
+          await bubble.getByRole("heading", { name: "Veja uma prévia do evento!", exact: true }).waitFor();
+          await bubble.getByRole("button", { name: options.next, exact: true }).click();
+          await details.getByTestId("tour-detail-waves").waitFor();
+          await page.waitForFunction(() => {
+            const cover = document.querySelector('[data-testid="tour-detail-cover"]')?.getBoundingClientRect();
+            const ring = document.querySelector('[data-testid="tour-spotlight"]')?.getBoundingClientRect();
+            return cover?.height === 100 && ring && ring.left <= cover.left && ring.right >= cover.right;
+          });
+        }
       }
       if (step === 6) {
         assert(await bubble.evaluate((node) => window.innerHeight - node.getBoundingClientRect().bottom < 36),
@@ -874,7 +913,14 @@ async function assertTourCard(page, options) {
   const shell = section.locator("xpath=ancestor::*[@data-popup-placement]");
   const wide = options.width >= 768;
   assert(await shell.getAttribute("data-popup-placement") === (wide ? "dialog" : "sheet"), "Unexpected tour popup placement.");
-  if (!wide) return;
+  if (!wide) {
+    await page.waitForFunction(() => {
+      const details = document.querySelector('[data-testid="tour-details"]')?.getBoundingClientRect();
+      const bubble = document.querySelector('[data-testid="tour-bubble"]')?.getBoundingClientRect();
+      return details && bubble && details.bottom <= bubble.top && bubble.bottom <= innerHeight;
+    });
+    return;
+  }
   await page.waitForFunction(() => {
     const ring = document.querySelector('[data-testid="tour-spotlight"]')?.getBoundingClientRect();
     const bubble = document.querySelector('[data-testid="tour-bubble"]')?.getBoundingClientRect();

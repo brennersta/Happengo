@@ -46,6 +46,7 @@ export function DiscoverTour() {
   const bodyRef = useRef<ComponentRef<typeof Text>>(null);
   const step = tourStep(index);
   const total = tourStepCount();
+  const detailsLesson = step.id === "details";
   const previewLesson = step.id === "preview";
   const reduceMotion = useReduceMotion();
   const targetId = step.target;
@@ -220,7 +221,8 @@ export function DiscoverTour() {
     bottom: Math.max(insets.bottom, 12),
     left: Math.max(insets.left, 12),
   };
-  const controlsClearance = width < phoneLayoutWidth ? safe.right + 64 : safe.right;
+  const compactDetails = detailsLesson && height < 680;
+  const controlsClearance = width < phoneLayoutWidth && !detailsLesson ? safe.right + 64 : safe.right;
   const bubbleWidth = Math.min(360, width - safe.left - controlsClearance);
   const targetBox = target?.index === index ? target.box : null;
   const hole = !targetBox ? null : step.target === "map"
@@ -262,31 +264,43 @@ export function DiscoverTour() {
         ref={bubbleRef}
         testID="tour-bubble"
         accessibilityLabel={t("tour.progress", { current: index + 1, total })}
-        style={[styles.bubble, styles.lessonBubble, {
+        style={[styles.bubble, styles.lessonBubble, detailsLesson && styles.detailsBubble, compactDetails && styles.compactDetailsBubble, {
           left: safe.left, bottom: safe.bottom, width: bubbleWidth, maxHeight: height - safe.top - safe.bottom,
         }]}
         {...(Platform.OS === "web" ? { tabIndex: -1 as const } : {})}
       >
         <ScrollView style={styles.copyScroll} contentContainerStyle={styles.copyContent}>
-          <Text accessibilityRole="header" nativeID="discover-tour-title" style={[styles.title, styles.lessonTitle]}>{title}</Text>
-          <Text ref={bodyRef} accessibilityLiveRegion="polite" style={[styles.body, styles.lessonText]}>{body}</Text>
+          <Text accessibilityRole="header" nativeID="discover-tour-title" style={[styles.title, styles.lessonTitle, detailsLesson && styles.detailsTitle]}>{title}</Text>
+          <Text ref={bodyRef} accessibilityLiveRegion="polite" style={[styles.body, styles.lessonText, detailsLesson && styles.detailsText]}>{body}</Text>
         </ScrollView>
-        <View testID="tour-footer" style={[styles.footer, styles.lessonFooter]}>
+        <View testID="tour-footer" style={[styles.footer, detailsLesson ? styles.detailsFooter : styles.lessonFooter, compactDetails && styles.compactDetailsFooter]}>
           <View testID="tour-progress-track" style={styles.progressTrack} accessibilityRole="progressbar"
             aria-valuemin={0} aria-valuemax={total} aria-valuenow={index + 1}
             aria-valuetext={t("tour.progress", { current: index + 1, total })}
             accessibilityValue={{ min: 0, max: total, now: index + 1, text: t("tour.progress", { current: index + 1, total }) }}>
             {Array.from({ length: total }, (_, segment) => (
-              <View key={segment} style={[styles.progressSegment, segment <= index && styles.lessonSegmentActive]} />
+              <View key={segment} style={[styles.progressSegment, detailsLesson && styles.detailsSegment, segment <= index && styles.lessonSegmentActive]} />
             ))}
           </View>
-          <View testID="tour-actions" style={styles.actions}>
-            {index > 0 && step.id !== "finish" ? <TourButton label={t("tour.back")} onPress={() => go(index - 1)} /> : <View style={styles.actionSlot} />}
-            <Pressable accessibilityRole="button" onPress={advance} style={[styles.actionSlot, styles.lessonPrimary]}>
-              <Text style={styles.lessonPrimaryText}>{t(step.id === "finish" ? "tour.explore" : "tour.next")}</Text>
-            </Pressable>
-            {step.id !== "finish" ? <TourButton label={t("tour.skip")} onPress={dismiss} /> : <View style={styles.actionSlot} />}
-          </View>
+          {detailsLesson ? (
+            <View testID="tour-actions" style={styles.detailsActions}>
+              <Pressable accessibilityRole="button" onPress={advance} style={[styles.lessonPrimary, styles.detailsPrimary]}>
+                <Text style={styles.lessonPrimaryText}>{t("tour.next")}</Text>
+              </Pressable>
+              <View style={styles.detailsSecondary}>
+                <TourButton compact label={t("tour.back")} onPress={() => go(index - 1)} />
+                <TourButton compact label={t("tour.skip")} onPress={dismiss} />
+              </View>
+            </View>
+          ) : (
+            <View testID="tour-actions" style={styles.actions}>
+              {index > 0 && step.id !== "finish" ? <TourButton label={t("tour.back")} onPress={() => go(index - 1)} /> : <View style={styles.actionSlot} />}
+              <Pressable accessibilityRole="button" onPress={advance} style={[styles.actionSlot, styles.lessonPrimary]}>
+                <Text style={styles.lessonPrimaryText}>{t(step.id === "finish" ? "tour.explore" : "tour.next")}</Text>
+              </Pressable>
+              {step.id !== "finish" ? <TourButton label={t("tour.skip")} onPress={dismiss} /> : <View style={styles.actionSlot} />}
+            </View>
+          )}
         </View>
       </View>
     </View>
@@ -344,9 +358,9 @@ function SpotlightHint({ hole, color, hand }: { hole: Box; color: string; hand: 
   </Animated.View>;
 }
 
-function TourButton({ label, onPress }: { label: string; onPress: () => void }) {
+function TourButton({ label, onPress, compact = false }: { label: string; onPress: () => void; compact?: boolean }) {
   const styles = useThemedStyles(createStyles);
-  return <Pressable accessibilityRole="button" onPress={onPress} style={[styles.actionSlot, styles.action]}>
+  return <Pressable accessibilityRole="button" onPress={onPress} style={[styles.actionSlot, styles.action, compact && styles.detailsSecondaryButton]}>
     <Text style={[styles.actionText, styles.lessonText]}>{label}</Text>
   </Pressable>;
 }
@@ -410,6 +424,17 @@ function createStyles(theme: Palette) {
     lessonSegmentActive: { backgroundColor: lessonColors.coral },
     lessonPrimary: { backgroundColor: lessonColors.coral, borderRadius: 10, justifyContent: "center" },
     lessonPrimaryText: { color: lessonColors.background, fontSize: 14, lineHeight: 18, fontWeight: "800", textAlign: "center" },
+    detailsBubble: { padding: 14, gap: 12, shadowOpacity: 0, elevation: 0 },
+    compactDetailsBubble: { padding: 12, gap: 8 },
+    detailsTitle: { fontSize: 21, lineHeight: 25 },
+    detailsText: { fontSize: 14, lineHeight: 20 },
+    detailsFooter: { padding: 0, gap: 12, backgroundColor: "transparent" },
+    compactDetailsFooter: { gap: 8 },
+    detailsSegment: { height: 3, backgroundColor: "#565656" },
+    detailsActions: { gap: 2 },
+    detailsPrimary: { minHeight: 48, borderRadius: 12 },
+    detailsSecondary: { flexDirection: "row", gap: 8 },
+    detailsSecondaryButton: { minHeight: 44 },
     welcomeCard: { width: "100%", maxWidth: 600, maxHeight: "100%", flexShrink: 1, overflow: "hidden", borderRadius: 18, backgroundColor: theme.surface },
     welcomeScroll: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
     welcomeContent: { padding: 18, gap: 8 },
