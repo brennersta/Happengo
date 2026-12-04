@@ -7,7 +7,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { HappengoMapProps, MapMarker } from "./types";
 import { centeredAuraPosition, EVENT_MARKER_COLOR, INCIDENT_MARKER_COLOR, LIVE_AURA_COLOR, LIVE_AURA_SIZE, liveAuraMode, MARKER_PIN_SIZE, MARKER_STROKE_COLOR, PIN_DOT_COLOR, PIN_DOT_SIZE } from "./markerStyle";
-import { anchorForMarker, clusterColors, clusterGroup, clusterMaxZoom, clusterTarget, createMarkerIndex, isClusterFeature, markerSignature, spiderOffsets } from "./clusterMarkers";
+import { anchorForMarker, clusterColors, clusterGroup, clusterMaxZoom, clusterTarget, createMarkerIndex, isClusterFeature, markerFeatures, markerSignature, spiderOffsets } from "./clusterMarkers";
 
 const worldBounds: [number, number, number, number] = [-180, -85, 180, 85];
 const nativeMarkerWidth = 40;
@@ -52,8 +52,8 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
   const index = useMemo(() => createMarkerIndex(markers), [markers]);
   const byId = useMemo(() => new globalThis.Map(markers.map((marker) => [marker.id, marker])), [markers]);
   const features = useMemo(
-    () => index.getClusters([region.west, region.south, region.east, region.north], Math.floor(region.zoom)),
-    [index, region],
+    () => markerFeatures(index, markers, [region.west, region.south, region.east, region.north], region.zoom),
+    [index, markers, region],
   );
   useEffect(() => {
     const feature = features.find((item) => !isClusterFeature(item));
@@ -118,7 +118,8 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
         const selected = markers.find((marker) => marker.id === selectedMarkerId);
         if (selected) {
           const fanned = spread?.pins.find((pin) => pin.markerId === selected.id);
-          const anchor = fanned ?? anchorForMarker(index, [west, south, east, north], nativeEvent.zoom, selected.id, spread?.id ?? null);
+          const anchor = selected.placeCount ? selected.coordinate
+            : fanned ?? anchorForMarker(index, [west, south, east, north], nativeEvent.zoom, selected.id, spread?.id ?? null);
           const coordinate = anchor ?? selected.coordinate;
           void mapRef.current?.project([coordinate.longitude, coordinate.latitude]).then(([x, y]) => {
             onMarkerPositionChange?.({ x, y });
@@ -224,7 +225,7 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
 function PointMarker({ marker, longitude, latitude, onPress }: { marker: MapMarker; longitude: number; latitude: number; onPress: () => void }) {
   return (
     <Marker key={marker.id} id={marker.id} lngLat={[longitude, latitude]} anchor="bottom" onPress={onPress}>
-              <NativeMarker title={marker.title} mainTag={marker.mainTag} tagLabel={marker.tagLabel} happeningNow={marker.happeningNow} tourMarker={marker.tourMarker} tourPulse={marker.tourPulse} tourEntranceAt={marker.tourEntranceAt} tourHighlight={marker.tourHighlight} kind={marker.kind} verifiedLabel={marker.verifiedLabel} />
+              <NativeMarker title={marker.title} mainTag={marker.mainTag} tagLabel={marker.tagLabel} happeningNow={marker.happeningNow} tourMarker={marker.tourMarker} tourPulse={marker.tourPulse} tourEntranceAt={marker.tourEntranceAt} tourHighlight={marker.tourHighlight} kind={marker.kind} verifiedLabel={marker.verifiedLabel} placeCount={marker.placeCount} placeLabel={marker.placeLabel} />
     </Marker>
   );
 }
@@ -237,10 +238,12 @@ const styles = StyleSheet.create({
   aura: { position: "absolute", top: nativeAuraPosition.top, left: nativeAuraPosition.left, width: LIVE_AURA_SIZE, height: LIVE_AURA_SIZE, borderRadius: LIVE_AURA_SIZE / 2, backgroundColor: LIVE_AURA_COLOR },
   staticAura: { borderWidth: 3, borderColor: LIVE_AURA_COLOR, backgroundColor: "rgba(24,168,121,.14)" },
   cluster: { minWidth: 36, height: 36, paddingHorizontal: 8, borderRadius: 18, borderWidth: 2, borderColor: MARKER_STROKE_COLOR, alignItems: "center", justifyContent: "center" },
+  placeBadge: { position: "absolute", top: 3, left: 0, minWidth: 16, height: 16, paddingHorizontal: 3, borderRadius: 8,
+    backgroundColor: MARKER_STROKE_COLOR, color: "#14213d", textAlign: "center", fontSize: 11, lineHeight: 16, fontWeight: "800" },
   clusterText: { fontSize: 14, fontWeight: "800" },
 });
 
-function NativeMarker({ title, mainTag, tagLabel, happeningNow, tourMarker, tourPulse, tourEntranceAt, tourHighlight, kind, verifiedLabel }: { title: string; mainTag?: string | null; tagLabel?: string | null; happeningNow?: boolean; tourMarker?: boolean; tourPulse?: boolean; tourEntranceAt?: number; tourHighlight?: boolean; kind?: "event" | "incident"; verifiedLabel?: string }) {
+function NativeMarker({ title, mainTag, tagLabel, happeningNow, tourMarker, tourPulse, tourEntranceAt, tourHighlight, kind, verifiedLabel, placeCount, placeLabel }: { title: string; mainTag?: string | null; tagLabel?: string | null; happeningNow?: boolean; tourMarker?: boolean; tourPulse?: boolean; tourEntranceAt?: number; tourHighlight?: boolean; kind?: "event" | "incident"; verifiedLabel?: string; placeCount?: number; placeLabel?: string }) {
   const [progress] = useState(() => new Animated.Value(0));
   const [reduceMotion, setReduceMotion] = useState(false);
   useEffect(() => {
@@ -296,7 +299,7 @@ function NativeMarker({ title, mainTag, tagLabel, happeningNow, tourMarker, tour
     : progress.interpolate({ inputRange: [0, 1], outputRange: [0.4, 0] });
   const pinScale = progress.interpolate({ inputRange: [0, 0.55, 1], outputRange: [1, 1.14, 1] });
   return (
-    <View accessible accessibilityLabel={`${title}${tagLabel || mainTag ? `, ${tagLabel || mainTag}` : ""}${happeningNow ? ", happening now" : ""}${verifiedLabel ? `, ${verifiedLabel}` : ""}`} style={styles.markerContainer}>
+    <View accessible accessibilityLabel={placeLabel ? `${title}, ${placeLabel}` : `${title}${tagLabel || mainTag ? `, ${tagLabel || mainTag}` : ""}${happeningNow ? ", happening now" : ""}${verifiedLabel ? `, ${verifiedLabel}` : ""}`} style={styles.markerContainer}>
       {entrance && Boolean(tourEntranceAt) && !reduceMotion ? (
         <Animated.View style={[styles.aura, {
           backgroundColor: "transparent", borderWidth: 2, borderColor: tourPreviewColors.coral,
@@ -311,6 +314,7 @@ function NativeMarker({ title, mainTag, tagLabel, happeningNow, tourMarker, tour
       }]}>
         <View style={styles.markerDot} />
       </Animated.View>
+      {placeCount ? <Text style={styles.placeBadge}>{placeCount}</Text> : null}
       {verifiedLabel && <Text style={{ position: "absolute", top: 0, right: 2, width: 16, height: 16, borderRadius: 8,
         textAlign: "center", fontSize: 14, lineHeight: 16, fontWeight: "700", backgroundColor: "#fff", color: "#16455d" }}>✓</Text>}
     </View>

@@ -321,6 +321,9 @@
       "incidents": "Intsidendid",
       "all": "Kõik"
     },
+    "samePlacePin": "{count, plural, one {# sündmus selles kohas} other {# sündmust selles kohas}}",
+    "samePlaceTitle": "Veel sündmusi selles kohas",
+    "samePlaceRow": "Vaata: {title}, {detail}",
     "cluster": {
       "events": "{count, plural, one {# üritus} other {# üritust}}",
       "incidents": "{count, plural, one {# intsident} other {# intsidenti}}",

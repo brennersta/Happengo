@@ -48,16 +48,29 @@ export function createMarkerIndex(markers: readonly MapMarker[]): MarkerIndex {
       accumulated.incidents += props.incidents;
     },
   });
-  index.load(markers.map((marker) => ({
-    type: "Feature" as const,
-    geometry: { type: "Point" as const, coordinates: [marker.coordinate.longitude, marker.coordinate.latitude] },
-    properties: { markerId: marker.id, kind: marker.kind === "incident" ? "incident" as const : "event" as const },
-  })));
+  index.load(markers.filter((marker) => !marker.placeCount).map(markerFeature));
   return index;
 }
 
+function markerFeature(marker: MapMarker): PointFeature<MarkerPointProps> {
+  return {
+    type: "Feature",
+    geometry: { type: "Point", coordinates: [marker.coordinate.longitude, marker.coordinate.latitude] },
+    properties: { markerId: marker.id, kind: marker.kind ?? "event" },
+  };
+}
+
+export function markerFeatures(index: MarkerIndex, markers: readonly MapMarker[], bbox: MapBBox, zoom: number) {
+  const [west, south, east, north] = bbox;
+  const right = east < west ? east + 360 : east;
+  const places = markers.filter(({ placeCount, coordinate: { longitude, latitude } }) =>
+    placeCount && latitude >= south && latitude <= north &&
+      longitude + 360 * Math.ceil((west - longitude) / 360) <= right);
+  return [...index.getClusters(bbox, Math.floor(zoom)), ...places.map(markerFeature)];
+}
+
 export function markerSignature(markers: readonly MapMarker[]): string {
-  return markers.map((marker) => `${marker.id}@${marker.coordinate.longitude},${marker.coordinate.latitude},${marker.kind ?? "event"},${marker.happeningNow ? 1 : 0}${marker.tourMarker ? ", demo" : ""}${marker.tourHighlight ? ", highlight" : ""}${marker.tourPulse ? ", tour" : ""}${marker.tourEntranceAt != null ? `, entrance ${marker.tourEntranceAt}` : ""}${marker.verifiedLabel ? `, ${marker.verifiedLabel}` : ""}`).join(";");
+  return markers.map((marker) => `${marker.id}@${marker.coordinate.longitude},${marker.coordinate.latitude},${marker.kind ?? "event"},${marker.happeningNow ? 1 : 0}${marker.placeCount ? `, place ${marker.placeCount}, ${marker.placeLabel}, ${marker.title}, ${marker.tagLabel}` : ""}${marker.tourMarker ? ", demo" : ""}${marker.tourHighlight ? ", highlight" : ""}${marker.tourPulse ? ", tour" : ""}${marker.tourEntranceAt != null ? `, entrance ${marker.tourEntranceAt}` : ""}${marker.verifiedLabel ? `, ${marker.verifiedLabel}` : ""}`).join(";");
 }
 
 export function isClusterFeature(

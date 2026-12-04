@@ -1,13 +1,13 @@
 import { useRouter } from "expo-router";
 import { VerificationBadge } from "@/profiles/ProfileIdentity";
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
 import type { DiscoverItem } from "@/incidents/discoverItems";
 import { attendanceCountsMessage } from "@/events/attendanceCopy";
 import { displayAddress } from "@/events/displayAddress";
-import { formatEventTime } from "@/events/mapEvents";
+import { formatEventTime, type MapEvent } from "@/events/mapEvents";
 import { isHappeningNow } from "@/events/liveState";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import type { Palette } from "@/theme/theme";
@@ -19,8 +19,10 @@ import { previewPlacement } from "./previewPlacement";
 import type { MapPoint } from "./types";
 import { useAnchorRef, useTourAnchor } from "@/tour/tourAnchors";
 
-export function MapMarkerPreview({ item, now, position, mapSize, topInset, bottomInset, onClose, onOpen, onExpired, animateEntry = false, exampleLabel }: {
+export function MapMarkerPreview({ item, placeEvents, onSelectEvent, now, position, mapSize, topInset, bottomInset, onClose, onOpen, onExpired, animateEntry = false, exampleLabel }: {
   item: DiscoverItem;
+  placeEvents?: readonly MapEvent[];
+  onSelectEvent?: (id: string) => void;
   now: number;
   position: MapPoint;
   mapSize: { width: number; height: number };
@@ -34,6 +36,7 @@ export function MapMarkerPreview({ item, now, position, mapSize, topInset, botto
 }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const styles = useThemedStyles(createStyles);
   const [entry] = useState(() => new Animated.Value(animateEntry ? 28 : 0));
   useEffect(() => {
@@ -61,7 +64,7 @@ export function MapMarkerPreview({ item, now, position, mapSize, topInset, botto
         setCardHeight((current) => current === nextHeight ? current : nextHeight);
       }} style={[styles.card, !isEvent && styles.incidentCard, placement]}>
         <Animated.View style={{ flexShrink: 1, transform: [{ translateY: entry }] }}>
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
+        <ScrollView ref={scrollRef} style={styles.scroll} contentContainerStyle={styles.content}>
           {isEvent ? <View testID="event-preview-cover" style={styles.cover}><EventCoverImage uri={item.value.coverPhotoUrl} onExpired={onExpired} placeholder={
             <View style={StyleSheet.absoluteFill}>
               <CoverPlaceholder tag={item.value.tags[0]} />
@@ -93,6 +96,25 @@ export function MapMarkerPreview({ item, now, position, mapSize, topInset, botto
               <EventFactRow icon="calendar-outline" label={t("eventDetail.when")} value={formatEventTime(item.value, t("localeCode"))} />
               {address ? <EventFactRow icon="location-outline" label={t("eventDetail.where")} value={address} /> : null}
               <EventFactRow icon="people-outline" label={t("eventDetail.attendees")} value={attendanceCountsMessage(t, item.value)} />
+              {placeEvents && placeEvents.length > 1 && onSelectEvent ? (
+                <View style={styles.placeList} testID="same-place-events">
+                  <Text accessibilityRole="header" style={styles.placeHeading}>{t("discover.samePlaceTitle")}</Text>
+                  {placeEvents.filter((event) => event.id !== item.value.id).map((event) => {
+                    const time = formatEventTime(event, t("localeCode"));
+                    const tag = event.tags[0] ? t(`tags.${event.tags[0]}`) : "";
+                    const detail = tag ? `${time} · ${tag}` : time;
+                    return <Pressable key={event.id} accessibilityRole="button"
+                      accessibilityLabel={t("discover.samePlaceRow", { title: event.title, detail })}
+                      style={styles.placeRow} onPress={() => {
+                        onSelectEvent(event.id);
+                        scrollRef.current?.scrollTo({ y: 0, animated: false });
+                      }}>
+                      <Text numberOfLines={1} style={styles.placeHeading}>{event.title}</Text>
+                      <Text style={styles.meta}>{detail}</Text>
+                    </Pressable>;
+                  })}
+                </View>
+              ) : null}
             </>
           ) : (
             <>
@@ -137,6 +159,9 @@ function createStyles(theme: Palette) {
     close: { width: 30, height: 30, alignItems: "center", justifyContent: "center", borderRadius: 15, backgroundColor: theme.page },
     meta: { color: theme.muted, fontSize: 14, lineHeight: 20 },
     description: { color: theme.ink, fontSize: 14, lineHeight: 20 },
+    placeList: { gap: 5, marginTop: 4 },
+    placeHeading: { color: theme.ink, fontSize: 14, fontWeight: "700" },
+    placeRow: { minHeight: 44, justifyContent: "center", backgroundColor: theme.surfaceMuted, borderRadius: 8, paddingVertical: 5, paddingHorizontal: 8 },
     tags: { flexDirection: "row", flexWrap: "wrap", gap: 5 },
     tag: { color: theme.muted, backgroundColor: theme.surfaceMuted, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, fontSize: 14, lineHeight: 20, overflow: "hidden" },
   });

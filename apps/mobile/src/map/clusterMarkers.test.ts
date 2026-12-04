@@ -1,4 +1,4 @@
-import { clusterColors, clusterGroup, clusterMaxZoom, clusterTarget, createMarkerIndex, isClusterFeature, spiderOffsets } from "./clusterMarkers";
+import { clusterColors, clusterGroup, clusterMaxZoom, clusterTarget, createMarkerIndex, isClusterFeature, markerFeatures, spiderOffsets } from "./clusterMarkers";
 import type { MapMarker } from "./types";
 
 function marker(id: string, longitude: number, latitude: number, kind: "event" | "incident" = "event"): MapMarker {
@@ -46,10 +46,10 @@ test("a mixed cluster is navy and an incident cluster stays distinct", () => {
   expect(clusterGroup(cluster!.properties.events, cluster!.properties.incidents)).toBe("mixed");
 });
 
-test("markers on the exact same coordinate stay clustered and open as a fan", () => {
+test("co-located incidents can still open as a fan", () => {
   const index = createMarkerIndex([
-    marker("choir", 24.7536, 59.437),
-    marker("quay", 24.7536, 59.437),
+    marker("choir", 24.7536, 59.437, "incident"),
+    marker("quay", 24.7536, 59.437, "incident"),
   ]);
   const clusters = index.getClusters(tallinn, clusterMaxZoom).filter(isClusterFeature);
   expect(clusters).toHaveLength(1);
@@ -73,4 +73,17 @@ test("a thousand markers collapse to far fewer clusters than pins", () => {
   const visible = index.getClusters([24.7, 59.4, 24.74, 59.43], 11);
   expect(visible.length).toBeLessThan(80);
   expect(visible.length).toBeGreaterThan(0);
+});
+
+
+test("a same-place pin is rendered independently of zoom clusters", () => {
+  const markers = [
+    { ...marker("place", 24.75, 59.437), placeCount: 2 },
+    marker("nearby", 24.751, 59.437),
+    marker("incident", 24.75, 59.437, "incident"),
+  ];
+  const index = createMarkerIndex(markers);
+  const features = markerFeatures(index, markers, tallinn, 10);
+  expect(features.filter(isClusterFeature)[0]?.properties.point_count).toBe(2);
+  expect(features.flatMap((feature) => isClusterFeature(feature) ? [] : [feature.properties.markerId])).toEqual(["place"]);
 });

@@ -26,6 +26,7 @@ export function createWebMarker(
   if (item.tourHighlight) element.setAttribute("data-tour-highlight", "true");
   const tag = item.tagLabel || item.mainTag;
   element.setAttribute("aria-label", `${item.title}${tag ? `, ${tag}` : ""}${item.happeningNow ? ", happening now" : ""}${item.verifiedLabel ? `, ${item.verifiedLabel}` : ""}`);
+  if (item.placeLabel) element.setAttribute("aria-label", `${item.title}, ${item.placeLabel}`);
   element.title = item.title;
   element.addEventListener("click", (event) => {
     event.stopPropagation();
@@ -49,6 +50,14 @@ export function createWebMarker(
   dot.style.cssText = `position:absolute;left:${dotInset}px;top:${dotInset}px;width:${PIN_DOT_SIZE}px;height:${PIN_DOT_SIZE}px;border-radius:50%;background:${PIN_DOT_COLOR};pointer-events:none;`;
   pin.append(dot);
   wrapper.append(aura, pin);
+  if (item.placeCount) {
+    const badge = documentRef.createElement("span");
+    badge.setAttribute("data-place-count", String(item.placeCount));
+    badge.setAttribute("aria-hidden", "true");
+    badge.textContent = String(item.placeCount);
+    badge.style.cssText = "position:absolute;top:3px;left:0;min-width:16px;height:16px;padding:0 3px;box-sizing:border-box;border-radius:8px;background:#fff;color:#14213d;font:800 11px/16px sans-serif;text-align:center;pointer-events:none;";
+    wrapper.append(badge);
+  }
   if (item.verifiedLabel) {
     const check = documentRef.createElement("span");
     check.textContent = "✓";

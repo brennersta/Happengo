@@ -340,6 +340,65 @@ async function assertFilterSheet(page, pt, prefix) {
   await shot(page, `filters-expanded-${prefix}.png`);
 }
 
+async function assertSamePlaceEvents(browser) {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  try {
+    prepare(page);
+    await page.addInitScript(() => {
+      localStorage.setItem("happengo.locale", "en");
+      localStorage.setItem("happengo.discover-tour", "seen");
+    });
+    await openDiscover(page, 390, 844);
+    await page.evaluate(async () => {
+      const now = Date.now();
+      for (const [title, latitude, minutes, tag] of [
+        ["Same place early", 59.476, 2, "Music"],
+        ["Same place later", 59.476, 20, "Family"],
+        ["Elsewhere event", 59.383, 10, "Tech"],
+      ]) {
+        const response = await fetch("http://localhost:5080/v1/events", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            title, latitude, longitude: 24.7536, tags: [tag], timeZoneId: "Europe/Tallinn", address: title,
+            startAt: new Date(now + minutes * 60_000).toISOString(), endAt: new Date(now + 7_200_000).toISOString(),
+            visibility: "public", approvalMode: "open",
+          }),
+        });
+        if (!response.ok) throw new Error(`Fixture create failed: ${response.status}`);
+      }
+    });
+    await page.getByTestId("tour-filters").click();
+    for (const tag of [/^Music/, /^Family/, /^Tech/]) await page.getByRole("checkbox", { name: tag }).click();
+    await page.getByRole("button", { name: "Apply Filters" }).click();
+    const pin = page.getByRole("button", { name: "Same place early, 2 events at this place", exact: true });
+    await pin.locator('[data-place-count="2"]').waitFor();
+    assert(await pin.count() === 1, "The same-place events did not share one pin.");
+    await page.locator('.maplibregl-marker[aria-label^="Elsewhere event"]').waitFor();
+    await pin.click();
+    const card = page.getByTestId("tour-preview");
+    const list = card.getByTestId("same-place-events");
+    await list.getByRole("heading", { name: "More at this place" }).waitFor();
+    const before = await pin.boundingBox();
+    await list.getByRole("button", { name: /^Show Same place later,.*Family/ }).click();
+    await list.getByRole("button", { name: /^Show Same place early,.*Music/ }).waitFor();
+    assert(JSON.stringify(await pin.boundingBox()) === JSON.stringify(before), "Switching events moved the map.");
+    await card.getByRole("button", { name: "Close preview" }).click();
+    await page.getByTestId("tour-filters").click();
+    for (const tag of [/^Family/, /^Tech/]) await page.getByRole("checkbox", { name: tag }).click();
+    await page.getByRole("button", { name: "Apply Filters" }).click();
+    const single = page.locator('.maplibregl-marker[aria-label^="Same place early"]');
+    await pin.waitFor({ state: "hidden" });
+    await single.waitFor();
+    assert(await single.locator("[data-place-count]").count() === 0, "A single filtered event kept its place badge.");
+    await single.click();
+    await card.waitFor();
+    assert(await list.count() === 0, "A single filtered event kept its place list.");
+  } finally {
+    await page.close();
+  }
+}
+
 async function assertPhonePreview(page, pt, prefix) {
   const marker = (title) => page.locator(`.maplibregl-marker[aria-label^="${title}"]`);
   const markers = ["Preview north", "Preview south"];
@@ -1629,6 +1688,7 @@ async function run() {
       await card.dispose();
     }
 
+    await assertSamePlaceEvents(browser);
     await captureCompactDiscover(browser);
     await assertSavedEventsRefresh(browser);
     await assertProfiles(browser);
