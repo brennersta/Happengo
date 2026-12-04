@@ -2,14 +2,10 @@
   "contact": {
     "link": "Contact",
     "title": "Contact Happengo",
-    "description": "Happengo is a map-first app for short-lived local events.",
-    "general": "General contact",
-    "email": "Send an email",
-    "verification": "Verification",
-    "verificationHelp": "Happengo moderators grant badges. Sign in and request verification from Profile. Use email for questions outside the form.",
-    "verificationEmail": "Email a verification question",
-    "partnerships": "Partnerships and sponsors",
-    "partnershipsHelp": "Email us about partnerships or sponsorships."
+    "description": "Email Happengo about support, verification, or partnerships.",
+    "requestVerification": "Request verification in Profile",
+    "verificationEmail": "Verification questions",
+    "partnerships": "Partnerships and sponsors"
   },
   "verificationRequests": {
     "title": "Verification requests",

@@ -2,14 +2,10 @@
   "contact": {
     "link": "Contato",
     "title": "Fale com o Happengo",
-    "description": "O Happengo é um app com mapa para descobrir eventos locais de curta duração.",
-    "general": "Contato geral",
-    "email": "Enviar e-mail",
-    "verification": "Verificação",
-    "verificationHelp": "A moderação do Happengo concede os selos. Entre e solicite a verificação no Perfil. Use o e-mail para dúvidas que não se encaixam no formulário.",
-    "verificationEmail": "Enviar dúvida sobre verificação",
-    "partnerships": "Parcerias e patrocínios",
-    "partnershipsHelp": "Fale com a gente por e-mail sobre parcerias ou patrocínios."
+    "description": "Fale com o Happengo sobre suporte, verificação ou parcerias.",
+    "requestVerification": "Pedir verificação no Perfil",
+    "verificationEmail": "Dúvidas sobre verificação",
+    "partnerships": "Parcerias e patrocínios"
   },
   "verificationRequests": {
     "title": "Solicitações de verificação",
