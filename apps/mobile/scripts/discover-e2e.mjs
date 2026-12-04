@@ -1003,12 +1003,64 @@ async function captureCreate(page, options) {
   await shot(page, `${options.prefix}-create.png`);
 }
 
+async function assertPhotoFreeEventDetails(browser, appUrl, event) {
+  for (const [width, height] of [[320, 568], [375, 667], [1440, 900]]) {
+    for (const [locale, colorScheme] of [["pt-BR", "dark"], ["en", "light"], ["et", "dark"], ["et", "light"]]) {
+      const context = await browser.newContext({
+        viewport: { width, height }, colorScheme, isMobile: width < 768, hasTouch: width < 768,
+      });
+      try {
+        await context.addInitScript((language) => {
+          localStorage.setItem("happengo.locale", language);
+          localStorage.setItem("happengo.discover-tour", "seen");
+        }, locale);
+        const title = locale === "et" ? "Öömuusikafestivali ettevalmistusõhtu" : event.title;
+        await mockDetailRequests(context, appUrl, {
+          ...event, title, tags: ["Nightlife", "Music"],
+        }, { noCoverPhoto: true });
+        const page = await context.newPage();
+        prepare(page);
+        await page.goto(`${appUrl}${liveEventPath}?shareToken=${unlistedToken}`);
+        const waves = page.getByTestId("event-detail-waves");
+        const card = page.getByTestId("event-detail-card");
+        await waves.waitFor();
+        await card.getByText(title, { exact: true }).waitFor();
+        assert(await page.getByTestId("event-photo-gallery").count() === 0, "A photo gallery appeared without photos.");
+        const cover = await waves.boundingBox();
+        assert(cover && cover.height === (height < 680 ? 56 : 100), "The no-photo cover has the wrong height.");
+        assert(await card.evaluate((node) => {
+          const title = node.querySelector('[data-testid="event-detail-title"]');
+          const chips = node.querySelector('[data-testid="event-detail-chips"]');
+          const facts = node.querySelector('[data-testid="event-detail-facts"]');
+          const box = node.getBoundingClientRect();
+          const contained = (item) => {
+            const rect = item.getBoundingClientRect();
+            return rect.width > 0 && rect.left >= box.left && rect.right <= box.right &&
+              rect.top >= box.top && rect.bottom <= box.bottom && item.scrollWidth <= item.clientWidth + 1;
+          };
+          return title && chips?.querySelectorAll('[data-testid="event-detail-tag"]').length === 2 &&
+            facts?.children.length > 0 &&
+            [title, chips, facts, ...chips.children, ...facts.children].every(contained) &&
+            title.getBoundingClientRect().bottom <= chips.getBoundingClientRect().top &&
+            chips.getBoundingClientRect().bottom <= facts.getBoundingClientRect().top &&
+            document.documentElement.scrollWidth <= innerWidth;
+        }), `Event facts, chips or title overflow or overlap at ${width}px (${locale}, ${colorScheme}).`);
+        await shot(page, `event-waves-${width}-${locale}-${colorScheme}.png`);
+        await card.getByTestId("event-detail-facts").scrollIntoViewIfNeeded();
+      } finally {
+        await context.close();
+      }
+    }
+  }
+}
+
 async function captureEventDetails(browser, event) {
   const authPort = port + 1;
   const authBase = `http://127.0.0.1:${authPort}`;
   appOrigins.add(authBase);
   const authServer = await serveE2eExport(appRoot, authPort, false);
   try {
+    await assertPhotoFreeEventDetails(browser, authBase, event);
     for (const [width, height, colorScheme] of [
       [1440, 900, "light"], [1440, 900, "dark"], [1024, 768, "dark"], [390, 844, "light"], [390, 844, "dark"],
     ]) {
@@ -1110,7 +1162,7 @@ async function captureEventDetails(browser, event) {
   }
 }
 
-async function mockDetailRequests(context, appUrl, event) {
+async function mockDetailRequests(context, appUrl, event, { noCoverPhoto = false } = {}) {
   const mockIssuer = "https://login.happengo.app";
   await context.route(`${mockIssuer}/**`, async (route) => {
     const url = new URL(route.request().url());
@@ -1159,7 +1211,8 @@ async function mockDetailRequests(context, appUrl, event) {
     if (path === `/v1/events/shared/${unlistedToken}`) return respond({
       ...event, visibility: "unlisted", attendingCount: attending ? 1 : 0,
       interestedCount: interested ? 1 : 0, isInterested: interested,
-      description: null, friendsGoing: null, coverPhotoUrl: `${appUrl}/icon-512.png`,
+      description: noCoverPhoto ? event.description : null, friendsGoing: null,
+      coverPhotoUrl: noCoverPhoto ? null : `${appUrl}/icon-512.png`,
       photos: [], photoCount: 0, canUploadPhotos: false,
     });
     // A best-effort analytics failure must not open the sign-in prompt.

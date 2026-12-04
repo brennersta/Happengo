@@ -1,3 +1,5 @@
+import { EventCoverImage } from "@/events/EventCoverImage";
+import { EventWaves } from "@/events/EventWaves";
 import { shareOnWeb } from "@/events/shareOnWeb";
 import { EventExternalLink } from "@/events/EventExternalLink";
 import { EventViewCounts } from "@/events/EventViewCounts";
@@ -5,7 +7,7 @@ import { useEventView } from "@/events/useEventView";
 import { ProfileAvatar, VerificationBadge } from "@/profiles/ProfileIdentity";
 import { demoRole } from "@/mocks/demoRole";
 import { useState } from "react";
-import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useScreenActive } from "@/navigation/useScreenActive";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -23,9 +25,9 @@ import { hasEnded, isHappeningNow } from "@/events/liveState";
 import { formatEventTime } from "@/events/mapEvents";
 import { formatRelativeRequestTime } from "@/events/relativeRequestTime";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
-import type { Palette } from "@/theme/theme";
+import { typography, type Palette } from "@/theme/theme";
 import { MapPopup, usePopupSheet } from "@/navigation/MapPopup";
-import { Chip, GradientButton } from "@/theme/ui";
+import { GradientButton } from "@/theme/ui";
 import { EventPhotoGallery } from "@/events/EventPhotoGallery";
 import { EventPhotoUploader } from "@/events/EventPhotoUploader";
 import { EventContentSwitches, type ContentSettings } from "@/events/EventContentSwitches";
@@ -42,6 +44,7 @@ export default function EventDetailScreen() {
   const active = useScreenActive((path) => path.startsWith("/events/") && path !== "/events/create");
   const { t, i18n } = useTranslation();
   const sheet = usePopupSheet();
+  const { height } = useWindowDimensions();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
@@ -275,12 +278,19 @@ export default function EventDetailScreen() {
               <Text style={styles.cancelledBannerText}>{t("photos.batchFailed", { count: Number(coverError) })}</Text>
             </View>
           ) : null}
-          <EventPhotoGallery key={`gallery:${event.id}`} event={event} signedIn={signedIn || isDemo}
-            shareToken={shareToken} onExpired={() => void eventQuery.refetch()} />
+          {event.photos?.length || event.coverPhotoUrl || event.photoCount ? (
+            <EventPhotoGallery key={`gallery:${event.id}`} event={event} signedIn={signedIn || isDemo}
+              shareToken={shareToken} onExpired={() => void eventQuery.refetch()} />
+          ) : (
+            <View style={[styles.cover, height < 680 && styles.compactCover]}>
+              <EventCoverImage tag={event.tags[0]} />
+              <EventWaves />
+            </View>
+          )}
           <EventPhotoUploader key={`uploader:${event.id}`} event={event} shareToken={shareToken} suspended={Boolean(suspension)} />
-          <View style={[styles.card, sheet && styles.cardSheet]}>
+          <View testID="event-detail-card" style={[styles.card, sheet && styles.cardSheet]}>
             <View style={styles.titleRow}>
-              <Text style={styles.title}>{event.title}</Text>
+              <Text testID="event-detail-title" style={styles.eventTitle}>{event.title}</Text>
               <View style={styles.titleActions}>
                 {live && !sheet ? <Text style={styles.live}>{t("discover.happeningNow")}</Text> : null}
                 <Pressable accessibilityRole="button" accessibilityLabel={t("eventDetail.share")} disabled={sharing || ownerShareToken.isFetching} onPress={() => void shareEvent()} style={styles.iconButton}>
@@ -288,9 +298,13 @@ export default function EventDetailScreen() {
                 </Pressable>
               </View>
             </View>
-            <View style={styles.chips}>
+            <View testID="event-detail-chips" style={styles.chips}>
               {live && sheet ? <Text style={styles.live}>{t("discover.happeningNow")}</Text> : null}
-              {event.tags.map((tag) => <Chip key={tag} label={t(`tags.${tag}`)} />)}
+              {event.tags.map((tag) => (
+                <View key={tag} testID="event-detail-tag" style={styles.chip}>
+                  <Text style={styles.chipText}>{t(`tags.${tag}`)}</Text>
+                </View>
+              ))}
             </View>
             {event.isOwner ? (
               <View style={styles.ownerActions}>
@@ -307,7 +321,7 @@ export default function EventDetailScreen() {
             ) : null}
             {event.description ? <Text style={styles.description}>{event.description}</Text> : null}
             <EventExternalLink externalUrl={event.externalUrl} />
-            <View style={styles.facts}>
+            <View testID="event-detail-facts" style={styles.facts}>
               {detailFacts(event).map((fact) => {
                 if (fact === "when") {
                   return <EventFactRow key={fact} icon="calendar-outline" label={t("eventDetail.when")} value={formatEventTime(event, t("localeCode"))} />;
@@ -461,6 +475,9 @@ function createStyles(theme: Palette) {
     cardSheet: { paddingHorizontal: 16, paddingTop: 16, gap: 10 },
     titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
     title: { flex: 1, minWidth: 0, color: theme.ink, fontSize: 24, fontWeight: "800" },
+    eventTitle: { ...typography.heading, flex: 1, minWidth: 0, color: theme.ink, fontSize: 24, lineHeight: 28 },
+    cover: { height: 100, borderRadius: 12, overflow: "hidden" },
+    compactCover: { height: 56 },
     titleActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end", gap: 8 },
     live: { color: theme.live, backgroundColor: theme.liveBg, overflow: "hidden", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4, fontSize: 14, lineHeight: 20, fontWeight: "700" },
     cancelledBanner: { backgroundColor: theme.dangerSubtle, borderRadius: 12, padding: 12 },
@@ -469,9 +486,11 @@ function createStyles(theme: Palette) {
     cancelEventButton: { minHeight: 44, justifyContent: "center", paddingHorizontal: 8 },
     cancelEventText: { color: theme.danger, fontWeight: "800" },
     iconButton: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: theme.chip },
-    chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-    description: { color: theme.ink, fontSize: 15, lineHeight: 22, paddingTop: 2 },
-    facts: { gap: 12, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.line },
+    chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+    chip: { maxWidth: "100%", backgroundColor: theme.chip, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 3 },
+    chipText: { color: theme.muted, fontSize: 14, lineHeight: 18, fontWeight: "600" },
+    description: { color: theme.muted, fontSize: 14, lineHeight: 20 },
+    facts: { gap: 6 },
     friendsGoing: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, backgroundColor: theme.primarySubtle, paddingHorizontal: 12, paddingVertical: 10 },
     friendsGoingText: { color: theme.primaryText, fontSize: 14, fontWeight: "700" },
     meta: { color: theme.muted, fontSize: 14 },

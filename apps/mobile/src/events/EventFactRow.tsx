@@ -20,7 +20,7 @@ export function EventFactRow({ icon, label, value, children }: {
       accessibilityRole={named ? "text" : undefined}
       accessibilityLabel={named ? `${label}: ${value}` : undefined}
     >
-      <Ionicons name={icon} size={18} color={theme.primaryText} />
+      <Ionicons name={icon} size={16} color={theme.primary} />
       <View style={styles.factBody}>
         <Text style={styles.factValue}>{value}</Text>
         {children}
@@ -31,8 +31,8 @@ export function EventFactRow({ icon, label, value, children }: {
 
 function createStyles(theme: Palette) {
   return StyleSheet.create({
-    fact: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
-    factBody: { flex: 1, gap: 2 },
-    factValue: { color: theme.ink, fontSize: 15, lineHeight: 21 },
+    fact: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+    factBody: { flex: 1, minWidth: 0, gap: 2 },
+    factValue: { color: theme.muted, fontSize: 14, lineHeight: 18 },
   });
 }
