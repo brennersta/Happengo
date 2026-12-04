@@ -2,6 +2,15 @@
 
 In Profile, open **Event imports** and paste a JSON array containing 1–100 events. Each result references the zero-based row index in the file. Open each pending event to check its details before publishing or rejecting it. A moderator needs separate import access. Set the GitHub Actions secret `IMPORT_USER_IDS` to a JSON array of authorized Auth0 subject IDs, then run **Deploy Azure API**. See the [Azure setup guide](operations/azure-setup.md#2-configure-github-and-auth0).
 
+## Uploading as a service
+
+1. Create an Auth0 machine-to-machine application and authorize it for the Happengo API audience (`https://api.happengo`).
+2. Add its `<client_id>@clients` subject to the `IMPORT_USER_IDS` GitHub Actions secret and run **Deploy Azure API**.
+3. Request an access token from the Auth0 issuer's `/oauth/token` endpoint using the `client_credentials` grant, the Happengo audience, and the application's client credentials. Keep the client secret in your automation's secret store.
+4. Send the JSON array to `POST /v1/admin/imports` with `Authorization: Bearer <access_token>` and `Content-Type: application/json`. The batch enters the pending queue. A human import administrator reviews it in the app.
+
+## JSON format
+
 ```json
 [
   {

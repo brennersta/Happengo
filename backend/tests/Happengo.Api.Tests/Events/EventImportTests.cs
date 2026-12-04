@@ -45,6 +45,54 @@ public sealed class EventImportTests(ApiFactory factory) : IntegrationTest
     }
 
     [Fact]
+    public async Task Allowlisted_service_can_only_upload_pending_imports_without_a_user_account()
+    {
+        await factory.ResetAsync();
+        const string service = "test-importer@clients";
+        using var host = factory.WithWebHostBuilder(builder => builder
+            .UseSetting("Admin:ImportUserIds:0", service)
+            .UseSetting("Admin:ImportUserIds:1", "human-importer")
+            .UseSetting("Moderation:ModeratorUserIds:0", service));
+        using var client = host.CreateClient();
+        using var denied = await client.SendAsync(ApiJson.Post("/v1/admin/imports", new[] { Valid() }, "other-service@clients"));
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+
+        using var uploaded = await client.SendAsync(ApiJson.Post("/v1/admin/imports", new[] { Valid() }, service));
+        Assert.Equal(HttpStatusCode.OK, uploaded.StatusCode);
+        var report = (await uploaded.Content.Read<EventImportReport>())!;
+        var id = Assert.Single(report.Created).Id!.Value;
+        using var pending = await client.SendAsync(ApiJson.Get("/v1/admin/imports", "human-importer"));
+        Assert.Equal(HttpStatusCode.OK, pending.StatusCode);
+        var item = Assert.Single((await pending.Content.Read<ImportedEventReview[]>())!);
+        Assert.Equal(id, item.Id);
+        Assert.Equal("pending", item.State);
+
+        foreach (var request in new[]
+        {
+            ApiJson.Get("/v1/admin/imports", service),
+            ApiJson.Post($"/v1/admin/imports/{id}/publish", new { }, service),
+            ApiJson.Post($"/v1/admin/imports/{id}/reject", new { }, service),
+            ApiJson.Get("/v1/admin/stats", service),
+            ApiJson.Get("/v1/me", service),
+        })
+        {
+            using (request)
+            using (var response = await client.SendAsync(request))
+                Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(ApiJson.Get($"/v1/events/{id}"))).StatusCode);
+        await factory.WithDb(async db =>
+        {
+            Assert.False(await db.Users.AnyAsync(user => user.Subject == service));
+            var audit = await db.ModerationActions.SingleAsync(row => row.TargetId == id);
+            Assert.Null(audit.ActorUserId);
+            Assert.Equal("import_event", audit.Action);
+            Assert.Equal("Imported for review by service", audit.Reason);
+        });
+    }
+
+    [Fact]
     public async Task Import_validates_each_row_and_deduplicates_before_publication()
     {
         await factory.ResetAsync();

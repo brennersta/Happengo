@@ -39,7 +39,7 @@ internal static class EventImportRoutes
     {
         var group = v1.MapGroup("/admin/imports").RequireAuthorization(ImportAdminAccess.Policy)
             .WithTags("Admin").ProducesProblem(401).ProducesProblem(403);
-        group.MapPost("", Import).WithName("ImportEvents")
+        group.MapPost("", Import).WithName("ImportEvents").WithMetadata(new AllowsImportService())
             .Accepts<ImportEventRequest[]>("application/json").Produces<EventImportReport>()
             .RequireRateLimiting(RateLimitPolicies.Writes).ProducesProblem(400).Produces(415).ProducesProblem(429);
         group.MapGet("", List).WithName("ListEventImports").Produces<ImportedEventReview[]>()
@@ -53,7 +53,9 @@ internal static class EventImportRoutes
     private static async Task<IResult> Import(HttpRequest request, HappengoDbContext db, ViewerContext viewer,
         IClock clock, CancellationToken ct)
     {
-        if (viewer.Viewer.UserId is not { } actor) return Problems.Unauthorized("A signed-in administrator is required.");
+        var actor = viewer.Viewer.UserId;
+        if (actor is null && !AllowsImportService.IsMachine(request.HttpContext.User))
+            return Problems.Unauthorized("A signed-in administrator is required.");
         if (!request.HasJsonContentType()) return TypedResults.StatusCode(StatusCodes.Status415UnsupportedMediaType);
         JsonElement[]? items;
         try
@@ -93,7 +95,8 @@ internal static class EventImportRoutes
             db.Events.Add(row!);
             added.Add(row!);
             created.Add(new ImportEventOutcome(index, row!.Id));
-            ModerationAudit.Record(db, actor, "event", row!.Id, "import_event", "Imported for review", now);
+            ModerationAudit.Record(db, actor, "event", row!.Id, "import_event",
+                actor is null ? "Imported for review by service" : "Imported for review", now);
         }
 
         await db.SaveChangesAsync(ct);
