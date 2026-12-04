@@ -22,7 +22,6 @@ jobs:
       AUTH_AUTHORITY: https://login.happengo.app/
       AUTH_AUDIENCE: https://api.happengo
       MODERATOR_IDS: ${{ vars.MODERATOR_USER_IDS }}
-      IMPORT_IDS: ${{ vars.IMPORT_USER_IDS }}
       WEB_ORIGIN: ${{ vars.HAPPENGO_WEB_ORIGIN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,6 +29,8 @@ jobs:
           persist-credentials: false
 
       - name: Prepare and check deployment inputs
+        env:
+          IMPORT_IDS: ${{ secrets.IMPORT_USER_IDS }}
         run: |
           set -euo pipefail
           : "${RESOURCE_GROUP:?Set AZURE_RESOURCE_GROUP}"
@@ -52,6 +53,9 @@ jobs:
             end
             + {"$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#", contentVersion: "1.0.0.0"}
           ' > "$RUNNER_TEMP/happengo.parameters.json"
+          jq -r '.parameters.importUserIds.value[] | select(length > 0) |
+            "::add-mask::" + (gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A"))' \
+            "$RUNNER_TEMP/happengo.parameters.json"
 
       - uses: azure/login@7ddb5af1ef8758cf1353cf3b42f940aee27ba21c # v3.0.2
         with:

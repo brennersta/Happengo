@@ -2,7 +2,7 @@
 
 ## Decision
 
-A signed-in import administrator may upload a hand-curated JSON batch of up to 100 public events. Import rights use a separate allowlist of authenticated subject IDs (`Admin:ImportUserIds`), supplied on Azure by the `IMPORT_USER_IDS` GitHub variable. Moderation privileges alone grant no import access.
+A signed-in import administrator may upload a hand-curated JSON batch of up to 100 public events. Import rights use a separate allowlist of authenticated subject IDs (`Admin:ImportUserIds`), supplied on Azure by the `IMPORT_USER_IDS` GitHub Actions secret. Moderation privileges alone grant no import access.
 
 Each accepted row starts pending. An import administrator publishes or rejects individual rows. Public APIs, map listings, share previews and counts see only published rows. On publication, an imported event follows the same time and expiry rules as a regular event. Imports and review decisions are recorded in the existing moderation audit log.
 
