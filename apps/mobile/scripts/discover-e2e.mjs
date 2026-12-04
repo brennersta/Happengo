@@ -11,6 +11,8 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium, webkit } from "playwright";
 
+import { webSecurityHeaders } from "./web-security-headers.mjs";
+
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const port = Number(process.env.E2E_PORT ?? 8095);
 const base = process.env.E2E_BASE_URL ?? `http://127.0.0.1:${port}`;
@@ -92,6 +94,17 @@ function assert(condition, message) {
 }
 
 async function prepare(page) {
+  // Expo's development server does not read Pages _headers. Exercise the
+  // same response headers on its document navigations.
+  if (!process.env.E2E_BASE_URL) {
+    await page.route((url) => url.origin === new URL(base).origin, async (route) => {
+      if (route.request().resourceType() !== "document") return route.fallback();
+      const response = await route.fetch({ maxRedirects: 0 });
+      await route.fulfill({ response, headers: { ...response.headers(), ...webSecurityHeaders({
+        ...process.env, EXPO_PUBLIC_API_URL: "http://localhost:5080",
+      }) } });
+    });
+  }
   await page.route("**/maplibre-gl-worker.mjs", (route) => {
     route.fulfill({
       status: 200,

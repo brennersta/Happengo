@@ -139,6 +139,62 @@ public sealed class EventViewTests(ApiFactory factory) : IntegrationTest
         Assert.Equal(HttpStatusCode.OK, write.StatusCode);
     }
 
+    [Fact]
+    public async Task Anonymous_hourly_budget_is_shared_across_events_and_does_not_limit_signed_in_viewers()
+    {
+        await factory.ResetAsync();
+        using var host = factory.WithWebHostBuilder(_ => { });
+        using var client = host.CreateClient();
+        var first = await Create(client, "First event", TestData.Now + Duration.FromMinutes(5));
+        var second = await Create(client, "Second event", TestData.Now + Duration.FromMinutes(10));
+        for (var i = 0; i < 30; i++)
+            await Post(client, first, "page", Guid.NewGuid().ToString());
+
+        await Post(client, second, "page", Guid.NewGuid().ToString(), expected: HttpStatusCode.TooManyRequests);
+        await Post(client, second, "page", null, "signed-in-reader");
+        Assert.Equal(30, await Count(first));
+        Assert.Equal(1, await Count(second));
+    }
+
+    [Fact]
+    public async Task Popularity_caps_anonymous_points_and_retention_keeps_rows_at_the_cutoff()
+    {
+        await factory.ResetAsync();
+        using var host = factory.WithWebHostBuilder(_ => { });
+        using var client = host.CreateClient();
+        var early = await Create(client, "Earlier event", TestData.Now + Duration.FromMinutes(5));
+        var late = await Create(client, "Later event", TestData.Now + Duration.FromMinutes(10));
+        for (var i = 0; i < 10; i++)
+            await Post(client, early, "page", Guid.NewGuid().ToString());
+        for (var i = 0; i < 12; i++)
+            await Post(client, late, "page", Guid.NewGuid().ToString());
+
+        Assert.Equal(new[] { early, late }, await List());
+        await Post(client, late, "preview", null, "signed-in-reader");
+        Assert.Equal(new[] { late, early }, await List());
+
+        var cutoff = TestData.Now - Duration.FromDays(EventViewRetention.DefaultRetentionDays);
+        var deleted = await factory.WithDb(async db =>
+        {
+            var old = db.Set<EventView>().Where(row => row.EventId == early);
+            await old.ExecuteUpdateAsync(setters => setters.SetProperty(row => row.CreatedAt, cutoff - Duration.FromDays(1)));
+            var kept = await old.Select(row => row.Id).FirstAsync();
+            await old.Where(row => row.Id == kept)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.CreatedAt, cutoff));
+            return await EventViewRetention.DeleteExpiredAsync(db, cutoff, CancellationToken.None);
+        });
+        Assert.Equal(9, deleted);
+        Assert.Equal(1, await Count(early));
+        Assert.Equal(13, await Count(late));
+
+        async Task<Guid[]> List()
+        {
+            using var response = await client.SendAsync(ApiJson.Get($"/v1/events?bbox={TestData.Bbox}&sort=popular"));
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return (await response.Content.Read<EventMapResponse>())!.Items.Select(item => item.Id).ToArray();
+        }
+    }
+
     private static async Task Join(HttpClient client, Guid id, string user)
     {
         using var response = await client.SendAsync(ApiJson.Post($"/v1/events/{id}/attendance", new { }, user));

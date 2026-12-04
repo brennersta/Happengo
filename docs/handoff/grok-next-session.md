@@ -1,5 +1,12 @@
 # Happengo handoff for Grok
 
+
+## Preview and API hardening · 2026-12-04
+
+- Link previews run only for recognized crawlers and cache public metadata for five minutes. The static web export and worker share a report-only CSP. Use the browser check in [ADR 0005](../adr/0005-authentication.md) after deployment.
+- Popularity caps anonymous viewers at 10 points, and the API applies an hourly anonymous view-write limit and purges old view receipts daily. See [ADR 0016](../adr/0016-event-views-and-popular-list.md).
+- See the [Auth0 checklist](../operations/auth0-refresh-token-checklist.md) and [VerificationRequests rollback](../adr/0017-contact-and-verification-requests.md#roll-back-the-verificationrequests-migration).
+
 Updated: 2026-11-23
 
 ## Correction before the 2026-11-20 notes

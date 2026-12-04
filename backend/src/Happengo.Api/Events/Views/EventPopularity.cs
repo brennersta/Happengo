@@ -7,16 +7,30 @@ namespace Happengo.Api.Events.Views;
 
 internal static class EventPopularity
 {
-    // One point per attendee plus one point per distinct viewer in the last seven days.
-    internal static IOrderedQueryable<Event> Order(IQueryable<Event> events, HappengoDbContext db, Instant now)
+    internal static IQueryable<Event> Order(IQueryable<Event> events, HappengoDbContext db, Instant now)
     {
         var cutoff = now - Duration.FromDays(7);
-        var attending = AttendanceAccess.AttendingEventIds(db);
-        var recentViews = db.Set<EventView>().Where(view => view.CreatedAt >= cutoff);
-        return events.OrderByDescending(row => attending.Count(id => id == row.Id)
-                + recentViews.Where(view => view.EventId == row.Id)
-                    .Select(view => view.ViewerKey).Distinct().Count())
-            .ThenBy(row => row.StartAt).ThenBy(row => row.Id);
+        var viewerScores = db.Set<EventView>()
+            .Where(view => view.CreatedAt >= cutoff)
+            .Select(view => new { view.EventId, view.ViewerKey })
+            .Distinct()
+            .GroupBy(view => view.EventId)
+            .Select(group => new
+            {
+                EventId = group.Key,
+                Score = group.Count(view => view.ViewerKey.StartsWith("u:"))
+                    + Math.Min(10, group.Count(view => view.ViewerKey.StartsWith("a:"))),
+            });
+        var attendanceScores = AttendanceAccess.AttendingEventIds(db)
+            .GroupBy(id => id)
+            .Select(group => new { EventId = group.Key, Score = group.Count() });
+        var scores = viewerScores.Concat(attendanceScores).GroupBy(score => score.EventId)
+            .Select(group => new { EventId = group.Key, Score = group.Sum(score => score.Score) });
+        return from row in events
+               join score in scores on row.Id equals score.EventId into eventScores
+               from score in eventScores.DefaultIfEmpty()
+               orderby ((int?)score.Score ?? 0) descending, row.StartAt, row.Id
+               select row;
     }
 
     internal static Task<Dictionary<Guid, ViewTotals>> TotalsAsync(HappengoDbContext db, Guid[] ids, CancellationToken ct) =>
