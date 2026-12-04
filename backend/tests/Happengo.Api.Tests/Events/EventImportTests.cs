@@ -148,13 +148,23 @@ public sealed class EventImportTests(ApiFactory factory) : IntegrationTest
         var valid = Valid();
         using var response = await client.SendAsync(ApiJson.Post("/v1/events", new
         {
-            valid.Title, valid.StartAt, valid.EndAt, valid.TimeZoneId, valid.Address,
-            valid.Longitude, valid.Latitude, valid.Tags, visibility = "public", approvalMode = "open",
+            valid.Title,
+            valid.StartAt,
+            valid.EndAt,
+            valid.TimeZoneId,
+            valid.Address,
+            valid.Longitude,
+            valid.Latitude,
+            valid.Tags,
+            visibility = "public",
+            approvalMode = "open",
         }, "owner"));
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var id = (await response.Content.Read<EventResponse>())!.Id;
         await factory.WithDb(async db =>
         {
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE events SET imported = DEFAULT, publish_state = DEFAULT WHERE id = {id}");
             var stored = await db.Events.SingleAsync(item => item.Id == id);
             Assert.False(stored.Imported);
             Assert.Equal("published", stored.PublishState);

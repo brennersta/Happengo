@@ -141,9 +141,17 @@ internal static class EventImportRoutes
         }
         if (!CreateEventValidator.TryValidate(new CreateEventRequest
         {
-            Title = request.Title, Description = request.Description, StartAt = request.StartAt, EndAt = request.EndAt,
-            TimeZoneId = request.TimeZoneId, Address = request.Address, Longitude = request.Longitude,
-            Latitude = request.Latitude, Tags = request.Tags, Visibility = EventVisibility.Public, ApprovalMode = ApprovalMode.Open,
+            Title = request.Title,
+            Description = request.Description,
+            StartAt = request.StartAt,
+            EndAt = request.EndAt,
+            TimeZoneId = request.TimeZoneId,
+            Address = request.Address,
+            Longitude = request.Longitude,
+            Latitude = request.Latitude,
+            Tags = request.Tags,
+            Visibility = EventVisibility.Public,
+            ApprovalMode = ApprovalMode.Open,
         }, now, out var validated, out reason)) return false;
 
         if (validated!.StartAt > now + Duration.FromDays(120))
@@ -154,16 +162,29 @@ internal static class EventImportRoutes
 
         row = new Event
         {
-            Id = Guid.CreateVersion7(), Imported = true, PublishState = "pending",
-            SourceName = sourceName, SourceUrl = sourceUrl, ExternalUrl = sourceUrl,
+            Id = Guid.CreateVersion7(),
+            Imported = true,
+            PublishState = "pending",
+            SourceName = sourceName,
+            SourceUrl = sourceUrl,
+            ExternalUrl = sourceUrl,
             SourceLicense = string.IsNullOrEmpty(license) ? null : license,
             OrganiserName = string.IsNullOrEmpty(organiser) ? null : organiser,
-            Title = validated.Title, Description = validated.Description,
-            StartAt = validated.StartAt, EndAt = validated.EndAt, TimeZoneId = validated.TimeZoneId,
-            Address = validated.Address, Location = GeoPoint.FromLngLat(validated.Longitude, validated.Latitude),
-            Tags = validated.Tags, Visibility = EventVisibility.Public, ApprovalMode = ApprovalMode.Open,
-            ShareTokenHash = ShareToken.Hash(ShareToken.New()), CreatedAt = now, UpdatedAt = now,
-            PhotosEnabled = false, CommentsEnabled = false,
+            Title = validated.Title,
+            Description = validated.Description,
+            StartAt = validated.StartAt,
+            EndAt = validated.EndAt,
+            TimeZoneId = validated.TimeZoneId,
+            Address = validated.Address,
+            Location = GeoPoint.FromLngLat(validated.Longitude, validated.Latitude),
+            Tags = validated.Tags,
+            Visibility = EventVisibility.Public,
+            ApprovalMode = ApprovalMode.Open,
+            ShareTokenHash = ShareToken.Hash(ShareToken.New()),
+            CreatedAt = now,
+            UpdatedAt = now,
+            PhotosEnabled = false,
+            CommentsEnabled = false,
         };
         return true;
     }
