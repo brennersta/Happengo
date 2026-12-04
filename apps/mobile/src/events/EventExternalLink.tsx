@@ -5,15 +5,15 @@ import { useTranslation } from "react-i18next";
 import { useTheme } from "@/theme/ThemeProvider";
 import { parseEventExternalUrl } from "./eventExternalUrl";
 
-export function EventExternalLink({ externalUrl }: { externalUrl?: string | null }) {
+export function EventExternalLink({ externalUrl, label }: { externalUrl?: string | null; label?: string }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const url = externalUrl ? parseEventExternalUrl(externalUrl) : null;
   if (!url) return null;
-  const label = t("eventDetail.externalUrl");
+  const linkLabel = label ?? t("eventDetail.externalUrl");
   const content = <>
     <Ionicons name="open-outline" size={18} color={theme.primaryText} />
-    <Text style={{ color: theme.primaryText, fontSize: 16, fontWeight: "700" }}>{label}</Text>
+    <Text style={{ color: theme.primaryText, fontSize: 16, fontWeight: "700" }}>{linkLabel}</Text>
   </>;
   const style = {
     flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44,

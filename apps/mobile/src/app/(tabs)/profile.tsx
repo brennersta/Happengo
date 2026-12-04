@@ -25,7 +25,7 @@ import { clearTourSeen } from "@/tour/tourPersistence";
 import { tourSession } from "@/tour/tourSession";
 import { tourStore } from "@/tour/tourStore";
 
-interface ProfileData { id: string; displayName: string | null; shareAttendanceWithFriends: boolean; isModerator: boolean }
+interface ProfileData { id: string; displayName: string | null; shareAttendanceWithFriends: boolean; isModerator: boolean; isImportAdmin?: boolean }
 
 export default function ProfileScreen() {
   const { t } = useTranslation();
@@ -141,6 +141,7 @@ export default function ProfileScreen() {
                   <Text style={styles.actionText}>{t("verificationRequests.count", { count: pendingVerification })}</Text>
                   {priority > 0 ? <Text style={styles.badge}>{priority > 9 ? "9+" : priority}</Text> : null}
                 </Pressable> : null}
+                {profile.data.isImportAdmin ? <GradientButton label={t("eventImport.title")} onPress={() => router.push("/event-imports" as never)} /> : null}
                 {profile.data.isModerator ? <GradientButton label={t("adminStats.title")} onPress={() => router.push("/admin-stats" as never)} /> : null}
               </>
             ) : null}

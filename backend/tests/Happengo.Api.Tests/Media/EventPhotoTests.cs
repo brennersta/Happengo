@@ -267,7 +267,7 @@ public sealed class EventPhotoTests(ApiFactory factory) : IntegrationTest
 
         using var queue = await client.SendAsync(ApiJson.Get("/v1/moderation/queue?type=photo", "moderator"));
         var row = Assert.Single((await queue.Content.Read<ModerationQueueResponse>())!.Items);
-        Assert.Equal(photo.UploadedByUserId, row.Subject.UserId);
+        Assert.Equal(photo.UploadedByUserId, row.Subject!.UserId);
         Assert.NotNull(row.Photo?.Url);
         Assert.DoesNotContain("photo-reporter-", await queue.Content.ReadAsStringAsync(), StringComparison.Ordinal);
 

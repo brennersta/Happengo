@@ -33,7 +33,7 @@ public static class EventStatistics
 
         var tagCounts = await db.Database.SqlQueryRaw<TagRow>("""
             SELECT tag tag, COUNT(DISTINCT id)::int count
-            FROM events CROSS JOIN LATERAL unnest(tags) AS tag GROUP BY tag
+            FROM events CROSS JOIN LATERAL unnest(tags) AS tag WHERE publish_state = 'published' GROUP BY tag
             """).ToListAsync(ct);
         var tags = tagCounts.ToDictionary(row => row.Tag, row => row.Count, StringComparer.OrdinalIgnoreCase);
         var zone = DateTimeZoneProviders.Tzdb["Europe/Tallinn"];
@@ -42,13 +42,13 @@ public static class EventStatistics
         var end = today.PlusDays(1).AtStartOfDayInZone(zone).ToInstant();
         var dayCounts = await db.Database.SqlQuery<EventDayCount>($"""
             SELECT to_char(created_at AT TIME ZONE 'Europe/Tallinn', 'YYYY-MM-DD') date, COUNT(*)::int count
-            FROM events WHERE created_at >= {start} AND created_at < {end}
+            FROM events WHERE publish_state = 'published' AND created_at >= {start} AND created_at < {end}
             GROUP BY 1
             """).ToListAsync(ct);
         var days = dayCounts.ToDictionary(row => row.Date, row => row.Count, StringComparer.Ordinal);
 
         var duration = await db.Database.SqlQueryRaw<DurationRow>("""
-            WITH durations AS (SELECT EXTRACT(epoch FROM end_at - start_at) / 60.0 AS minutes FROM events)
+            WITH durations AS (SELECT EXTRACT(epoch FROM end_at - start_at) / 60.0 AS minutes FROM events WHERE publish_state = 'published')
             SELECT COUNT(*) FILTER (WHERE minutes <= 15)::int le15,
                 COUNT(*) FILTER (WHERE minutes > 15 AND minutes <= 30)::int le30,
                 COUNT(*) FILTER (WHERE minutes > 30 AND minutes <= 60)::int le60,

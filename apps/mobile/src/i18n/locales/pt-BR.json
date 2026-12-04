@@ -1,4 +1,22 @@
 {
+  "eventImport": {
+    "imported": "Evento importado",
+    "title": "Importação de eventos",
+    "json": "Cole uma lista de até 100 eventos (JSON)",
+    "add": "Importar para revisão",
+    "result": "Resultado da importação",
+    "created": "Criados",
+    "skipped": "Ignorados",
+    "invalid": "Inválidos",
+    "pending": "Aguardando revisão",
+    "empty": "Nenhuma importação aguardando revisão.",
+    "importError": "Confira o JSON e tente novamente.",
+    "requestError": "Não foi possível atualizar as importações. Tente novamente.",
+    "denied": "Apenas administradores de importação podem acessar esta página.",
+    "source": "Fonte: {name}",
+    "publish": "Publicar",
+    "reject": "Rejeitar"
+  },
   "contact": {
     "link": "Contato",
     "title": "Fale com o Happengo",

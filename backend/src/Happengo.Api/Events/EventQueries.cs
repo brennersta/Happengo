@@ -69,8 +69,8 @@ internal static class EventQueries
         var suspended = UserDirectory.SuspendedUserIds(db, now);
         var viewerId = viewer.UserId;
         return events.Where(row =>
-            (row.HiddenAt == null || (!map && row.OwnerId == viewerId))
-            && (row.OwnerId == viewerId || row.Visibility == EventVisibility.FriendsOnly || !suspended.Contains(row.OwnerId)));
+            (row.HiddenAt == null || (!map && viewerId != null && row.OwnerId == viewerId))
+            && (row.OwnerId == null || row.OwnerId == viewerId || row.Visibility == EventVisibility.FriendsOnly || !suspended.Contains(row.OwnerId.Value)));
     }
 
     /// <summary>
@@ -86,7 +86,7 @@ internal static class EventQueries
         var hash = ShareToken.Hash(token);
         var suspended = UserDirectory.SuspendedUserIds(db, now);
         return events.Where(e =>
-            !suspended.Contains(e.OwnerId)
+            e.OwnerId != null && !suspended.Contains(e.OwnerId.Value)
             && e.Visibility == EventVisibility.Unlisted
             && e.CancelledAt == null
             && e.HiddenAt == null

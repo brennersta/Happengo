@@ -37,7 +37,7 @@ internal sealed record ModerationQueueItem(
     bool IsHidden,
     bool IsClosed,
     string Status,
-    ModerationSubject Subject,
+    ModerationSubject? Subject,
     Guid? EventId,
     string? EventTitle,
     string? CommentBody,
@@ -158,7 +158,7 @@ internal static class ModerationRoutes
             cancellationToken)).ToDictionary(row => row.Id);
         var incidents = (await IncidentAccess.GetModerationSummariesAsync(db, Ids(ReportTargetType.Incident), now, cancellationToken))
             .ToDictionary(row => row.Id);
-        var userIds = Ids(ReportTargetType.User).Concat(events.Values.Select(row => row.OwnerId))
+        var userIds = Ids(ReportTargetType.User).Concat(events.Values.Select(row => row.OwnerId).OfType<Guid>())
             .Concat(incidents.Values.Select(row => row.ReporterId)).Concat(comments.Values.Select(row => row.AuthorId)).Concat(photos.Values.Select(row => row.UploaderId)).Distinct().ToArray();
         var subjects = (await UserDirectory.ModerationSubjectsAsync(db, userIds, now, cancellationToken)).ToDictionary(row => row.UserId);
 
@@ -171,7 +171,7 @@ internal static class ModerationRoutes
             var photo = row.TargetType == ReportTargetType.Photo ? photos.GetValueOrDefault(row.TargetId) : null;
             var subjectId = eventSummary?.OwnerId ?? incident?.ReporterId ?? comment?.AuthorId ?? photo?.UploaderId
                 ?? (row.TargetType == ReportTargetType.User ? row.TargetId : Guid.Empty);
-            if (!subjects.TryGetValue(subjectId, out var subject)) continue;
+            if (!subjects.TryGetValue(subjectId, out var subject) && eventSummary is not { OwnerId: null }) continue;
 
             var source = eventSummary?.HiddenSource ?? comment?.HideSource ?? photo?.HideSource;
             var resolved = row.ReportCount == 0 || source == "moderator" || incident?.IsClosed == true;
@@ -186,8 +186,8 @@ internal static class ModerationRoutes
                 comment?.Body, comment?.CreatedAt.ToDateTimeOffset(), row.ContextEventId,
                 row.ContextEventId is Guid eventId ? events.GetValueOrDefault(eventId)?.Title : null,
                 [], null,
-                photo is not null && events.TryGetValue(photo.EventId, out var hostEvent)
-                    ? subjects.GetValueOrDefault(hostEvent.OwnerId)?.DisplayName : null));
+                photo is not null && events.TryGetValue(photo.EventId, out var hostEvent) && hostEvent.OwnerId is { } hostId
+                    ? subjects.GetValueOrDefault(hostId)?.DisplayName : null));
         }
         var page = items.Take(limit).ToArray();
         var reportedUserIds = page.Where(row => row.TargetType == ReportTargetType.User).Select(row => row.TargetId).ToArray();
@@ -206,7 +206,7 @@ internal static class ModerationRoutes
         {
             ReportTargetType.User => row with
             {
-                Subject = row.Subject with
+                Subject = row.Subject! with
                 {
                     AvatarUrl = identities.GetValueOrDefault(row.TargetId)?.AvatarUrl,
                     ReportedDeletionCount = deleted.GetValueOrDefault(row.TargetId),

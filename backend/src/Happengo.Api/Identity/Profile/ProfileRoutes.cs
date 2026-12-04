@@ -1,3 +1,4 @@
+using Happengo.Api.Admin;
 using Happengo.Api.Media;
 using System.Text.Json;
 using NodaTime;
@@ -62,6 +63,7 @@ internal static class ProfileRoutes
     private static async Task<Results<Ok<ProfileResponse>, ProblemHttpResult>> GetMe(
         HappengoDbContext db,
         ViewerContext viewerContext,
+        HttpContext http, IConfiguration configuration,
         IClock clock,
         IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken cancellationToken)
     {
@@ -71,13 +73,14 @@ internal static class ProfileRoutes
         }
 
         var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(row => row.Id == userId, cancellationToken);
-        return user is null ? Problems.NotFoundProfile() : TypedResults.Ok(await ToProfileAsync(user, clock.GetCurrentInstant(), storage, loggerFactory, cancellationToken));
+        return user is null ? Problems.NotFoundProfile() : TypedResults.Ok(await ToProfileAsync(user, clock.GetCurrentInstant(), storage, loggerFactory, cancellationToken, ImportAdminAccess.IsAdmin(http.User, configuration)));
     }
 
     private static async Task<Results<Ok<ProfileResponse>, ProblemHttpResult>> UpdateDisplayName(
         UpdateDisplayNameRequest request,
         HappengoDbContext db,
         ViewerContext viewerContext,
+        HttpContext http, IConfiguration configuration,
         IClock clock,
         IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken cancellationToken)
     {
@@ -100,13 +103,14 @@ internal static class ProfileRoutes
 
         user.DisplayName = displayName;
         await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok(await ToProfileAsync(user, clock.GetCurrentInstant(), storage, loggerFactory, cancellationToken));
+        return TypedResults.Ok(await ToProfileAsync(user, clock.GetCurrentInstant(), storage, loggerFactory, cancellationToken, ImportAdminAccess.IsAdmin(http.User, configuration)));
     }
 
     private static async Task<Results<Ok<ProfileResponse>, ProblemHttpResult>> UpdateAttendanceSharing(
         UpdateAttendanceSharingRequest request,
         HappengoDbContext db,
         ViewerContext viewerContext,
+        HttpContext http, IConfiguration configuration,
         IClock clock,
         IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken cancellationToken)
     {
@@ -123,11 +127,11 @@ internal static class ProfileRoutes
 
         user.ShareAttendanceWithFriends = request.ShareAttendanceWithFriends;
         await db.SaveChangesAsync(cancellationToken);
-        return TypedResults.Ok(await ToProfileAsync(user, clock.GetCurrentInstant(), storage, loggerFactory, cancellationToken));
+        return TypedResults.Ok(await ToProfileAsync(user, clock.GetCurrentInstant(), storage, loggerFactory, cancellationToken, ImportAdminAccess.IsAdmin(http.User, configuration)));
     }
 
     private static async Task<Results<Ok<ProfileResponse>, ProblemHttpResult>> UpdateProfileInfo(
-        ProfileInfoRequest request, HappengoDbContext db, ViewerContext viewerContext, IClock clock, IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken ct)
+        ProfileInfoRequest request, HappengoDbContext db, ViewerContext viewerContext, HttpContext http, IConfiguration configuration, IClock clock, IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken ct)
     {
         if (viewerContext.Viewer.UserId is not Guid userId) return Problems.Unauthorized("Sign in to update the profile.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -149,10 +153,10 @@ internal static class ProfileRoutes
         user.PublicAddress = info.PublicAddress;
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return TypedResults.Ok(await ToProfileAsync(user, clock.GetCurrentInstant(), storage, loggerFactory, ct));
+        return TypedResults.Ok(await ToProfileAsync(user, clock.GetCurrentInstant(), storage, loggerFactory, ct, ImportAdminAccess.IsAdmin(http.User, configuration)));
     }
 
-    private static async Task<ProfileResponse> ToProfileAsync(User user, Instant now, IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken ct)
+    private static async Task<ProfileResponse> ToProfileAsync(User user, Instant now, IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken ct, bool isImportAdmin)
     {
         var badge = ProfileInfo.Badge(user);
         return new(user.Id, user.DisplayName, user.ShareAttendanceWithFriends, user.IsModerator,
@@ -163,6 +167,6 @@ internal static class ProfileRoutes
             Category: badge is null ? null : user.Category,
             WebsiteUrl: badge is null ? null : user.WebsiteUrl,
             Links: ProfileInfo.Links(user),
-            PublicAddress: badge is null ? null : user.PublicAddress);
+            PublicAddress: badge is null ? null : user.PublicAddress, IsImportAdmin: isImportAdmin);
     }
 }

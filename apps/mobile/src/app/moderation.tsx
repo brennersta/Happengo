@@ -176,8 +176,8 @@ export default function ModerationScreen() {
         <View style={styles.heading}><Text style={styles.itemTitle}>{item.title ?? (item.category ? t(`incidents.categories.${item.category}`) : t(`moderation.filter.${item.targetType}`))}</Text>{item.priorityReview ? <Text style={styles.priority}>{t("moderation.priority")}</Text> : null}</View>
         <Text style={styles.meta}>{t(`moderation.filter.${item.targetType}`)} · {t("moderation.reportCount", { count: item.reportCount })}</Text>
         <Text style={styles.meta}>{t("moderation.totalReports", { count: item.totalReportCount })}</Text>
-        <Text style={styles.meta}>{item.subject.displayName ?? t("comments.guest")}{item.subject.isModerator ? ` · ${t("moderation.moderator")}` : ""}</Text>
-        {item.targetType === "user" && <>
+        {item.subject ? <Text style={styles.meta}>{item.subject.displayName ?? t("comments.guest")}{item.subject?.isModerator ? ` · ${t("moderation.moderator")}` : ""}</Text> : null}
+        {item.targetType === "user" && item.subject && <>
           <ProfileAvatar name={item.subject.displayName} url={item.subject.avatarUrl} size={128} />
           <VerificationBadge verification={item.subject.verification} />
           {item.subject.bio && <Text style={styles.description}>{item.subject.bio}</Text>}
@@ -188,9 +188,9 @@ export default function ModerationScreen() {
         {item.commentBody ? <Text style={styles.description}>{item.commentBody}</Text> : null}
         {item.eventTitle ? <Text style={styles.meta}>{t("moderation.onEvent", { title: item.eventTitle })}</Text> : null}
         {item.contextEventTitle ? <Text style={styles.meta}>{t("moderation.reportedFrom", { title: item.contextEventTitle })}</Text> : null}
-        {item.subject.isModerator ? <Text style={styles.meta}>{t("moderation.moderatorRestriction")}</Text> : null}
+        {item.subject?.isModerator ? <Text style={styles.meta}>{t("moderation.moderatorRestriction")}</Text> : null}
         {item.photo ? <>
-          <Text style={styles.meta}>{t("moderation.uploadedBy", { name: item.subject.displayName ?? t("comments.guest") })}</Text>
+          <Text style={styles.meta}>{t("moderation.uploadedBy", { name: item.subject?.displayName ?? t("comments.guest") })}</Text>
           {item.hostDisplayName ? <Text style={styles.meta}>{t("moderation.onEvent", { title: `${item.eventTitle ?? ""} (${item.hostDisplayName})` })}</Text> : null}
           <Pressable accessibilityRole="button" accessibilityLabel={t("photos.open")} onPress={() => setImage(item.photo?.url)}>
             <Image source={{ uri: item.photo.thumbUrl }} style={styles.preview} />
@@ -200,7 +200,7 @@ export default function ModerationScreen() {
           <Pressable accessibilityRole="button" accessibilityLabel={t("photos.open")} onPress={() => setImage(photo.url)}>
             <Image source={{ uri: photo.thumbUrl }} style={styles.preview} />
           </Pressable>
-          {!item.subject.isModerator ? <>
+          {!item.subject?.isModerator ? <>
             <TextInput accessibilityLabel={t("moderation.reason")} style={styles.input}
               value={reasons[photo.id] ?? ""} maxLength={500}
               onChangeText={(value) => setReasons((current) => ({ ...current, [photo.id]: value }))} />
@@ -217,7 +217,8 @@ export default function ModerationScreen() {
           : item.resolved ? <Text style={styles.resolved}>{t("moderation.resolved")}</Text> : null}
         {availableActions(item).map((kind) => {
           const target = kind === "suspend" ? "user" : item.targetType;
-          const id = kind === "suspend" ? item.subject.userId : item.targetId;
+          const id = kind === "suspend" ? item.subject?.userId : item.targetId;
+          if (!id) return null;
           const context = kind === "suspend" ? `${item.targetType}:${item.targetId}:` : "";
           const key = `${context}${target}:${id}:${kind}`;
           const reason = reasons[key]?.trim();
@@ -267,14 +268,14 @@ export default function ModerationScreen() {
   </KeyboardAvoidingView></MapPopup>;
 }
 
-function availableActions(item: { resolved: boolean; hiddenSource: string | null; targetType: Target; subject: { isModerator: boolean; isSuspended: boolean } }): ActionKind[] {
+function availableActions(item: { resolved: boolean; hiddenSource: string | null; targetType: Target; subject: { isModerator: boolean; isSuspended: boolean } | null }): ActionKind[] {
   if (item.resolved) return item.hiddenSource ? ["dismiss"] : [];
-  if (item.subject.isModerator) return ["dismiss"];
+  if (item.subject?.isModerator) return ["dismiss"];
   const actions: ActionKind[] = ["dismiss"];
   if (item.targetType === "incident") actions.push("close");
   if (item.targetType === "photo") actions.push("remove");
   if (item.targetType === "event" || item.targetType === "comment") actions.push("hide");
-  if (!item.subject.isModerator && !item.subject.isSuspended) actions.push("suspend");
+  if (item.subject && !item.subject.isModerator && !item.subject.isSuspended) actions.push("suspend");
   return actions;
 }
 

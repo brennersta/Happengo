@@ -1,0 +1,180 @@
+using System.Net;
+using Happengo.Api.Admin;
+using Happengo.Api.Events;
+using Happengo.Api.Events.Imports;
+using Happengo.Api.Identity.Profile;
+using Happengo.Api.Tests.Support;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
+using NodaTime;
+
+namespace Happengo.Api.Tests.Events;
+
+public sealed class EventImportTests(ApiFactory factory) : IntegrationTest
+{
+    [Fact]
+    public async Task Admin_capability_is_separate_from_moderation()
+    {
+        await factory.ResetAsync();
+        using var host = AdminHost();
+        using var client = host.CreateClient();
+        var id = Guid.NewGuid();
+        foreach (var request in new[]
+        {
+            ApiJson.Get("/v1/admin/imports"),
+            ApiJson.Post("/v1/admin/imports", new[] { Valid() }),
+            ApiJson.Post($"/v1/admin/imports/{id}/publish", new { }),
+            ApiJson.Post($"/v1/admin/imports/{id}/reject", new { }),
+        })
+        {
+            using (request)
+            using (var response = await client.SendAsync(request))
+                Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(ApiJson.Get("/v1/admin/imports", "moderator"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(ApiJson.Post("/v1/admin/imports", new[] { Valid() }, "moderator"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(ApiJson.Post($"/v1/admin/imports/{id}/publish", new { }, "moderator"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.SendAsync(ApiJson.Post($"/v1/admin/imports/{id}/reject", new { }, "moderator"))).StatusCode);
+        var moderator = await (await client.SendAsync(ApiJson.Get("/v1/me", "moderator"))).Content.Read<ProfileResponse>();
+        Assert.True(moderator!.IsModerator);
+        Assert.False(moderator.IsImportAdmin);
+        var admin = await (await client.SendAsync(ApiJson.Get("/v1/me", "importer"))).Content.Read<ProfileResponse>();
+        Assert.True(admin!.IsImportAdmin);
+        Assert.False(admin.IsModerator);
+    }
+
+    [Fact]
+    public async Task Import_validates_each_row_and_deduplicates_before_publication()
+    {
+        await factory.ResetAsync();
+        using var host = AdminHost();
+        using var client = host.CreateClient();
+        var valid = Valid();
+        var batch = new object[]
+        {
+            valid,
+            valid with { Title = "A different title" },
+            valid with { Title = "  Concerto   ao VIVO ", SourceUrl = "https://example.org/duplicate", Longitude = TestData.InsideLng + 0.0002 },
+            valid with { SourceUrl = "https://example.org/separate", Longitude = TestData.InsideLng + 0.02 },
+            valid with { SourceName = null },
+            valid with { SourceUrl = "http://example.org/event" },
+            valid with { Longitude = 181 },
+            valid with { Latitude = null },
+            valid with { EndAt = valid.StartAt },
+            valid with { StartAt = valid.StartAt!.Value.AddDays(121), EndAt = valid.EndAt!.Value.AddDays(121) },
+            valid with { Title = new string('a', 201) },
+            valid with { Description = new string('a', 4001) },
+            valid with { Tags = [] },
+            valid with { Tags = [(EventTag)900] },
+            valid with { OrganiserName = "person@example.org" },
+            new { valid.Title, organiserEmail = "person@example.org" },
+        };
+        var report = await Import(client, batch);
+        Assert.Equal(new[] { 0, 3 }, report.Created.Select(item => item.Index));
+        Assert.Equal(new[] { 1, 2 }, report.Skipped.Select(item => item.Index));
+        Assert.Contains("Source URL", report.Skipped[0].Reason);
+        Assert.Contains("100 meters", report.Skipped[1].Reason);
+        Assert.Equal(Enumerable.Range(4, batch.Length - 4), report.Invalid.Select(item => item.Index));
+        Assert.All(report.Invalid, item => Assert.False(string.IsNullOrWhiteSpace(item.Reason)));
+        var retry = await Import(client, new[] { valid with { SourceUrl = "https://example.org/new-id" } });
+        Assert.Empty(retry.Created);
+        Assert.Single(retry.Skipped);
+
+        using var tooMany = await client.SendAsync(ApiJson.Post("/v1/admin/imports", Enumerable.Repeat(valid, 101).ToArray(), "importer"));
+        Assert.Equal(HttpStatusCode.BadRequest, tooMany.StatusCode);
+    }
+
+    [Fact]
+    public async Task Publication_controls_public_access_and_counts_without_assigning_a_host()
+    {
+        await factory.ResetAsync();
+        using var host = AdminHost();
+        using var client = host.CreateClient();
+        var report = await Import(client, new[] { Valid(), Valid("https://example.org/other") with { Title = "Outra atividade" } });
+        var published = report.Created[0].Id!.Value;
+        var rejected = report.Created[1].Id!.Value;
+        Assert.Empty(await Map());
+        Assert.Equal(0, await CountedEvents());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(ApiJson.Get($"/v1/events/{published}"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(ApiJson.Post($"/v1/events/{published}/views",
+            new { kind = "preview", viewerKey = Guid.NewGuid() }))).StatusCode);
+        using var pending = await client.SendAsync(ApiJson.Get("/v1/admin/imports?state=pending", "importer"));
+        Assert.Equal(2, (await pending.Content.Read<ImportedEventReview[]>())!.Length);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await client.SendAsync(ApiJson.Post($"/v1/admin/imports/{published}/publish", new { }, "importer"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.SendAsync(ApiJson.Post($"/v1/admin/imports/{rejected}/reject", new { }, "importer"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.SendAsync(ApiJson.Post($"/v1/admin/imports/{rejected}/publish", new { }, "importer"))).StatusCode);
+        Assert.Equal(published, Assert.Single(await Map()).Id);
+        Assert.Equal(1, await CountedEvents());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(ApiJson.Get($"/v1/events/{rejected}"))).StatusCode);
+        using var response = await client.SendAsync(ApiJson.Get($"/v1/events/{published}", "importer"));
+        var item = (await response.Content.Read<EventResponse>())!;
+        Assert.True(item.Imported);
+        Assert.Null(item.HostUserId);
+        Assert.Null(item.HostDisplayName);
+        Assert.False(item.IsOwner);
+        Assert.Equal("Portal cultural", item.SourceName);
+        Assert.Equal(item.SourceUrl, item.ExternalUrl);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(ApiJson.Post($"/v1/events/{published}/attendance",
+            new { }, "reader"))).StatusCode);
+        using var filed = await client.SendAsync(ApiJson.Post("/v1/reports",
+            new { targetType = "event", targetId = published, reason = "spam_scam" }, "reader"));
+        Assert.Equal(HttpStatusCode.Created, filed.StatusCode);
+        Assert.Equal(4, await factory.WithDb(db => db.ModerationActions.CountAsync(row =>
+            row.Action == "import_event" || row.Action == "publish_import" || row.Action == "reject_import")));
+        factory.Clock.Set(Instant.FromDateTimeOffset(item.EndAt));
+        Assert.Empty(await Map());
+
+        async Task<EventResponse[]> Map()
+        {
+            using var map = await client.SendAsync(ApiJson.Get($"/v1/events?bbox={TestData.Bbox}"));
+            return (await map.Content.Read<EventMapResponse>())!.Items.ToArray();
+        }
+
+        async Task<int> CountedEvents()
+        {
+            using var stats = await client.SendAsync(ApiJson.Get("/v1/admin/stats", "moderator"));
+            return (await stats.Content.Read<AdminStatsResponse>())!.Events.Total;
+        }
+    }
+
+    [Fact]
+    public async Task Database_defaults_preserve_regular_events()
+    {
+        await factory.ResetAsync();
+        using var host = AdminHost();
+        using var client = host.CreateClient();
+        var valid = Valid();
+        using var response = await client.SendAsync(ApiJson.Post("/v1/events", new
+        {
+            valid.Title, valid.StartAt, valid.EndAt, valid.TimeZoneId, valid.Address,
+            valid.Longitude, valid.Latitude, valid.Tags, visibility = "public", approvalMode = "open",
+        }, "owner"));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var id = (await response.Content.Read<EventResponse>())!.Id;
+        await factory.WithDb(async db =>
+        {
+            var stored = await db.Events.SingleAsync(item => item.Id == id);
+            Assert.False(stored.Imported);
+            Assert.Equal("published", stored.PublishState);
+            Assert.NotNull(stored.OwnerId);
+        });
+    }
+
+    private Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> AdminHost() =>
+        factory.WithWebHostBuilder(builder => builder.UseSetting("Admin:ImportUserIds:0", "importer")
+            .UseSetting("Moderation:ModeratorUserIds:0", "moderator"));
+
+    private static async Task<EventImportReport> Import(HttpClient client, object batch)
+    {
+        using var response = await client.SendAsync(ApiJson.Post("/v1/admin/imports", batch, "importer"));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.Read<EventImportReport>())!;
+    }
+
+    private static ImportEventRequest Valid(string source = "https://example.org/concert") => new(
+        "Concerto ao vivo", "Programação cultural.", (TestData.Now + Duration.FromHours(1)).ToDateTimeOffset(),
+        (TestData.Now + Duration.FromHours(2)).ToDateTimeOffset(), "America/Sao_Paulo", "Centro cultural",
+        TestData.InsideLng, TestData.InsideLat, [EventTag.Music], "Portal cultural", source, "CC BY 4.0", "Centro cultural");
+}

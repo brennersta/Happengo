@@ -1,4 +1,22 @@
 {
+  "eventImport": {
+    "imported": "Imported event",
+    "title": "Event imports",
+    "json": "Paste an array of up to 100 events (JSON)",
+    "add": "Import for review",
+    "result": "Import result",
+    "created": "Created",
+    "skipped": "Skipped",
+    "invalid": "Invalid",
+    "pending": "Awaiting review",
+    "empty": "No imports awaiting review.",
+    "importError": "Check the JSON and try again.",
+    "requestError": "Could not update imports. Try again.",
+    "denied": "Only import administrators can access this page.",
+    "source": "Source: {name}",
+    "publish": "Publish",
+    "reject": "Reject"
+  },
   "contact": {
     "link": "Contact",
     "title": "Contact Happengo",

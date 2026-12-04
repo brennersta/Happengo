@@ -88,7 +88,7 @@ export default function EventDetailScreen() {
   const suspension = useSuspension();
   const attendanceQuery = useQuery({
     queryKey: ["event-attendance", id, shareToken],
-    enabled: Boolean(event && !event.isOwner && (signedIn || isDemo)),
+    enabled: Boolean(event && !event.imported && !event.isOwner && (signedIn || isDemo)),
     queryFn: async () => {
       const { data, error, response } = await fetchClient.GET("/v1/events/{eventId}/attendance/me", {
         params: { path: { eventId: id }, query: { shareToken } },
@@ -300,6 +300,11 @@ export default function EventDetailScreen() {
             </View>
             <View testID="event-detail-chips" style={styles.chips}>
               {live && sheet ? <Text style={styles.live}>{t("discover.happeningNow")}</Text> : null}
+              {event.imported ? (
+                <View style={styles.chip}>
+                  <Text style={styles.chipText}>{t("eventImport.imported")}</Text>
+                </View>
+              ) : null}
               {event.tags.map((tag) => (
                 <View key={tag} testID="event-detail-tag" style={styles.chip}>
                   <Text style={styles.chipText}>{t(`tags.${tag}`)}</Text>
@@ -320,7 +325,10 @@ export default function EventDetailScreen() {
               </View>
             ) : null}
             {event.description ? <Text style={styles.description}>{event.description}</Text> : null}
-            <EventExternalLink externalUrl={event.externalUrl} />
+            <EventExternalLink externalUrl={event.externalUrl}
+              label={event.imported && event.sourceName ? t("eventImport.source", { name: event.sourceName }) : undefined} />
+            {event.imported && event.organiserName ? <Text style={styles.meta}>{event.organiserName}</Text> : null}
+            {event.imported && event.sourceLicense ? <Text style={styles.meta}>{event.sourceLicense}</Text> : null}
             <View testID="event-detail-facts" style={styles.facts}>
               {detailFacts(event).map((fact) => {
                 if (fact === "when") {
@@ -403,7 +411,7 @@ export default function EventDetailScreen() {
                   </View>
                 )) : <Text style={styles.meta}>{t("eventDetail.noRequests")}</Text>}
               </View>
-            ) : event.cancelledAt ? null : (signedIn || isDemo) ? (
+            ) : event.cancelledAt || event.imported ? null : (signedIn || isDemo) ? (
               <View style={styles.attendance}>
                 {attendanceQuery.isLoading ? <ActivityIndicator /> : null}
                 {attendanceQuery.isError || attendanceMutation.isError || interestMutation.isError ? <Text accessibilityRole="alert" style={styles.error}>{t(problemMessageKey(attendanceMutation.error?.message ?? interestMutation.error?.message, "eventDetail.actionError"))}</Text> : null}
@@ -437,9 +445,9 @@ export default function EventDetailScreen() {
               <InlineSignIn message={t("auth.joinAndComment")} queryKeys={[["event", id], ["event-attendance", id], ["event-attendance-requests", id], ["event-comments", id]]} />
             )}
             {event.isOwner ? null : <ReportAction hideWhenSignedOut targetType="event" targetId={event.id} shareToken={shareToken} signedIn={signedIn || isDemo} />}
-            <EventComments key={event.id} eventId={event.id} shareToken={shareToken}
+            {!event.imported ? <EventComments key={event.id} eventId={event.id} shareToken={shareToken}
               signedIn={signedIn || isDemo} participating={event.isOwner || attendanceQuery.data?.status === "attending"}
-              cancelled={Boolean(event.cancelledAt)} enabled={event.commentsEnabled !== false} isHost={event.isOwner} suspended={Boolean(suspension)} />
+              cancelled={Boolean(event.cancelledAt)} enabled={event.commentsEnabled !== false} isHost={event.isOwner} suspended={Boolean(suspension)} /> : null}
           </View>
         </ScrollView>
       )}

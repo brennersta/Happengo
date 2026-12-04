@@ -12,7 +12,7 @@ export function bboxForBounds(bounds: MapBounds): string {
   return [minLng, minLat, maxLng, maxLat].map((value) => Number(value.toFixed(6))).join(",");
 }
 
-export function formatEventTime(event: MapEvent, locale?: string): string {
+export function formatEventTime(event: Pick<MapEvent, "startAt" | "endAt">, locale?: string): string {
   const start = new Date(event.startAt);
   const end = new Date(event.endAt);
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(start);

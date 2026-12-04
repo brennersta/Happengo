@@ -42,7 +42,7 @@ internal static class CommentRoutes
         var context = await EventAccess.FindReadableAsync(db, eventId, viewer, clock.GetCurrentInstant(), shareToken, ct);
         if (context is null) return Problems.NotFoundEvent();
 
-        if (!context.CommentsEnabled && viewer.UserId != context.OwnerId) return TypedResults.Ok(new CommentPage([], null));
+        if (!context.CommentsEnabled && (context.OwnerId == null || viewer.UserId != context.OwnerId)) return TypedResults.Ok(new CommentPage([], null));
 
         var size = limit ?? 20;
         if (size is < 1 or > 50) return Problems.InvalidComment("The page size must be from 1 to 50.");
@@ -132,7 +132,7 @@ internal static class CommentRoutes
         return TypedResults.NoContent();
     }
 
-    private static CommentResponse Map(Comment row, ProfileIdentity? author, Guid? viewerId, Guid ownerId) =>
+    private static CommentResponse Map(Comment row, ProfileIdentity? author, Guid? viewerId, Guid? ownerId) =>
         new(row.Id, row.EventId, row.AuthorUserId, author?.DisplayName, author?.AvatarUrl, row.Body,
             row.CreatedAt.ToDateTimeOffset(), row.Phase, viewerId == row.AuthorUserId || viewerId == ownerId,
             viewerId == row.AuthorUserId && row.HiddenAt is not null

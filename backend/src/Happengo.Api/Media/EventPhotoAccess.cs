@@ -11,7 +11,7 @@ namespace Happengo.Api.Media;
 public sealed record EventPhotoResponse(Guid Id, string Url, string ThumbUrl, int? Width, int? Height,
     ModerationState ModerationState, Guid UploadedByUserId, string? UploadedByDisplayName, bool CanDelete, DateTimeOffset UploadedAt, string? UploaderAvatarUrl = null);
 
-public sealed record PhotoEventContext(Guid EventId, Guid OwnerId, bool PhotosEnabled);
+public sealed record PhotoEventContext(Guid EventId, Guid? OwnerId, bool PhotosEnabled);
 public sealed record EventGallery(IReadOnlyList<EventPhotoResponse> Photos, int VisibleCount, int TotalCount);
 
 public sealed record PhotoStats(int WithPhotos, int Total, int Hidden, int ByAttendees);
@@ -40,13 +40,13 @@ public static class EventPhotoAccess
         IReadOnlyList<PhotoEventContext> events, Guid? viewerId, Instant now, bool firstOnly, IEventPhotoStorage storage,
         ILogger logger, CancellationToken ct, bool moderator = false)
     {
-        var visibleEvents = events.Where(item => moderator || item.PhotosEnabled || item.OwnerId == viewerId)
+        var visibleEvents = events.Where(item => moderator || item.PhotosEnabled || (viewerId != null && item.OwnerId == viewerId))
             .ToDictionary(item => item.EventId);
         if (visibleEvents.Count == 0) return new Dictionary<Guid, EventGallery>();
 
         var ids = visibleEvents.Keys.ToArray();
         var suspended = UserDirectory.SuspendedUserIds(db, now);
-        var privilegedEvents = visibleEvents.Values.Where(item => moderator || item.OwnerId == viewerId)
+        var privilegedEvents = visibleEvents.Values.Where(item => moderator || (viewerId != null && item.OwnerId == viewerId))
             .Select(item => item.EventId).ToArray();
         var photos = db.EventPhotos.AsNoTracking().Where(row => ids.Contains(row.EventId));
         var candidates = photos.Select(row => new
@@ -115,7 +115,7 @@ public static class EventPhotoAccess
     }
 
     public static async Task<bool> IsVisibleUploaderAsync(HappengoDbContext db, Guid eventId, Guid uploader, Guid viewer,
-        Guid owner, bool enabled, Instant now, CancellationToken ct)
+        Guid? owner, bool enabled, Instant now, CancellationToken ct)
     {
         if (!enabled && owner != viewer) return false;
         var suspended = UserDirectory.SuspendedUserIds(db, now);
@@ -147,7 +147,7 @@ public static class EventPhotoAccess
     }
 
     internal static async Task<EventPhotoResponse?> SignAsync(EventPhoto photo, bool suspended, string? name, Guid? viewer,
-        Guid owner, Instant now, IEventPhotoStorage storage, ILogger logger, CancellationToken ct, string? uploaderAvatarUrl = null)
+        Guid? owner, Instant now, IEventPhotoStorage storage, ILogger logger, CancellationToken ct, string? uploaderAvatarUrl = null)
     {
         try
         {
@@ -161,7 +161,7 @@ public static class EventPhotoAccess
                 _ => suspended ? ModerationState.Hidden : ModerationState.None,
             };
             return new EventPhotoResponse(photo.Id, full.AbsoluteUri, thumb.AbsoluteUri, photo.Width, photo.Height, state,
-                photo.UploadedBy, name, viewer == owner || viewer == photo.UploadedBy, photo.CreatedAt.ToDateTimeOffset(), uploaderAvatarUrl);
+                photo.UploadedBy, name, (viewer != null && viewer == owner) || viewer == photo.UploadedBy, photo.CreatedAt.ToDateTimeOffset(), uploaderAvatarUrl);
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !ct.IsCancellationRequested)
         {

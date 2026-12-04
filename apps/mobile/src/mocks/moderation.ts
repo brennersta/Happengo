@@ -56,12 +56,12 @@ export function demoModerationAction(id: string, action: string, reason: string 
   if (!storedAction) return null;
   const at = new Date().toISOString();
   if (action === "suspend") {
-    if (row.subject.isModerator || row.subject.isSuspended) return null;
+    if (!row.subject || row.subject.isModerator || row.subject.isSuspended) return null;
     row.subject.isSuspended = true;
     row.subject.suspendedUntil = until ?? null;
     suspended.set(id, { userId: id, displayName: row.subject.displayName, suspendedAt: at, suspendedUntil: until ?? null, reason });
   } else if (action === "unsuspend") {
-    if (!suspended.delete(id)) return null;
+    if (!row.subject || !suspended.delete(id)) return null;
     row.subject.isSuspended = false;
     row.subject.suspendedUntil = null;
     return { targetType: row.targetType, targetId: id, action: storedAction, reason, at };

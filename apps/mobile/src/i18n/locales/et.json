@@ -1,4 +1,22 @@
 {
+  "eventImport": {
+    "imported": "Imporditud sündmus",
+    "title": "Ürituste import",
+    "json": "Kleebi kuni 100 ürituse JSON-loend",
+    "add": "Impordi ülevaatamiseks",
+    "result": "Importimise tulemus",
+    "created": "Lisatud",
+    "skipped": "Vahele jäetud",
+    "invalid": "Vigased",
+    "pending": "Ootavad ülevaatust",
+    "empty": "Ükski import ei oota ülevaatust.",
+    "importError": "Kontrolli JSON-faili ja proovi uuesti.",
+    "requestError": "Importide uuendamine ebaõnnestus. Proovi uuesti.",
+    "denied": "Seda lehte saavad avada ainult importimise administraatorid.",
+    "source": "Allikas: {name}",
+    "publish": "Avalda",
+    "reject": "Lükka tagasi"
+  },
   "contact": {
     "link": "Kontakt",
     "title": "Võta Happengoga ühendust",

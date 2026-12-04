@@ -1,0 +1,33 @@
+# Importing events
+
+In Profile, open **Event imports** and paste a JSON array containing 1–100 events. Each result references the zero-based row index in the file. Open each pending event to check its details before publishing or rejecting it. A moderator needs separate import access. Configure authorized Auth0 subject IDs with `Admin__ImportUserIds__0`, `Admin__ImportUserIds__1`, and so on.
+
+```json
+[
+  {
+    "title": "Concerto na praça",
+    "description": "Apresentação musical aberta ao público.",
+    "startAt": "2026-12-19T18:30:00-03:00",
+    "endAt": "2026-12-19T20:30:00-03:00",
+    "timeZoneId": "America/Sao_Paulo",
+    "address": "Praça da Matriz, Santa Luzia, MG",
+    "longitude": -43.850,
+    "latitude": -19.769,
+    "tags": ["Music"],
+    "sourceName": "Agenda cultural",
+    "sourceUrl": "https://example.org/programacao/concerto",
+    "sourceLicense": "CC BY 4.0",
+    "organiserName": "Centro Cultural"
+  }
+]
+```
+
+Replace the example date, coordinates and link with verified values. Use ISO 8601 timestamps with an offset and an IANA time zone. The start must be at most 120 days ahead and the end must follow the start. Use longitude between −180 and 180 and latitude between −90 and 90. Use Happengo's existing tags in order, with the primary tag first. Regular event title and description limits apply. Source and optional public organiser names are capped at 160 characters, and the optional license at 240.
+
+## Attribution checklist
+
+- Use open data or verify that the source terms permit reuse.
+- Name the source and link directly to the original public HTTPS listing.
+- Include license information when applicable.
+- Leave out photos, contact details and all other personal data.
+- Verify the dates, place and map point before publishing.

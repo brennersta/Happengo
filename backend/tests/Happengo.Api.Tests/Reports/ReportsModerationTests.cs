@@ -192,7 +192,7 @@ public sealed class ReportsModerationTests(ApiFactory factory) : IntegrationTest
         Assert.Equal(HttpStatusCode.Created, report.StatusCode);
         using var queue = await client.SendAsync(ApiJson.Get("/v1/moderation/queue?type=comment", "moderator-reader"));
         var reportItem = Assert.Single((await queue.Content.Read<ModerationQueueResponse>())!.Items);
-        Assert.True(reportItem.Subject.IsModerator);
+        Assert.True(reportItem.Subject!.IsModerator);
     }
 
     [Fact]
@@ -255,8 +255,8 @@ public sealed class ReportsModerationTests(ApiFactory factory) : IntegrationTest
         using var queue = await client.SendAsync(ApiJson.Get("/v1/moderation/queue?type=user", "moderator"));
         var row = Assert.Single((await queue.Content.Read<ModerationQueueResponse>())!.Items);
         Assert.True(row.PriorityReview);
-        Assert.True(row.Subject.IsModerator);
-        Assert.False(row.Subject.IsSuspended);
+        Assert.True(row.Subject!.IsModerator);
+        Assert.False(row.Subject!.IsSuspended);
         Assert.Equal(item.Id, row.ContextEventId);
 
         using var suspend = await client.SendAsync(ApiJson.Post($"/v1/moderation/users/{moderator}/suspend",

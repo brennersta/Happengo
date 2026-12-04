@@ -1061,6 +1061,27 @@ async function captureEventDetails(browser, event) {
   const authServer = await serveE2eExport(appRoot, authPort, false);
   try {
     await assertPhotoFreeEventDetails(browser, authBase, event);
+    const importContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    try {
+      await importContext.addInitScript(() => {
+        localStorage.setItem("happengo.locale", "pt-BR");
+        localStorage.setItem("happengo.discover-tour", "seen");
+      });
+      const sourceUrl = "https://example.org/programacao";
+      await mockDetailRequests(importContext, authBase, {
+        ...event, imported: true, visibility: "public", sourceName: "Portal cultural", sourceUrl,
+        externalUrl: sourceUrl, hostUserId: null, hostDisplayName: null, hostVerified: false,
+        commentsEnabled: false, photosEnabled: false, photos: [], photoCount: 0,
+      }, { noCoverPhoto: true });
+      const page = await importContext.newPage();
+      prepare(page);
+      await page.goto(`${authBase}${liveEventPath}`, { waitUntil: "domcontentloaded", timeout: 120_000 });
+      const source = page.getByRole("link", { name: /Fonte: Portal cultural/ });
+      await source.waitFor({ timeout: 45_000 });
+      assert(await source.getAttribute("href") === sourceUrl, "Imported event did not link back to its source.");
+    } finally {
+      await importContext.close();
+    }
     for (const [width, height, colorScheme] of [
       [1440, 900, "light"], [1440, 900, "dark"], [1024, 768, "dark"], [390, 844, "light"], [390, 844, "dark"],
     ]) {
@@ -1217,7 +1238,7 @@ async function mockDetailRequests(context, appUrl, event, { noCoverPhoto = false
     });
     // A best-effort analytics failure must not open the sign-in prompt.
     if (path === `/v1${liveEventPath}/views` && method === "POST") return respond({}, 401);
-    if (path === `/v1${liveEventPath}`) return respond({}, 404);
+    if (path === `/v1${liveEventPath}`) return event.imported ? respond(event) : respond({}, 404);
     const queryToken = url.searchParams.get("shareToken") === unlistedToken;
     if (path === `/v1${liveEventPath}/comments` && method === "GET" && queryToken) return respond({ items: comments, nextCursor: null });
     if (await request.headerValue("authorization") !== "Bearer fixture-access") return respond({}, 401);

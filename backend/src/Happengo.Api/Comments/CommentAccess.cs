@@ -27,7 +27,7 @@ public static class CommentAccess
             .Select(row => new { row.EventId, row.AuthorUserId }).SingleOrDefaultAsync(ct);
         if (target is null) return null;
         var context = await EventAccess.FindReadableAsync(db, target.EventId, viewer, now, shareToken, ct);
-        return context is not null && (context.CommentsEnabled || context.OwnerId == viewer.UserId)
+        return context is not null && (context.CommentsEnabled || (context.OwnerId != null && context.OwnerId == viewer.UserId))
             ? target.AuthorUserId
             : null;
     }
