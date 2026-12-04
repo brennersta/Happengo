@@ -839,6 +839,15 @@ async function captureTour(browser, options) {
           await assertTourCard(page, options);
           await shot(page, "tour-320-step-5.png");
           await page.setViewportSize({ width: options.width, height: options.height });
+          await bubble.getByRole("button", { name: "Voltar", exact: true }).click();
+          await bubble.getByRole("heading", { name: "Veja uma prévia do evento!", exact: true }).waitFor();
+          await bubble.getByRole("button", { name: options.next, exact: true }).click();
+          await details.getByTestId("tour-detail-waves").waitFor();
+          await page.waitForFunction(() => {
+            const cover = document.querySelector('[data-testid="tour-detail-cover"]')?.getBoundingClientRect();
+            const ring = document.querySelector('[data-testid="tour-spotlight"]')?.getBoundingClientRect();
+            return cover?.height === 100 && ring && ring.left <= cover.left && ring.right >= cover.right;
+          });
         }
       }
       if (step === 6) {
