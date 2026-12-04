@@ -15,7 +15,7 @@ export function usePopupSheet() {
   return mapPopupPlacement(width) === "sheet";
 }
 
-export function MapPopup({ children, onClose, dialog, reserveTabSpace = true }: { children: ReactNode; onClose?: () => void; dialog?: MapPopupDialog; reserveTabSpace?: boolean }) {
+export function MapPopup({ children, onClose, dialog, reserveTabSpace = true, fitContent = false }: { children: ReactNode; onClose?: () => void; dialog?: MapPopupDialog; reserveTabSpace?: boolean; fitContent?: boolean }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -78,7 +78,7 @@ export function MapPopup({ children, onClose, dialog, reserveTabSpace = true }: 
         style={[
           styles.card,
           sheet ? styles.sheet : placement === "dialog" && dialog ? [styles.dialog, { width: mapPopupDialogWidths[dialog] }, tourDialog ? styles.tourDialog : detailDialog ? { maxHeight: dialogHeight } : { height: dialogHeight }] : styles.panel,
-          placement !== "dialog" && { bottom: safeEdge(clearance, bottom, "bottom") },
+          placement !== "dialog" && (fitContent ? { maxHeight: dialogHeight } : { bottom: safeEdge(clearance, bottom, "bottom") }),
           { transform: [{ translateY: drag }] },
         ]}
         {...webData("popupPlacement", placement)} {...(Platform.OS === "web" ? { tabIndex: -1 as const } : {})}
@@ -94,7 +94,7 @@ export function MapPopup({ children, onClose, dialog, reserveTabSpace = true }: 
             <Ionicons name="close" size={22} color={theme.ink} />
           </Pressable>
         </View>}
-        <View style={tourDialog ? undefined : [styles.body, detailDialog && styles.detailBody]}>{children}</View>
+        <View style={tourDialog ? undefined : [styles.body, (detailDialog || fitContent) && styles.detailBody]}>{children}</View>
       </View>
     </View>
   );

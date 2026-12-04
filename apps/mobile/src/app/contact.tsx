@@ -14,7 +14,7 @@ export default function ContactScreen() {
   const router = useRouter();
   const theme = useTheme();
   if (!active) return null;
-  return <MapPopup dialog="detail" reserveTabSpace={false}>
+  return <MapPopup dialog="detail" reserveTabSpace={false} fitContent>
     {Platform.OS === "web" && <Head><title>{t("contact.title")}</title>
       <meta name="description" content={t("contact.description")} /></Head>}
     <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 16, width: "100%", maxWidth: 720, alignSelf: "center" }}>
