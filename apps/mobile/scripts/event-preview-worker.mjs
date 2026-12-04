@@ -6,7 +6,7 @@ const eventPath = /^\/events\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/?$/
 export const previewCrawlerAgents = Object.freeze([
   "WhatsApp", "facebookexternalhit", "Facebot", "Twitterbot", "TelegramBot",
   "Slackbot", "LinkedInBot", "Discordbot", "Googlebot", "bingbot", "Applebot",
-  "SkypeUriPreview", "Pinterest", "redditbot", "Signal", "LinkPresentation",
+  "SkypeUriPreview", "Pinterest", "Pinterestbot", "redditbot", "Signal", "LinkPresentation",
 ]);
 
 const crawlerPattern = new RegExp(
