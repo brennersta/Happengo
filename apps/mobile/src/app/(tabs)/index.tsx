@@ -1,9 +1,10 @@
+import { tourEntrance } from "@/tour/tourEntrance";
 import { useReduceMotion } from "@/theme/useReduceMotion";
 import { discoverEmptyState } from "@/incidents/discoverEmptyState";
 import { useEventView } from "@/events/useEventView";
 import { VerificationBadge } from "@/profiles/ProfileIdentity";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ActivityIndicator, Animated, Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, Animated, Image, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery } from "@tanstack/react-query";
@@ -27,7 +28,7 @@ import { MapPopup } from "@/navigation/MapPopup";
 import { mapPopupPanelWidth } from "@/navigation/mapPopupLayout";
 import { TALLINN } from "@/map/config";
 import { EVENT_TAGS } from "@/map/markerStyle";
-import type { MapBounds, MapCamera, MapFocus, MapMarker, MapPoint } from "@/map/types";
+import type { LngLat, MapBounds, MapCamera, MapFocus, MapMarker, MapPoint } from "@/map/types";
 import type { SavedMapView } from "@/map/mapView";
 import { mergeDiscoverItems, type DiscoverKind, type Incident } from "@/incidents/discoverItems";
 import { initialMapView } from "@/map/mapView";
@@ -195,6 +196,7 @@ export default function DiscoverScreen() {
   } else if (!tourActive && tourData) {
     setTourData(null);
   }
+  const [welcomePin, setWelcomePin] = useState<{ coordinate: LngLat; entranceAt: number } | null>(null);
   const tourEvent = tourData?.nearest;
   const tourEvents = tourData?.events ?? [];
   const events = tourActive ? tourEvents : realEvents;
@@ -235,15 +237,16 @@ export default function DiscoverScreen() {
     })),
   ] : tourEvents;
   const mapEvents = tourActive ? tourMapEvents : mapQuery.data?.items ?? [];
-  const markers: MapMarker[] = mapEvents.map((event) => ({
+  const markers: MapMarker[] = (tourStep === "welcome" && !welcomePin ? [] : mapEvents).map((event) => ({
     id: event.id,
     title: markerLesson && event.id === tourEvent?.id ? t("tour.previewEventName") : event.title,
-    coordinate: { longitude: event.longitude, latitude: event.latitude },
+    coordinate: tourStep === "welcome" && welcomePin ? welcomePin.coordinate : { longitude: event.longitude, latitude: event.latitude },
     mainTag: event.tags[0] ?? null,
     tagLabel: event.tags[0] ? t(`tags.${event.tags[0]}`) : null,
     happeningNow: isHappeningNow(event.startAt, event.endAt, new Date(now)),
     tourPulse: tourStep === "finish" || tourStep === "pins",
-    tourMarker: markerLesson,
+    tourMarker: markerLesson || tourStep === "welcome",
+    tourEntranceAt: tourStep === "welcome" ? welcomePin?.entranceAt : undefined,
     tourHighlight: markerLesson && event.id === tourEvent?.id,
     verifiedLabel: event.hostVerification ? t("publicProfile.verified", { label: event.hostVerification.label }) : undefined,
   }));
@@ -297,6 +300,50 @@ export default function DiscoverScreen() {
     if (!view) return;
     return () => discoverMapStore.set({ focus: { ...view.center, ...saved?.orientation, zoom: view.zoom, duration: 0, key: Date.now() } });
   }, [tourActive, initialView]);
+
+  useEffect(() => {
+    if (tourStep !== "welcome") return;
+    const saved = lastView.current ?? initialView;
+    if (!saved) return;
+    const { center, zoom } = saved;
+    const framing = { ...center, ...lastView.current?.orientation, zoom };
+    const focusWelcome = (targetZoom: number, duration: number) => {
+      discoverMapStore.set({ focus: { ...framing, zoom: targetZoom, duration, key: Date.now() } });
+    };
+    let active = true;
+    let cameraMoving = false;
+    let zoomTimer: ReturnType<typeof setTimeout> | undefined;
+    let pinTimer: ReturnType<typeof setTimeout> | undefined;
+    function enter(reduced: boolean) {
+      if (!active) return;
+      if (reduced) {
+        focusWelcome(zoom, 0);
+        setWelcomePin({ coordinate: center, entranceAt: 0 });
+        return;
+      }
+      cameraMoving = true;
+      focusWelcome(Math.max(0, zoom - tourEntrance.zoomOffset), 0);
+      zoomTimer = setTimeout(() => {
+        focusWelcome(zoom, tourEntrance.zoomDuration);
+        pinTimer = setTimeout(() => {
+          cameraMoving = false;
+          setWelcomePin({ coordinate: center, entranceAt: Date.now() });
+        }, tourEntrance.zoomDuration + 32);
+      }, tourEntrance.settle);
+    }
+    if (Platform.OS === "web") {
+      enter(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    } else {
+      void AccessibilityInfo.isReduceMotionEnabled().then(enter, () => enter(true));
+    }
+    return () => {
+      active = false;
+      clearTimeout(zoomTimer);
+      clearTimeout(pinTimer);
+      if (cameraMoving) focusWelcome(zoom, 0);
+      setWelcomePin(null);
+    };
+  }, [initialView, tourStep]);
 
   useEffect(() => {
     if (tourStep !== "gesture" || reduceMotion) return;

@@ -1,3 +1,4 @@
+import { tourEntrance } from "@/tour/tourEntrance";
 import { tourPreviewColors } from "@/tour/tourPreviewColors";
 import type { Map as MapLibreMap, Marker as MapLibreMarker } from "maplibre-gl";
 import type { HappengoMapProps, MapMarker } from "./types";
@@ -21,6 +22,7 @@ export function createWebMarker(
   const element = documentRef.createElement("button");
   element.type = "button";
   if (item.tourMarker) element.setAttribute("data-tour-marker", "true");
+  if (item.tourEntranceAt != null) element.setAttribute("data-tour-entrance", "true");
   if (item.tourHighlight) element.setAttribute("data-tour-highlight", "true");
   const tag = item.tagLabel || item.mainTag;
   element.setAttribute("aria-label", `${item.title}${tag ? `, ${tag}` : ""}${item.happeningNow ? ", happening now" : ""}${item.verifiedLabel ? `, ${item.verifiedLabel}` : ""}`);
@@ -56,7 +58,26 @@ export function createWebMarker(
   element.append(wrapper);
 
   const auraColor = item.tourMarker ? pinColor : item.tourPulse ? EVENT_MARKER_COLOR : LIVE_AURA_COLOR;
-  if (item.tourHighlight && item.tourPulse && !reduceMotion) {
+  if (item.tourEntranceAt != null) {
+    const elapsed = Math.max(0, Date.now() - item.tourEntranceAt);
+    const { pinDuration, rippleDuration } = tourEntrance;
+    if (item.tourEntranceAt && !reduceMotion && elapsed < pinDuration + rippleDuration) {
+      if (elapsed < pinDuration) {
+        wrapper.style.transformOrigin = "center bottom";
+        wrapper.animate([
+          { transform: "scale(.78)", opacity: 0 },
+          { transform: "scale(1)", opacity: 1 },
+        ], { duration: pinDuration, delay: -elapsed, easing: "ease-out" });
+      }
+      aura.style.border = `2px solid ${pinColor}`;
+      aura.style.boxSizing = "border-box";
+      aura.style.opacity = "0";
+      aura.animate([
+        { transform: "scale(1)", opacity: 0.42 },
+        { transform: "scale(1.75)", opacity: 0 },
+      ], { duration: rippleDuration, delay: pinDuration - elapsed, easing: "ease-out" });
+    }
+  } else if (item.tourHighlight && item.tourPulse && !reduceMotion) {
     wrapper.style.transformOrigin = "center bottom";
     wrapper.animate([
       { transform: "scale(1)", offset: 0 },

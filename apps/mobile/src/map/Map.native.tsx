@@ -1,7 +1,8 @@
+import { tourEntrance } from "@/tour/tourEntrance";
 import { tourPreviewColors } from "@/tour/tourPreviewColors";
 import { createMapPressGate } from "./mapPressGate";
 import { Camera, Map as NativeMap, Marker, type CameraRef, type MapRef } from "@maplibre/maplibre-react-native";
-import { AccessibilityInfo, Animated, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { HappengoMapProps, MapMarker } from "./types";
@@ -223,7 +224,7 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
 function PointMarker({ marker, longitude, latitude, onPress }: { marker: MapMarker; longitude: number; latitude: number; onPress: () => void }) {
   return (
     <Marker key={marker.id} id={marker.id} lngLat={[longitude, latitude]} anchor="bottom" onPress={onPress}>
-              <NativeMarker title={marker.title} mainTag={marker.mainTag} tagLabel={marker.tagLabel} happeningNow={marker.happeningNow} tourMarker={marker.tourMarker} tourPulse={marker.tourPulse} tourHighlight={marker.tourHighlight} kind={marker.kind} verifiedLabel={marker.verifiedLabel} />
+              <NativeMarker title={marker.title} mainTag={marker.mainTag} tagLabel={marker.tagLabel} happeningNow={marker.happeningNow} tourMarker={marker.tourMarker} tourPulse={marker.tourPulse} tourEntranceAt={marker.tourEntranceAt} tourHighlight={marker.tourHighlight} kind={marker.kind} verifiedLabel={marker.verifiedLabel} />
     </Marker>
   );
 }
@@ -239,7 +240,7 @@ const styles = StyleSheet.create({
   clusterText: { fontSize: 14, fontWeight: "800" },
 });
 
-function NativeMarker({ title, mainTag, tagLabel, happeningNow, tourMarker, tourPulse, tourHighlight, kind, verifiedLabel }: { title: string; mainTag?: string | null; tagLabel?: string | null; happeningNow?: boolean; tourMarker?: boolean; tourPulse?: boolean; tourHighlight?: boolean; kind?: "event" | "incident"; verifiedLabel?: string }) {
+function NativeMarker({ title, mainTag, tagLabel, happeningNow, tourMarker, tourPulse, tourEntranceAt, tourHighlight, kind, verifiedLabel }: { title: string; mainTag?: string | null; tagLabel?: string | null; happeningNow?: boolean; tourMarker?: boolean; tourPulse?: boolean; tourEntranceAt?: number; tourHighlight?: boolean; kind?: "event" | "incident"; verifiedLabel?: string }) {
   const [progress] = useState(() => new Animated.Value(0));
   const [reduceMotion, setReduceMotion] = useState(false);
   useEffect(() => {
@@ -248,6 +249,34 @@ function NativeMarker({ title, mainTag, tagLabel, happeningNow, tourMarker, tour
     const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduceMotion);
     return () => { mounted = false; subscription.remove(); };
   }, []);
+  const entrance = tourEntranceAt != null;
+  const { pinDuration, rippleDuration } = tourEntrance;
+  const entranceDuration = pinDuration + rippleDuration;
+  const revealEnd = pinDuration / entranceDuration;
+  const [entranceProgress] = useState(() => new Animated.Value(
+    tourEntranceAt ? Math.min(1, Math.max(0, (Date.now() - tourEntranceAt) / entranceDuration)) : 1,
+  ));
+  useEffect(() => {
+    if (!entrance) return;
+    if (!tourEntranceAt || reduceMotion) {
+      entranceProgress.setValue(1);
+      return;
+    }
+    const elapsed = Math.min(entranceDuration, Math.max(0, Date.now() - tourEntranceAt));
+    entranceProgress.setValue(elapsed / entranceDuration);
+    if (elapsed === entranceDuration) return;
+    const animation = Animated.timing(entranceProgress, {
+      toValue: 1, duration: entranceDuration - elapsed, easing: Easing.linear, useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [entrance, entranceDuration, entranceProgress, reduceMotion, tourEntranceAt]);
+  const entrancePinScale = entranceProgress.interpolate({ inputRange: [0, revealEnd, 1], outputRange: [0.78, 1, 1] });
+  const entrancePinOpacity = entranceProgress.interpolate({ inputRange: [0, revealEnd, 1], outputRange: [0, 1, 1] });
+  const entranceRingScale = entranceProgress.interpolate({ inputRange: [0, revealEnd, 1], outputRange: [1, 1, 1.75] });
+  const entranceRingOpacity = entranceProgress.interpolate({
+    inputRange: [0, revealEnd, revealEnd + 0.04, 1], outputRange: [0, 0, 0.42, 0],
+  });
   const aura = liveAuraMode(happeningNow || (tourPulse && !reduceMotion), reduceMotion);
   useEffect(() => {
     if (aura !== "pulse") { progress.stopAnimation(); progress.setValue(0); return; }
@@ -268,10 +297,17 @@ function NativeMarker({ title, mainTag, tagLabel, happeningNow, tourMarker, tour
   const pinScale = progress.interpolate({ inputRange: [0, 0.55, 1], outputRange: [1, 1.14, 1] });
   return (
     <View accessible accessibilityLabel={`${title}${tagLabel || mainTag ? `, ${tagLabel || mainTag}` : ""}${happeningNow ? ", happening now" : ""}${verifiedLabel ? `, ${verifiedLabel}` : ""}`} style={styles.markerContainer}>
-      {aura !== "none" ? <Animated.View style={[styles.aura, tourPulse && { backgroundColor: tourMarker ? tourPreviewColors.coral : EVENT_MARKER_COLOR }, aura === "static" ? styles.staticAura : { transform: [{ scale }], opacity }]} /> : null}
+      {entrance && Boolean(tourEntranceAt) && !reduceMotion ? (
+        <Animated.View style={[styles.aura, {
+          backgroundColor: "transparent", borderWidth: 2, borderColor: tourPreviewColors.coral,
+          opacity: entranceRingOpacity, transform: [{ scale: entranceRingScale }],
+        }]} />
+      ) : null}
+      {!entrance && aura !== "none" ? <Animated.View style={[styles.aura, tourPulse && { backgroundColor: tourMarker ? tourPreviewColors.coral : EVENT_MARKER_COLOR }, aura === "static" ? styles.staticAura : { transform: [{ scale }], opacity }]} /> : null}
       <Animated.View style={[styles.marker, {
         backgroundColor: tourMarker ? tourPreviewColors.coral : kind === "incident" ? INCIDENT_MARKER_COLOR : EVENT_MARKER_COLOR,
-        transform: [{ rotate: "45deg" }, { scale: tourHighlight && !reduceMotion ? pinScale : 1 }],
+        transform: [{ rotate: "45deg" }, { scale: entrance ? entrancePinScale : tourHighlight && !reduceMotion ? pinScale : 1 }],
+        ...(entrance ? { opacity: entrancePinOpacity } : {}),
       }]}>
         <View style={styles.markerDot} />
       </Animated.View>
