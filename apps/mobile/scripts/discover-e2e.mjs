@@ -1343,7 +1343,6 @@ async function assertDesktopSearch(page, width, minimum, maximum = 520) {
 }
 
 async function run() {
-
   const browser = await launchBrowser();
   const page = await browser.newPage();
   await page.addInitScript(() => {

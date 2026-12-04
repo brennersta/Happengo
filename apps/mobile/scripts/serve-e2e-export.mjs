@@ -29,6 +29,7 @@ export async function serveE2eExport(appRoot, port, demo) {
     CI: "1",
     NODE_ENV: "production",
     EXPO_NO_TELEMETRY: "1",
+    EXPO_BASE_URL: "",
     EXPO_PUBLIC_API_URL: "http://localhost:5080",
     EXPO_PUBLIC_DEMO_MODE: String(demo),
     EXPO_PUBLIC_API_MOCK: "false",
