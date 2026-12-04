@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import worker, { eventPreviewTags, isPreviewCrawler, previewCrawlerAgents } from "./event-preview-worker.mjs";
+import { webSecurityHeaders } from "./web-security-headers.mjs";
 
 const url = new URL("https://happengo.app/events/01000000-0000-4000-8000-000000000001");
 const event = {
@@ -78,10 +79,23 @@ test("normal shell preserves caching while crawlers cache only public metadata",
   assert.equal(browser.headers.get("Cache-Control"), "public, max-age=900");
   assert.equal(browser.headers.get("ETag"), '"shell"');
   assert.match(browser.headers.get("Vary"), /User-Agent/i);
-  assert.match(browser.headers.get("Content-Security-Policy-Report-Only"), /frame-ancestors 'none'/);
+  const policy = browser.headers.get("Content-Security-Policy-Report-Only");
+  assert.equal(policy, webSecurityHeaders()["Content-Security-Policy-Report-Only"]);
+  assert.equal(browser.headers.get("Content-Security-Policy"), null);
+  const directives = Object.fromEntries(policy.split("; ").map((directive) => {
+    const [name, ...sources] = directive.split(" ");
+    return [name, sources];
+  }));
+  assert.deepEqual(directives["frame-ancestors"], ["'none'"]);
+  assert.ok(directives["connect-src"].includes("blob:"));
+  assert.deepEqual(directives["child-src"], ["blob:"]);
+  assert.deepEqual(directives["worker-src"], ["'self'", "blob:"]);
+  assert.ok(directives["img-src"].includes("blob:") && directives["img-src"].includes("data:"));
+  assert.ok(!directives["script-src"].includes("'unsafe-eval'"));
   assert.equal(calls, 0);
 
   const first = await load("WhatsApp");
+  assert.equal(first.headers.get("Content-Security-Policy-Report-Only"), policy);
   assert.match(await first.text(), /Football &quot;&lt;today&gt;&quot;/);
   await Promise.all(writes);
   const cached = await load("TelegramBot", new URL(`${url}/?utm_source=chat`));
