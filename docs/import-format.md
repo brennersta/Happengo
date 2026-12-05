@@ -1,6 +1,6 @@
 # Importing events
 
-In Profile, open **Event imports** and paste a JSON array containing 1–100 events. Each result references the zero-based row index in the file. Open each pending event to check its details before publishing or rejecting it. A moderator needs separate import access. Set the GitHub Actions secret `IMPORT_USER_IDS` to a JSON array of authorized Auth0 subject IDs, then run **Deploy Azure API**. See the [Azure setup guide](operations/azure-setup.md#2-configure-github-and-auth0).
+In Profile, open **Event imports**. Select **Choose JSON file** to load a `.json` file, or paste a JSON array directly. One batch can contain 1–100 events. Select **Import for review** to submit the batch. Each result references the zero-based row index in the file. Open each pending event to check its details before publishing or rejecting it. A moderator needs separate import access. Set the GitHub Actions secret `IMPORT_USER_IDS` to a JSON array of authorized Auth0 subject IDs, then run **Deploy Azure API**. See the [Azure setup guide](operations/azure-setup.md#2-configure-github-and-auth0).
 
 ## Uploading as a service
 

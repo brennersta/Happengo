@@ -1,6 +1,9 @@
 {
   "eventImport": {
     "title": "Ürituste import",
+    "chooseFile": "Vali JSON-fail",
+    "fileLoaded": "Fail laaditud: {name}",
+    "fileError": "Vali korrektne .json-fail, mis sisaldab 1–100 sündmust.",
     "json": "Kleebi kuni 100 ürituse JSON-loend",
     "add": "Impordi ülevaatamiseks",
     "result": "Importimise tulemus",

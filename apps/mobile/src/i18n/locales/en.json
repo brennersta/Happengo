@@ -1,6 +1,9 @@
 {
   "eventImport": {
     "title": "Event imports",
+    "chooseFile": "Choose JSON file",
+    "fileLoaded": "Loaded: {name}",
+    "fileError": "Choose a valid .json file with an array of 1–100 events.",
     "json": "Paste an array of up to 100 events (JSON)",
     "add": "Import for review",
     "result": "Import result",
