@@ -1,3 +1,4 @@
+import { samePlacePages } from "@/map/samePlacePaging";
 import { tourEntrance } from "@/tour/tourEntrance";
 import { useReduceMotion } from "@/theme/useReduceMotion";
 import { discoverEmptyState } from "@/incidents/discoverEmptyState";
@@ -170,12 +171,17 @@ export default function DiscoverScreen() {
     queryFn: () => loadEvents(emptyDiscoverFilters),
     enabled: !tourActive,
     staleTime: 15_000,
+    placeholderData: selectedMarkerId ? (previous) => previous : undefined,
   });
   const filteredQuery = useQuery({
     queryKey: ["discover-events", bbox, timeZoneId, applied.tags.join(","), applied.happeningNow, applied.when],
     enabled: filtered && !tourActive,
     queryFn: () => loadEvents(applied),
     staleTime: 15_000,
+    placeholderData: selectedMarkerId ? (previous, query) => {
+      const current = [timeZoneId, applied.tags.join(","), applied.happeningNow, applied.when];
+      return current.every((value, index) => query?.queryKey[index + 2] === value) ? previous : undefined;
+    } : undefined,
   });
   const popularQuery = useQuery({
     queryKey: ["discover-events", bbox, timeZoneId, applied.tags.join(","), applied.happeningNow, applied.when, "popular"],
@@ -403,6 +409,9 @@ export default function DiscoverScreen() {
     holdOpen: holdChrome,
     msSinceMoveEnd,
   });
+  const panPreview = useCallback((y: number) => {
+    setFocus({ panBy: { x: 0, y }, duration: 200, key: Date.now() });
+  }, []);
   const clearSelectedMarker = useCallback(() => {
     setSelectedMarkerId(null);
     setPreviewEventId(null);
@@ -682,7 +691,7 @@ export default function DiscoverScreen() {
             {initialView ? null : <View style={styles.mapLoading}><ActivityIndicator /></View>}
             {tour?.previewOpen && pinPoint ? <TourMarkerPreview pin={pinPoint} mapSize={mapSize}
               topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={locateControlBottom + insets.bottom} /> : null}
-            {!tour && selectedItem && selectedMarkerPosition ? <MapMarkerPreview item={selectedItem} placeEvents={selectedPlace?.events} onSelectEvent={setPreviewEventId} now={now} onExpired={() => void activeQuery.refetch()} position={selectedMarkerPosition} mapSize={mapSize} topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={8 + insets.bottom} onClose={clearSelectedMarker} onOpen={() => {
+            {!tour && selectedItem && selectedMarkerPosition ? <MapMarkerPreview key={selectedMarkerId} item={selectedItem} placeEvents={selectedPlace && samePlacePages(selectedPlace.events, selectedPlace.first)} onPan={panPreview} onSelectEvent={setPreviewEventId} now={now} onExpired={() => void activeQuery.refetch()} position={selectedMarkerPosition} mapSize={mapSize} topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={8 + insets.bottom} onClose={clearSelectedMarker} onOpen={() => {
               clearSelectedMarker();
               if (selectedItem.kind === "incident") router.push({ pathname: "/incidents/[id]" as never, params: { id: selectedItem.value.id } });
               else router.push({ pathname: "/events/[id]", params: { id: selectedItem.value.id } });

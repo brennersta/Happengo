@@ -151,6 +151,10 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset = null, large
     const map = mapRef.current;
     if (!map || !mapReady || !focus) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if ("panBy" in focus) {
+      map.panBy([-focus.panBy.x, -focus.panBy.y], { duration: reduce ? 0 : focus.duration ?? 200 });
+      return;
+    }
     map.easeTo({
       center: [focus.longitude, focus.latitude],
       zoom: focus.zoom ?? Math.max(map.getZoom(), 14),

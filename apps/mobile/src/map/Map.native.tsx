@@ -70,8 +70,16 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
   useEffect(() => {
     if (!focus) return;
     let cancelled = false;
-    void AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
+    void AccessibilityInfo.isReduceMotionEnabled().then(async (reduce) => {
       if (cancelled) return;
+      if ("panBy" in focus) {
+        const map = mapRef.current;
+        if (!map) return;
+        const center = await map.project(await map.getCenter());
+        const target = await map.unproject([center[0] - focus.panBy.x, center[1] - focus.panBy.y]);
+        if (!cancelled) cameraRef.current?.easeTo({ center: target, duration: reduce ? 0 : focus.duration ?? 200 });
+        return;
+      }
       cameraRef.current?.easeTo({
         center: [focus.longitude, focus.latitude],
         zoom: focus.zoom ?? 14,
@@ -79,7 +87,7 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
         pitch: focus.pitch,
         duration: reduce ? 0 : focus.duration ?? 600,
       });
-    });
+    }).catch(() => {});
     return () => { cancelled = true; };
   }, [focus]);
   return (
@@ -99,6 +107,13 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
         if (event.nativeEvent.userInteraction) onUserMove?.(true);
       }}
       onDidFinishLoadingMap={() => markReady()}
+      onRegionIsChanging={() => {
+        const selected = markers.find((marker) => marker.id === selectedMarkerId);
+        if (!selected) return;
+        const coordinate = spread?.pins.find((pin) => pin.markerId === selected.id) ?? selected.coordinate;
+        void mapRef.current?.project([coordinate.longitude, coordinate.latitude]).then(([x, y]) =>
+          onMarkerPositionChange?.({ x, y })).catch(() => {});
+      }}
       onRegionDidChange={(event) => {
         markReady();
         const nativeEvent = event.nativeEvent;

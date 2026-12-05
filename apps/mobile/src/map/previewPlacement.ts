@@ -20,3 +20,28 @@ export function previewPlacement(
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), Math.max(min, max));
 }
+
+const arrowHalfSize = 7;
+const arrowReach = arrowHalfSize * Math.SQRT2;
+
+export function livePreviewPlacement(
+  pin: MapPoint, map: { width: number; height: number }, height: number, topInset: number, bottomInset: number,
+) {
+  const box = previewPlacement(pin, map, height, topInset, bottomInset);
+  const bottomEdge = map.height - bottomInset;
+  const above = pin.y - height - arrowReach;
+  const below = pin.y + arrowReach;
+  const fitsAbove = above >= topInset - 0.75 && pin.y - arrowReach <= bottomEdge;
+  const fitsBelow = below >= topInset && below + height <= bottomEdge;
+  const targetY = topInset + height + arrowReach;
+  const fits = height > 0 && height <= box.maxHeight;
+  const panY = fits && !fitsAbove && !fitsBelow && targetY < map.height ? targetY - pin.y : 0;
+  const showArrow = fits && (fitsAbove || fitsBelow);
+  const top = fitsAbove ? Math.max(topInset, above) : fitsBelow ? below : box.top;
+  return {
+    top, left: box.left, width: box.width, maxHeight: box.maxHeight,
+    arrowLeft: box.arrowLeft,
+    arrowTop: (fitsAbove ? top + height : top) - arrowHalfSize,
+    showArrow, arrowAboveCard: fitsBelow && !fitsAbove, panY,
+  };
+}

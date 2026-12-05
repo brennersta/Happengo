@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { VerificationBadge } from "@/profiles/ProfileIdentity";
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { useEffect, useRef, useState, type ComponentRef, type ComponentProps } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
 import type { DiscoverItem } from "@/incidents/discoverItems";
@@ -15,14 +15,17 @@ import { EventCoverImage } from "@/events/EventCoverImage";
 import { EventFactRow } from "@/events/EventFactRow";
 import { EventWaves } from "@/events/EventWaves";
 import { CoverPlaceholder, GradientButton } from "@/theme/ui";
-import { previewPlacement } from "./previewPlacement";
+import { livePreviewPlacement } from "./previewPlacement";
+import { samePlaceDotWindow } from "./samePlacePaging";
+import { useReduceMotion } from "@/theme/useReduceMotion";
 import type { MapPoint } from "./types";
 import { useAnchorRef, useTourAnchor } from "@/tour/tourAnchors";
 
-export function MapMarkerPreview({ item, placeEvents, onSelectEvent, now, position, mapSize, topInset, bottomInset, onClose, onOpen, onExpired, animateEntry = false, exampleLabel }: {
+export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now, position, mapSize, topInset, bottomInset, onClose, onOpen, onExpired, animateEntry = false, exampleLabel }: {
   item: DiscoverItem;
   placeEvents?: readonly MapEvent[];
   onSelectEvent?: (id: string) => void;
+  onPan: (y: number) => void;
   now: number;
   position: MapPoint;
   mapSize: { width: number; height: number };
@@ -45,7 +48,12 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, now, positi
     animation.start();
     return () => animation.stop();
   }, [animateEntry, entry]);
-  const [cardHeight, setCardHeight] = useState(0);
+  const [contentHeight, setContentHeight] = useState(0);
+  const reduceMotion = useReduceMotion();
+  const lastPan = useRef("");
+  const pageAnimation = useRef<Animated.CompositeAnimation | null>(null);
+  useEffect(() => () => pageAnimation.current?.stop(), []);
+  const [slide] = useState(() => new Animated.Value(0));
   const cardRef = useAnchorRef();
   useTourAnchor("preview", cardRef);
   const router = useRouter();
@@ -53,19 +61,85 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, now, positi
   const title = isEvent ? item.value.title : t(`incidents.categories.${item.value.category}`);
   const live = isEvent && isHappeningNow(item.value.startAt, item.value.endAt, new Date(now));
   const address = displayAddress(item.value.address);
-  const { arrowLeft, arrowTop, ...placement } = previewPlacement(position, mapSize, cardHeight, topInset, bottomInset);
+  const pages = isEvent && placeEvents && placeEvents.length > 1 ? placeEvents : null;
+  const page = pages && isEvent ? pages.findIndex((event) => event.id === item.value.id) : -1;
+  const next = pages?.[page + 1];
+  const usableHeight = Math.max(1, mapSize.height - topInset - bottomInset);
+  // A grouped preview reserves room for the cover, two lines of description, and one next-event row.
+  const height = pages ? Math.min(484, usableHeight) : contentHeight;
+  const { arrowLeft, arrowTop, arrowAboveCard, showArrow, panY, ...placement } =
+    livePreviewPlacement(position, mapSize, height, topInset, bottomInset);
+  const layoutKey = `${height}:${mapSize.width}:${mapSize.height}:${topInset}:${bottomInset}`;
+  useEffect(() => {
+    if (Math.abs(panY) < 1 || lastPan.current === layoutKey) return;
+    lastPan.current = layoutKey;
+    onPan(panY);
+  }, [layoutKey, onPan, panY]);
+  const canScroll = pages ? contentHeight > height + 1 : true;
+
+  function selectPage(index: number) {
+    const target = pages?.[index];
+    if (!target || index === page || !onSelectEvent) return;
+    onSelectEvent(target.id);
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    pageAnimation.current?.stop();
+    slide.setValue(reduceMotion ? 0 : index > page ? 32 : -32);
+    if (!reduceMotion) {
+      pageAnimation.current = Animated.timing(slide, { toValue: 0, duration: 180, useNativeDriver: Platform.OS !== "web" });
+      pageAnimation.current.start();
+    }
+  }
+
+  const touchStart = useRef<MapPoint | null>(null);
+  function trackTouch({ nativeEvent }: Parameters<NonNullable<ComponentProps<typeof View>["onTouchStart"]>>[0]) {
+    const touch = nativeEvent.touches.length === 1 ? nativeEvent.touches[0] : undefined;
+    touchStart.current = touch ? { x: touch.pageX, y: touch.pageY } : null;
+  }
+
+  function touchMovement({ nativeEvent }: Parameters<NonNullable<ComponentProps<typeof View>["onTouchEnd"]>>[0]) {
+    const start = touchStart.current;
+    touchStart.current = null;
+    const touch = nativeEvent.changedTouches[0];
+    return start && touch ? { x: touch.pageX - start.x, y: touch.pageY - start.y } : null;
+  }
+
+  const swipe: Pick<ComponentProps<typeof View>, "onTouchStart" | "onTouchEnd" | "onTouchCancel"> = {
+    onTouchStart: trackTouch,
+    onTouchEnd: (event) => {
+      const movement = touchMovement(event);
+      if (movement && Math.abs(movement.y) >= 38 && Math.abs(movement.y) > Math.abs(movement.x))
+        selectPage(page + (movement.y < 0 ? 1 : -1));
+    },
+    onTouchCancel: () => { touchStart.current = null; },
+  };
+  const keyboard: Pick<ComponentProps<typeof View>, "tabIndex" | "onKeyDown"> = pages && Platform.OS === "web" ? {
+    tabIndex: 0 as const,
+    onKeyDown: (event) => {
+      const { key } = event.nativeEvent;
+      if (key !== "ArrowDown" && key !== "ArrowUp") return;
+      event.preventDefault();
+      event.stopPropagation();
+      selectPage(page + (key === "ArrowDown" ? 1 : -1));
+    },
+  } : {};
 
   return (
     <View pointerEvents="box-none" style={styles.layer}>
-      <View pointerEvents="none" style={[styles.arrow, !isEvent && styles.incidentArrow, { left: arrowLeft, top: arrowTop }]} />
+      {showArrow ? <View pointerEvents="none" testID="map-preview-pointer" style={[
+        styles.arrow, !isEvent && styles.incidentArrow, arrowAboveCard && styles.arrowAbove,
+        { left: arrowLeft, top: arrowTop },
+      ]} /> : null}
       <View ref={cardRef} collapsable={false} testID="tour-preview" pointerEvents="auto"
-        {...(Platform.OS === "web" ? { dataSet: { discoverChrome: "true" } } : {})} onLayout={(event) => {
-        const nextHeight = event.nativeEvent.layout.height;
-        setCardHeight((current) => current === nextHeight ? current : nextHeight);
-      }} style={[styles.card, !isEvent && styles.incidentCard, placement]}>
-        <Animated.View style={{ flexShrink: 1, transform: [{ translateY: entry }] }}>
-        <ScrollView ref={scrollRef} style={styles.scroll} contentContainerStyle={styles.content}>
-          {isEvent ? <View testID="event-preview-cover" style={styles.cover}><EventCoverImage uri={item.value.coverPhotoUrl} onExpired={onExpired} placeholder={
+        {...(Platform.OS === "web" ? { dataSet: { discoverChrome: "true" } } : {})} {...keyboard}
+        style={[styles.card, !isEvent && styles.incidentCard, placement, pages && { height }]}>
+        <Animated.View {...(pages && !canScroll ? swipe : {})}
+          style={[pages ? styles.pageContent : styles.singleContent, pages && !canScroll && styles.swipeSurface,
+            { transform: [{ translateY: pages ? slide : entry }] }]}>
+        <ScrollView ref={scrollRef} style={[styles.scroll, pages && styles.pageScroll]} scrollEnabled={canScroll}
+          onContentSizeChange={(_, measuredHeight) => setContentHeight(Math.ceil(measuredHeight) + 2)}
+          contentContainerStyle={[styles.content, pages && styles.pagedContent]}>
+          {isEvent ? <View testID="event-preview-cover" {...(pages && canScroll ? swipe : {})}
+            style={[styles.cover, pages && styles.pagedCover, pages && styles.swipeSurface]}><EventCoverImage uri={item.value.coverPhotoUrl} onExpired={onExpired} placeholder={
             <View style={StyleSheet.absoluteFill}>
               <CoverPlaceholder tag={item.value.tags[0]} />
               <EventWaves testID="event-preview-waves" />
@@ -75,7 +149,7 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, now, positi
             {item.value.photoCount > 1 ? <Text style={styles.morePhotos}>+{item.value.photoCount - 1}</Text> : null}
           </View> : null}
           <View style={styles.header}>
-            <Text numberOfLines={exampleLabel ? 2 : 1} style={[styles.title, !isEvent && styles.incidentTitle]}>{title}</Text>
+            <Text testID="map-preview-title" numberOfLines={exampleLabel ? 2 : 1} style={[styles.title, !isEvent && styles.incidentTitle]}>{title}</Text>
             {live ? <Text style={styles.live}>{t("discover.now")}</Text> : null}
             <Pressable accessibilityRole="button" accessibilityLabel={t("discover.closePreview")} onPress={onClose} style={styles.close}>
               <Ionicons name="close" size={18} color={theme.ink} />
@@ -96,23 +170,10 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, now, positi
               <EventFactRow icon="calendar-outline" label={t("eventDetail.when")} value={formatEventTime(item.value, t("localeCode"))} />
               {address ? <EventFactRow icon="location-outline" label={t("eventDetail.where")} value={address} /> : null}
               <EventFactRow icon="people-outline" label={t("eventDetail.attendees")} value={attendanceCountsMessage(t, item.value)} />
-              {placeEvents && placeEvents.length > 1 && onSelectEvent ? (
+              {next ? (
                 <View style={styles.placeList} testID="same-place-events">
                   <Text accessibilityRole="header" style={styles.placeHeading}>{t("discover.samePlaceTitle")}</Text>
-                  {placeEvents.filter((event) => event.id !== item.value.id).map((event) => {
-                    const time = formatEventTime(event, t("localeCode"));
-                    const tag = event.tags[0] ? t(`tags.${event.tags[0]}`) : "";
-                    const detail = tag ? `${time} · ${tag}` : time;
-                    return <Pressable key={event.id} accessibilityRole="button"
-                      accessibilityLabel={t("discover.samePlaceRow", { title: event.title, detail })}
-                      style={styles.placeRow} onPress={() => {
-                        onSelectEvent(event.id);
-                        scrollRef.current?.scrollTo({ y: 0, animated: false });
-                      }}>
-                      <Text numberOfLines={1} style={styles.placeHeading}>{event.title}</Text>
-                      <Text style={styles.meta}>{detail}</Text>
-                    </Pressable>;
-                  })}
+                  <NextPlaceEvent event={next} onPress={() => selectPage(page + 1)} />
                 </View>
               ) : null}
             </>
@@ -123,11 +184,43 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, now, positi
               <Text style={styles.meta}>{t("incidents.reportedAgo", { time: relativeTime(item.value.createdAt, i18n.language) })}</Text>
             </>
           )}
-          <GradientButton label={t(isEvent ? "discover.viewEvent" : "incidents.viewIncident")} onPress={onOpen} />
+          <View style={pages ? styles.pageAction : undefined}>
+            <GradientButton label={t(isEvent ? "discover.viewEvent" : "incidents.viewIncident")} onPress={onOpen} />
+          </View>
         </ScrollView>
         </Animated.View>
+        {pages ? <View testID="same-place-dots" pointerEvents="box-none" style={styles.dots}>
+          {samePlaceDotWindow(pages.length, page).map(({ index, small }) => (
+            <Pressable key={pages[index]!.id} accessibilityRole="button"
+              accessibilityLabel={t("discover.samePlaceDot", { title: pages[index]!.title, position: index + 1, total: pages.length })}
+              accessibilityState={{ selected: page === index }} style={styles.dotButton} onPress={() => selectPage(index)}
+              {...(Platform.OS === "web" ? {
+                onTouchStart: trackTouch,
+                onTouchEnd: (event: Parameters<typeof touchMovement>[0]) => {
+                  const movement = touchMovement(event);
+                  if (movement && Math.hypot(movement.x, movement.y) < 12) selectPage(index);
+                },
+              } : {})}>
+              <View style={[styles.dot, small && styles.smallDot, page === index && styles.activeDot]} />
+            </Pressable>
+          ))}
+        </View> : null}
       </View>
     </View>
+  );
+}
+
+function NextPlaceEvent({ event, onPress }: { event: MapEvent; onPress: () => void }) {
+  const { t } = useTranslation();
+  const styles = useThemedStyles(createStyles);
+  const time = formatEventTime(event, t("localeCode"));
+  const detail = event.tags[0] ? `${time} · ${t(`tags.${event.tags[0]}`)}` : time;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={t("discover.samePlaceRow", { title: event.title, detail })}
+      style={styles.placeRow} onPress={onPress}>
+      <Text numberOfLines={1} style={styles.placeHeading}>{event.title}</Text>
+      <Text numberOfLines={1} style={styles.meta}>{detail}</Text>
+    </Pressable>
   );
 }
 
@@ -145,8 +238,21 @@ function createStyles(theme: Palette) {
     layer: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, zIndex: 3 },
     card: { position: "absolute", overflow: "hidden", backgroundColor: theme.surfaceRaised, borderRadius: 16, borderWidth: 1, borderColor: theme.line, ...theme.shadow },
     scroll: { flexGrow: 0, flexShrink: 1 },
+    singleContent: { flexShrink: 1 },
+    pageContent: { flex: 1 },
+    pageScroll: { flexGrow: 1 },
+    pagedContent: { paddingRight: 44, flexGrow: 1 },
+    pageAction: { marginTop: "auto" },
+    pagedCover: { marginRight: -44 },
+    swipeSurface: { touchAction: "none" },
+    dots: { position: "absolute", right: 0, top: 0, bottom: 0, justifyContent: "center" },
+    dotButton: { touchAction: "manipulation", width: 44, height: 36, alignItems: "center", justifyContent: "center" },
+    dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.ink, opacity: 0.3 },
+    smallDot: { width: 5, height: 5 },
+    activeDot: { opacity: 1 },
     content: { padding: 14, gap: 8 },
     arrow: { position: "absolute", width: 14, height: 14, backgroundColor: theme.surfaceRaised, borderRightWidth: 1, borderBottomWidth: 1, borderColor: theme.line, transform: [{ rotate: "45deg" }] },
+    arrowAbove: { transform: [{ rotate: "225deg" }] },
     incidentCard: { backgroundColor: theme.incidentSubtle, borderColor: theme.incidentLine },
     incidentArrow: { backgroundColor: theme.incidentSubtle, borderColor: theme.incidentLine },
     morePhotos: { position: "absolute", bottom: 8, right: 8, backgroundColor: theme.surface, color: theme.ink, fontSize: 14, paddingHorizontal: 6, borderRadius: 7 },
