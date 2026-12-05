@@ -296,7 +296,7 @@ export function DiscoverTour() {
             <View testID="tour-actions" style={styles.actions}>
               {index > 0 && step.id !== "finish" ? <TourButton label={t("tour.back")} onPress={() => go(index - 1)} /> : <View style={styles.actionSlot} />}
               <Pressable accessibilityRole="button" onPress={advance} style={[styles.actionSlot, styles.lessonPrimary]}>
-                <Text style={styles.lessonPrimaryText}>{t(step.id === "finish" ? "tour.explore" : "tour.next")}</Text>
+                <Text numberOfLines={step.id === "finish" ? 1 : undefined} style={styles.lessonPrimaryText}>{t(step.id === "finish" ? "tour.explore" : "tour.next")}</Text>
               </Pressable>
               {step.id !== "finish" ? <TourButton label={t("tour.skip")} onPress={dismiss} /> : <View style={styles.actionSlot} />}
             </View>

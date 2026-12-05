@@ -325,6 +325,7 @@ export default function EventDetailScreen() {
                 ) : null}
               </View>
             ) : null}
+            {event.isOwner ? null : <ReportAction hideWhenSignedOut variant="link" targetType="event" targetId={event.id} shareToken={shareToken} signedIn={signedIn || isDemo} />}
             {event.imported && event.organiserName ? <Text style={styles.meta}>{event.organiserName}</Text> : null}
             {event.description ? <Text style={styles.description}>{event.description}</Text> : null}
             {!event.imported ? <EventExternalLink externalUrl={event.externalUrl} /> : null}
@@ -452,7 +453,6 @@ export default function EventDetailScreen() {
                 </Text>
               ) : null}
             </> : null}
-            {event.isOwner ? null : <ReportAction hideWhenSignedOut targetType="event" targetId={event.id} shareToken={shareToken} signedIn={signedIn || isDemo} />}
             {!event.imported ? <EventComments key={event.id} eventId={event.id} shareToken={shareToken}
               signedIn={signedIn || isDemo} participating={event.isOwner || attendanceQuery.data?.status === "attending"}
               cancelled={Boolean(event.cancelledAt)} enabled={event.commentsEnabled !== false} isHost={event.isOwner} suspended={Boolean(suspension)} /> : null}

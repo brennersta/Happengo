@@ -996,7 +996,9 @@ async function captureTour(browser, options) {
         if (options.width < 768) await target.tap();
         else await target.click();
       } else {
-        await page.getByRole("button", { name: step === 9 ? "Começar a explorar" : options.next }).click();
+        const action = page.getByRole("button", { name: step === 9 ? "Explorar" : options.next, exact: true });
+        if (step === 9) await assertTextFits(action.getByText("Explorar", { exact: true }), action);
+        await action.click();
       }
     }
     assert(new URL(page.url()).pathname === "/", "Finishing the tour should leave the user on Discover.");
@@ -1241,6 +1243,11 @@ async function captureEventDetails(browser, event) {
         const join = card.getByRole("button", { name: "Participar do evento", exact: true });
         await join.waitFor();
         assert(page.url() === eventUrl, "Sign-in lost the unlisted event link.");
+        const reportEvent = card.getByRole("button", { name: "Denunciar", exact: true }).first();
+        assert(await reportEvent.evaluate((button) => {
+          const facts = button.closest('[data-testid="event-detail-card"]')?.querySelector('[data-testid="event-detail-facts"]');
+          return facts && Boolean(button.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING);
+        }), "The event report action should appear near the header before the event facts.");
         const mark = card.getByRole("button", { name: "Tenho interesse", exact: true });
         const unmark = card.getByRole("button", { name: "Remover interesse", exact: true });
         const counts = (number) => card.getByText(
