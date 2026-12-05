@@ -41,6 +41,7 @@ test("signed-out profile opens as a popup over the map", async () => {
   expect(renderer.root.findByProps({ accessibilityRole: "header" }).props.children).toBe("Profile");
   expect(renderer.root.findAll((node) => node.props?.children === "Sign in to create and manage your events.").length).toBeGreaterThan(0);
   const languageButton = renderer.root.findAllByProps({ accessibilityLabel: "Language: English" })[0];
+  if (!languageButton) throw new Error("Missing profile language button");
   expect(languageButton.props.accessibilityState.expanded).toBe(false);
   expect(renderer.root.findAllByProps({ accessibilityRole: "radio" })).toHaveLength(0);
   await act(async () => languageButton.props.onPress());
