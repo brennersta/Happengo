@@ -25,7 +25,11 @@
     "publishAll": "Опубликовать все",
     "publishAllConfirm": "Опубликовать все выбранные события ({count, number})?",
     "publishAllHelp": "Подходящие события станут видны всем на карте. Завершившиеся и уже рассмотренные события будут пропущены.",
-    "publishAllResult": "Опубликовано: {published, number}. Пропущено: {skipped, number}."
+    "publishAllResult": "Опубликовано: {published, number}. Пропущено: {skipped, number}.",
+    "resetPending": "Очистить очередь импорта",
+    "resetPendingConfirm": "Удалить выбранные записи из очереди ({count, number})?",
+    "resetPendingHelp": "Выбранные записи на рассмотрении будут удалены, и их можно будет загрузить повторно. Опубликованные и отклонённые записи сохранятся.",
+    "resetPendingResult": "Удалено: {removed, number}. Пропущено: {skipped, number}."
   },
   "contact": {
     "link": "Контакт",

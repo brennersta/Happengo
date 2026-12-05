@@ -18,6 +18,8 @@ public sealed record ImportEventRequest(string? Title, string? Description, Date
 
 public sealed record PublishEventImportsRequest(Guid[]? Ids);
 public sealed record PublishEventImportsResult(int Published, int Skipped);
+public sealed record ResetEventImportsRequest(Guid[]? Ids);
+public sealed record ResetEventImportsResult(int Removed, int Skipped);
 
 public sealed record ImportEventOutcome(int Index, Guid? Id = null, string? Reason = null);
 
@@ -49,6 +51,9 @@ internal static class EventImportRoutes
             .RequireRateLimiting(RateLimitPolicies.AdminReads).ProducesProblem(400).ProducesProblem(429);
         group.MapPost("/publish-all", PublishAll).WithName("PublishAllEventImports")
             .RequireRateLimiting(RateLimitPolicies.Writes).Produces<PublishEventImportsResult>()
+            .ProducesProblem(400).ProducesProblem(429);
+        group.MapPost("/reset-pending", ResetPending).WithName("ResetPendingEventImports")
+            .RequireRateLimiting(RateLimitPolicies.Writes).Produces<ResetEventImportsResult>()
             .ProducesProblem(400).ProducesProblem(429);
         group.MapPost("/{id:guid}/publish", Publish).WithName("PublishEventImport")
             .RequireRateLimiting(RateLimitPolicies.Writes).Produces(204).ProducesProblem(404).ProducesProblem(409);
@@ -266,6 +271,27 @@ internal static class EventImportRoutes
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return TypedResults.Ok(new PublishEventImportsResult(rows.Count, selected.Length - rows.Count));
+    }
+
+    private static async Task<IResult> ResetPending(ResetEventImportsRequest request, HappengoDbContext db,
+        ViewerContext viewer, IClock clock, CancellationToken ct)
+    {
+        if (viewer.Viewer.UserId is not { } actor) return Problems.Unauthorized("A signed-in administrator is required.");
+        if (request.Ids is not { Length: > 0 } ids) return Problems.InvalidEvent("Select pending event imports to reset.");
+        var selected = ids.Distinct().ToArray();
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT id FROM events WHERE id = ANY({selected}) AND imported ORDER BY id FOR UPDATE", ct);
+        var rows = await db.Events.IgnoreQueryFilters()
+            .Where(item => selected.Contains(item.Id) && item.Imported && item.PublishState == "pending")
+            .ToListAsync(ct);
+        var now = clock.GetCurrentInstant();
+        foreach (var row in rows)
+            ModerationAudit.Record(db, actor, "event", row.Id, "reject_import", "Reset pending import for re-upload", now);
+        db.Events.RemoveRange(rows);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return TypedResults.Ok(new ResetEventImportsResult(rows.Count, selected.Length - rows.Count));
     }
 
     private static Task<IResult> Publish(Guid id, HappengoDbContext db, ViewerContext viewer, IClock clock, CancellationToken ct) =>

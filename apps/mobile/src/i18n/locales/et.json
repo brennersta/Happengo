@@ -25,7 +25,11 @@
     "publishAll": "Avalda kõik",
     "publishAllConfirm": "Kas avaldada kõik valitud impordid ({count, number})?",
     "publishAllHelp": "Sobivad sündmused on kaardil kõigile nähtavad. Lõppenud ja juba üle vaadatud impordid jäetakse vahele.",
-    "publishAllResult": "Avaldatud: {published, number}. Vahele jäetud: {skipped, number}."
+    "publishAllResult": "Avaldatud: {published, number}. Vahele jäetud: {skipped, number}.",
+    "resetPending": "Tühjenda impordijärjekord",
+    "resetPendingConfirm": "Kas eemaldada järjekorrast valitud impordid ({count, number})?",
+    "resetPendingHelp": "Valitud ootel kirjed eemaldatakse, et saaksid need uuesti üles laadida. Avaldatud ja tagasi lükatud kirjed säilivad.",
+    "resetPendingResult": "Eemaldatud: {removed, number}. Vahele jäetud: {skipped, number}."
   },
   "contact": {
     "link": "Kontakt",

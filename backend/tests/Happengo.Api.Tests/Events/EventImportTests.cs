@@ -219,6 +219,46 @@ public sealed class EventImportTests(ApiFactory factory) : IntegrationTest
     }
 
     [Fact]
+    public async Task Reset_pending_allows_reupload_and_preserves_reviewed_and_unselected_imports()
+    {
+        await factory.ResetAsync();
+        using var host = AdminHost();
+        using var client = host.CreateClient();
+        var batch = new[]
+        {
+            Valid(),
+            Valid("https://example.org/published") with { Title = "Published import" },
+            Valid("https://example.org/rejected") with { Title = "Rejected import" },
+            Valid("https://example.org/unselected") with { Title = "Unselected import" },
+        };
+        var report = await Import(client, batch);
+        var ids = report.Created.Select(item => item.Id!.Value).ToArray();
+        using var published = await client.SendAsync(ApiJson.Post($"/v1/admin/imports/{ids[1]}/publish", new { }, "importer"));
+        using var rejected = await client.SendAsync(ApiJson.Post($"/v1/admin/imports/{ids[2]}/reject", new { }, "importer"));
+        Assert.Equal(HttpStatusCode.NoContent, published.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, rejected.StatusCode);
+
+        const string route = "/v1/admin/imports/reset-pending";
+        var request = new ResetEventImportsRequest([ids[0], ids[1], ids[2], ids[0]]);
+        using var denied = await client.SendAsync(ApiJson.Post(route, request, "moderator"));
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        using var reset = await client.SendAsync(ApiJson.Post(route, request, "importer"));
+        Assert.Equal(HttpStatusCode.OK, reset.StatusCode);
+        Assert.Equal(new ResetEventImportsResult(1, 2), await reset.Content.Read<ResetEventImportsResult>());
+        using var retry = await client.SendAsync(ApiJson.Post(route, request, "importer"));
+        Assert.Equal(new ResetEventImportsResult(0, 3), await retry.Content.Read<ResetEventImportsResult>());
+
+        var reuploaded = await Import(client, batch);
+        Assert.Equal(0, Assert.Single(reuploaded.Created).Index);
+        Assert.Equal(3, reuploaded.Skipped.Count);
+        using var pending = await client.SendAsync(ApiJson.Get("/v1/admin/imports?state=pending", "importer"));
+        Assert.Equal(new[] { ids[3], reuploaded.Created[0].Id!.Value }.Order(),
+            (await pending.Content.Read<ImportedEventReview[]>())!.Select(row => row.Id).Order());
+        Assert.Equal(1, await factory.WithDb(db => db.ModerationActions.CountAsync(row =>
+            row.TargetId == ids[0] && row.Reason == "Reset pending import for re-upload")));
+    }
+
+    [Fact]
     public async Task Imported_languages_are_optional_and_filter_discover_after_publication()
     {
         await factory.ResetAsync();
