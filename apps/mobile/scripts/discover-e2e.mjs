@@ -102,6 +102,7 @@ async function assertEstonianFilters(browser) {
     await page.addInitScript(() => localStorage.setItem("happengo.discover-tour", "seen"));
     prepare(page);
     await page.goto(`${base}/profile`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: /^Language:/ }).click();
     await page.getByRole("radio", { name: "Eesti" }).click();
     await page.getByRole("tab", { name: "Avasta", exact: true }).click();
     assert(await page.locator("html").getAttribute("lang") === "et", "The Estonian language was not applied to the page.");
@@ -405,6 +406,8 @@ async function assertSamePlaceEvents(browser) {
     assert(await pin.evaluate((node, original) => node === original, originalPin), "Moving the map replaced a visible pin.");
     const arrow = await pointer.boundingBox();
     const cardBox = await card.boundingBox();
+    const cover = await card.getByTestId("event-preview-cover").boundingBox();
+    assert(cover && Math.abs(cover.height - 64) < 1, "The preview cover should use half its previous height.");
     assert(before && initialPin && before.y > initialPin.y + 2, "The low pin should move down to make room.");
     const markerShape = await pin.locator("[data-marker-pin]").boundingBox();
     assert(markerShape && cardBox.y + cardBox.height < markerShape.y, "The preview should leave the entire pin visible.");
@@ -476,8 +479,13 @@ async function assertSamePlaceEvents(browser) {
     await single.waitFor();
     await page.locator('.maplibregl-marker[aria-label^="Elsewhere event"]').waitFor({ state: "hidden" });
     assert(await single.locator("[data-place-count]").count() === 0, "A single filtered event kept its place badge.");
-    await single.click();
-    await card.waitFor();
+    const titleSearch = page.getByRole("combobox", { name: "Search places or events" });
+    await titleSearch.fill("SAME PLACE");
+    await page.getByRole("button", { name: /^Same place early, Event$/ }).waitFor();
+    assert(await page.getByRole("button", { name: /^Same place later, Event$/ }).count() === 0,
+      "Title search included an event excluded by the language filter.");
+    await page.getByRole("button", { name: /^Same place early, Event$/ }).click();
+    await previewTitle.getByText("Same place early", { exact: true }).waitFor();
     assert(await dots.count() === 0, "A single filtered event kept its page dots.");
   } finally {
     await page.close();
@@ -663,12 +671,15 @@ async function captureCompactDiscover(browser) {
         await page.getByTestId("tour-tabs").waitFor();
       }
       const language = page.getByRole("radiogroup", { name: pt ? "Idioma" : "Language" });
-      await language.waitFor();
+      const languageButton = page.getByRole("button", { name: pt ? /^Idioma:/ : /^Language:/ });
+      await languageButton.waitFor();
       if (width === 320 && !pt) {
+        await languageButton.click();
         await language.getByRole("radio", { name: /Portugu/ }).click();
         await page.getByRole("tab", { name: "Perfil", exact: true }).waitFor();
         await page.reload({ waitUntil: "domcontentloaded" });
         await page.getByRole("tab", { name: "Perfil", exact: true }).waitFor();
+        await page.getByRole("button", { name: /^Idioma:/ }).click();
         await page.getByRole("radiogroup", { name: "Idioma" }).getByRole("radio", { name: /English|Inglês/ }).click();
       }
       if (width !== 360) {
@@ -1655,7 +1666,7 @@ async function assertProfiles(browser) {
 }
 
 async function assertDesktopSearch(page, width, minimum, maximum = 520) {
-  const input = page.getByRole("combobox", { name: "Search for a place" });
+  const input = page.getByRole("combobox", { name: /Search (for a place|places or events)/ });
   const box = await input.boundingBox();
   assert(box && box.width >= minimum - 1 && box.width <= maximum + 1,
     `Search at ${width}px measured ${box?.width}px (expected ${minimum}–${maximum}px).`);
@@ -1700,7 +1711,7 @@ async function run() {
     await assertCompactWelcome(browser);
     await assertEstonianFilters(browser);
 
-    const search = page.getByRole("combobox", { name: "Search for a place" });
+    const search = page.getByRole("combobox", { name: /Search (for a place|places or events)/ });
     await search.click();
     await search.fill("Kadriorg");
     assert((await search.inputValue()) === "Kadriorg", "The Discover search field did not accept text.");
@@ -1728,7 +1739,7 @@ async function run() {
       await assertDesktopSearch(page, width, minimum);
       await page.getByTestId("tour-list").click();
       await assertDesktopSearch(page, width, width === 1024 ? 240 : 280);
-      await page.getByRole("combobox", { name: "Search for a place" }).click();
+      await page.getByRole("combobox", { name: /Search (for a place|places or events)/ }).click();
       await page.getByRole("button", { name: "Close", exact: true }).first().click();
     }
     await openDiscover(page, 1440, 900);

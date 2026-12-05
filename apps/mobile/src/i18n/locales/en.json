@@ -322,6 +322,8 @@
     "mapView": "Map",
     "listView": "List",
     "searchLabel": "Search for a place",
+    "searchPlacesAndEvents": "Search places or events",
+    "eventSearchResult": "Event",
     "searchPlaceholder": "Search location...",
     "searchCompact": "Search place…",
     "searchCount": "{count, plural, one {· # event} other {· # events}}",

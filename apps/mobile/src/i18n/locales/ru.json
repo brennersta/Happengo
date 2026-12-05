@@ -322,6 +322,8 @@
     "mapView": "Карта",
     "listView": "Список",
     "searchLabel": "Поиск места",
+    "searchPlacesAndEvents": "Поиск мест или событий",
+    "eventSearchResult": "Событие",
     "searchPlaceholder": "Поиск местоположения...",
     "searchCompact": "Поиск места…",
     "searchCount": "· {count, plural, one {# событие} few {# события} many {# событий} other {# события}}",
