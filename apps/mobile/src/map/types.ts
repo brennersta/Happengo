@@ -26,7 +26,8 @@ export type MapMarker = {
 };
 
 export type MapCamera = LngLat & { bearing: number; pitch: number };
-export type MapFocus = LngLat & { key: number; zoom?: number; duration?: number; bearing?: number; pitch?: number };
+export type MapFocus = (LngLat & { zoom?: number; bearing?: number; pitch?: number } | { panBy: MapPoint })
+  & { key: number; duration?: number };
 
 export type HappengoMapProps = {
   center: LngLat;

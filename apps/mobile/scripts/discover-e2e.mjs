@@ -355,15 +355,15 @@ async function assertSamePlaceEvents(browser) {
     await page.evaluate(async () => {
       const now = Date.now();
       for (const [title, latitude, minutes, tag] of [
-        ["Same place early", 59.459, 2, "Music"],
-        ["Same place later", 59.459, 20, "Family"],
-        ["Elsewhere event", 59.414, 10, "Tech"],
+        ["Same place early", 59.427, 2, "Music"],
+        ["Same place later", 59.427, 20, "Family"],
+        ["Elsewhere event", 59.459, 10, "Tech"],
       ]) {
         const response = await fetch("http://localhost:5080/v1/events", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            title, latitude, longitude: 24.7536, tags: [tag], timeZoneId: "Europe/Tallinn", address: title,
+            title, description: "An event preview with a description that wraps to two lines on the phone.", latitude, longitude: 24.7536, tags: [tag], timeZoneId: "Europe/Tallinn", address: title,
             startAt: new Date(now + minutes * 60_000).toISOString(), endAt: new Date(now + 7_200_000).toISOString(),
             visibility: "public", approvalMode: "open",
           }),
@@ -382,14 +382,44 @@ async function assertSamePlaceEvents(browser) {
     });
     assert(await pin.count() === 1, "The same-place events did not share one pin.");
     await page.locator('.maplibregl-marker[aria-label^="Elsewhere event"]').waitFor();
+    const initialPin = await pin.boundingBox();
     await pin.click();
     const card = page.getByTestId("tour-preview");
     const list = card.getByTestId("same-place-events");
     await list.getByRole("heading", { name: "More at this place" }).waitFor();
+    await list.getByRole("button", { name: /^Show Same place later,.*Family/ }).waitFor();
+    assert(await list.getByRole("button").count() === 1, "The preview should show just the next event.");
+    const dots = card.getByTestId("same-place-dots");
+    await dots.getByRole("button", { name: "Same place early, 1 of 2" }).waitFor();
+    const pointer = page.getByTestId("map-preview-pointer");
+    await pointer.waitFor();
     const before = await pin.boundingBox();
-    await list.getByRole("button", { name: /^Show Same place later,.*Family/ }).click();
-    await list.getByRole("button", { name: /^Show Same place early,.*Music/ }).waitFor();
-    assert(JSON.stringify(await pin.boundingBox()) === JSON.stringify(before), "Switching events moved the map.");
+    const arrow = await pointer.boundingBox();
+    const cardBox = await card.boundingBox();
+    assert(before && initialPin && before.y > initialPin.y + 2, "The low pin should move down to make room.");
+    assert(arrow && Math.abs(arrow.y + arrow.height - before.y - before.height) < 4 &&
+      Math.abs(arrow.x + arrow.width / 2 - before.x - before.width / 2) < 4, "The pointer should touch the pin.");
+
+    const touch = await page.context().newCDPSession(page);
+    const x = cardBox.x + 100;
+    const startY = cardBox.y + 110;
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: startY }] });
+    for (const distance of [16, 40, 75]) {
+      await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: startY - distance }] });
+    }
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await touch.detach();
+    await list.waitFor({ state: "hidden" });
+    await card.getByTestId("map-preview-title").getByText("Same place later", { exact: true }).waitFor();
+    await dots.getByRole("button", { name: "Same place early, 1 of 2" }).tap();
+    await list.getByRole("button", { name: /^Show Same place later,.*Family/ }).waitFor();
+    assert(JSON.stringify(await pin.boundingBox()) === JSON.stringify(before), "Paging between events moved the map.");
+    assert((await card.boundingBox()).height === cardBox.height, "Paging changed the preview height.");
+    await card.focus();
+    await page.keyboard.press("ArrowDown");
+    await list.waitFor({ state: "hidden" });
+    await page.keyboard.press("ArrowUp");
+    await list.waitFor();
     await card.getByRole("button", { name: "Close preview" }).click();
     await page.getByTestId("tour-filters").click();
     for (const tag of [/^Family/, /^Tech/]) await page.getByRole("checkbox", { name: tag }).click();
@@ -400,6 +430,7 @@ async function assertSamePlaceEvents(browser) {
     assert(await single.locator("[data-place-count]").count() === 0, "A single filtered event kept its place badge.");
     await single.click();
     await card.waitFor();
+    assert(await dots.count() === 0, "A single filtered event kept its page dots.");
     assert(await list.count() === 0, "A single filtered event kept its place list.");
   } finally {
     await page.close();
