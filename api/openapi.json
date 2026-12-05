@@ -1612,7 +1612,7 @@
         "tags": [
           "Events"
         ],
-        "summary": "Update editable details of an event owned by the caller.",
+        "summary": "Update editable details of an owned event or moderate a published import.",
         "description": "Requires authentication. Visibility and approval mode stay unchanged. Edits to ended events conflict.",
         "operationId": "EditEvent",
         "parameters": [

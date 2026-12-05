@@ -18,7 +18,7 @@ export function EventPhotoUploader({ event, shareToken, suspended }: { event: Ma
     && (event.isOwner || event.myAttendanceStatus === "attending");
   if (!eligible && !full && !uploads.progress) return null;
   const date = event.photoUploadsClosesAt ? new Intl.DateTimeFormat(i18n.language, {
-    dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Tallinn",
+    dateStyle: "medium", timeStyle: "short", hourCycle: "h23", timeZone: "Europe/Tallinn",
   }).format(new Date(event.photoUploadsClosesAt)) : null;
   return <View style={styles.gallery}>
     {eligible ? <>

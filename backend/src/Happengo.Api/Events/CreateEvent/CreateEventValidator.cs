@@ -25,7 +25,8 @@ internal static class CreateEventValidator
         CreateEventRequest request,
         Instant now,
         out ValidatedCreateEvent? value,
-        out string detail)
+        out string detail,
+        bool allowPastStart = false)
     {
         value = null;
         if (string.IsNullOrWhiteSpace(request.Title) || request.Title.Trim().Length > 200)
@@ -54,7 +55,7 @@ internal static class CreateEventValidator
 
         var startAt = Instant.FromDateTimeOffset(requestedStartAt);
         var endAt = Instant.FromDateTimeOffset(requestedEndAt);
-        if (startAt < now)
+        if (!allowPastStart && startAt < now)
         {
             detail = "StartAt cannot be in the past.";
             return false;

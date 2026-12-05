@@ -17,7 +17,7 @@ export function SuspendedBanner({ suspension }: { suspension: { until: string | 
   const styles = useThemedStyles(createStyles);
   if (!suspension) return null;
   const date = suspension.until
-    ? new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Tallinn" }).format(new Date(suspension.until))
+    ? new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short", hourCycle: "h23", timeZone: "Europe/Tallinn" }).format(new Date(suspension.until))
     : null;
   return <Text accessibilityRole="alert" style={styles.banner}>
     {date ? t("suspension.until", { date }) : t("suspension.indefinite")}

@@ -1,6 +1,5 @@
 {
   "eventImport": {
-    "imported": "Evento importado",
     "title": "Importação de eventos",
     "json": "Cole uma lista de até 100 eventos (JSON)",
     "add": "Importar para revisão",

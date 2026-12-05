@@ -32,7 +32,7 @@ export default function AdminStatsScreen() {
   });
   if (!active) return null;
   const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
-  const time = new Intl.DateTimeFormat(i18n.language, { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Tallinn" });
+  const time = new Intl.DateTimeFormat(i18n.language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Tallinn" });
   const day = new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "short", timeZone: "Europe/Tallinn" });
   const dateLabel = (date: string) => day.format(new Date(`${date}T12:00:00Z`));
   const data = stats.data;

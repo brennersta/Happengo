@@ -1,3 +1,4 @@
+import { myProfileQuery } from "@/auth/myProfileQuery";
 import { useReduceMotion } from "@/theme/useReduceMotion";
 import { useTitleExample } from "@/events/titleSuggestions";
 import { parseEventExternalUrl } from "@/events/eventExternalUrl";
@@ -71,9 +72,12 @@ function CreateEventContent() {
     },
   });
 
-  if (eventId && editEventQuery.isLoading) return <EditEventStatus message={t("createEvent.loadingEvent")} />;
+  const editingImport = editEventQuery.data?.imported === true;
+  const profile = useQuery({ ...myProfileQuery, enabled: editingImport });
+  if (eventId && (editEventQuery.isLoading || (editingImport && profile.isPending))) return <EditEventStatus message={t("createEvent.loadingEvent")} />;
   if (eventId && (editEventQuery.isError || !editEventQuery.data)) return <EditEventStatus message={t("eventDetail.notFound")} />;
   const event = eventId ? editEventQuery.data : null;
+  if (event?.imported && !profile.data?.isModerator) return <EditEventStatus message={t("eventDetail.notFound")} />;
   if (event && (!eventDateTimeFields(event.startAt, event.timeZoneId) || !eventDateTimeFields(event.endAt, event.timeZoneId))) {
     return <EditEventStatus message={t("createEvent.createError")} />;
   }
@@ -237,7 +241,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
       title, description, externalUrl, startDate: when.start.date, startTime: when.start.time, endDate: when.end.date, endTime: when.end.time, timeZoneId, address, location, visibility, approvalMode, tags,
       invitedFriendTags: visibility === "friends_only" ? invitedFriendTags : undefined,
     };
-    const result = validateCreateEventForm(values);
+    const result = validateCreateEventForm(values, undefined, event?.imported === true);
     if (!result.ok) {
       setValidationError(result.error);
       return;
@@ -281,7 +285,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
       queryClient.setQueryData(["event", data.id], data);
       updateSavedEventLists(queryClient, data);
       let photoFailures = 0;
-      if (settings.photosEnabled) {
+      if (!event?.imported && settings.photosEnabled) {
         const toRemove = Array.from(removedPhotos);
         const replacements = Math.max(0, data.photoCount + uploads.photos.length - photoLimit);
         const removePhotos = async (ids: string[]) => {
@@ -326,7 +330,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
     approvalMode,
     tags,
     invitedFriendTags: visibility === "friends_only" ? invitedFriendTags : undefined,
-  });
+  }, undefined, event?.imported === true);
   const blocker = validated.ok ? null : validated.error;
   const submitLabel = t(editing ? "createEvent.saveChanges" : "createEvent.submit");
   const blockerText = blocker ? t(`createEvent.errors.${blocker}`) : null;
@@ -435,21 +439,23 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
           </Pressable>
           {advancedOpen ? <>
             <Field label={t("createEvent.descriptionLabel")} value={description} onChangeText={setDescription} multiline maxLength={4000} />
-            <Field label={t("createEvent.externalUrlLabel")} value={externalUrl} onChangeText={setExternalUrl}
-              url placeholder="https://" />
-            {externalUrl.trim() && !parseEventExternalUrl(externalUrl) ? <Text accessibilityRole="alert" style={styles.error}>
-              {t("createEvent.errors.externalUrl")}
-            </Text> : null}
-            <EventContentSwitches value={settings} onChange={(next) => {
-              if (!next.photosEnabled) {
-                for (const photo of uploads.photos) uploads.drop(photo.key);
-                setRemovedPhotos(new Set());
-              }
-              setSettings(next);
-            }} confirm={editing} disabled={submitting || uploads.picking || Boolean(suspension)} />
-            {settings.photosEnabled ? <EventPhotoPicker remote={event?.photos ?? []} removed={removedPhotos}
-              onRemove={(id) => setRemovedPhotos((ids) => new Set([...ids, id]))}
-              uploads={uploads} disabled={submitting || Boolean(suspension)} /> : null}
+            {!event?.imported ? <>
+              <Field label={t("createEvent.externalUrlLabel")} value={externalUrl} onChangeText={setExternalUrl}
+                url placeholder="https://" />
+              {externalUrl.trim() && !parseEventExternalUrl(externalUrl) ? <Text accessibilityRole="alert" style={styles.error}>
+                {t("createEvent.errors.externalUrl")}
+              </Text> : null}
+              <EventContentSwitches value={settings} onChange={(next) => {
+                if (!next.photosEnabled) {
+                  for (const photo of uploads.photos) uploads.drop(photo.key);
+                  setRemovedPhotos(new Set());
+                }
+                setSettings(next);
+              }} confirm={editing} disabled={submitting || uploads.picking || Boolean(suspension)} />
+              {settings.photosEnabled ? <EventPhotoPicker remote={event?.photos ?? []} removed={removedPhotos}
+                onRemove={(id) => setRemovedPhotos((ids) => new Set([...ids, id]))}
+                uploads={uploads} disabled={submitting || Boolean(suspension)} /> : null}
+            </> : null}
 
             {!editing ? <View style={styles.selects}>
               <SelectField

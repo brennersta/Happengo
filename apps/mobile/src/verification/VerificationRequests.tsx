@@ -116,7 +116,7 @@ export function RequestVerification({ suspended, userId }: { suspended: boolean;
         <Text style={copy}>{t("verificationRequests.rejected")}</Text>
         <Text style={copy}>{request.decisionReason}</Text>
         {state === "cooldown" && request.decidedAt && <Text style={copy}>{t("verificationRequests.tryAgain", {
-          time: new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Tallinn" })
+          time: new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short", hourCycle: "h23", timeZone: "Europe/Tallinn" })
             .format(Date.parse(request.decidedAt) + 172_800_000),
         })}</Text>}
       </>}
