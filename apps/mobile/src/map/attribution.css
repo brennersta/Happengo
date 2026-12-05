@@ -70,3 +70,7 @@
     transition: opacity 180ms linear, visibility 0s linear 180ms;
   }
 }
+
+[data-preview-swipe] {
+  touch-action: none;
+}

@@ -112,6 +112,7 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
     },
     onTouchCancel: () => { touchStart.current = null; },
   };
+  const swipeTarget = Platform.OS === "web" ? { ...swipe, dataSet: { previewSwipe: "true" } } : swipe;
   const keyboard: Pick<ComponentProps<typeof View>, "tabIndex" | "onKeyDown"> = pages && Platform.OS === "web" ? {
     tabIndex: 0 as const,
     onKeyDown: (event) => {
@@ -132,14 +133,14 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
       <View ref={cardRef} collapsable={false} testID="tour-preview" pointerEvents="auto"
         {...(Platform.OS === "web" ? { dataSet: { discoverChrome: "true" } } : {})} {...keyboard}
         style={[styles.card, !isEvent && styles.incidentCard, placement, pages && { height }]}>
-        <Animated.View {...(pages && !canScroll ? swipe : {})}
-          style={[pages ? styles.pageContent : styles.singleContent, pages && !canScroll && styles.swipeSurface,
+        <Animated.View {...(pages && !canScroll ? swipeTarget : {})}
+          style={[pages ? styles.pageContent : styles.singleContent,
             { transform: [{ translateY: pages ? slide : entry }] }]}>
         <ScrollView ref={scrollRef} style={[styles.scroll, pages && styles.pageScroll]} scrollEnabled={canScroll}
           onContentSizeChange={(_, measuredHeight) => setContentHeight(Math.ceil(measuredHeight) + 2)}
           contentContainerStyle={[styles.content, pages && styles.pagedContent]}>
-          {isEvent ? <View testID="event-preview-cover" {...(pages && canScroll ? swipe : {})}
-            style={[styles.cover, pages && styles.pagedCover, pages && styles.swipeSurface]}><EventCoverImage uri={item.value.coverPhotoUrl} onExpired={onExpired} placeholder={
+          {isEvent ? <View testID="event-preview-cover" {...(pages && canScroll ? swipeTarget : {})}
+            style={[styles.cover, pages && styles.pagedCover]}><EventCoverImage uri={item.value.coverPhotoUrl} onExpired={onExpired} placeholder={
             <View style={StyleSheet.absoluteFill}>
               <CoverPlaceholder tag={item.value.tags[0]} />
               <EventWaves testID="event-preview-waves" />
@@ -244,9 +245,8 @@ function createStyles(theme: Palette) {
     pagedContent: { paddingRight: 44, flexGrow: 1 },
     pageAction: { marginTop: "auto" },
     pagedCover: { marginRight: -44 },
-    swipeSurface: { touchAction: "none" },
     dots: { position: "absolute", right: 0, top: 0, bottom: 0, justifyContent: "center" },
-    dotButton: { touchAction: "manipulation", width: 44, height: 36, alignItems: "center", justifyContent: "center" },
+    dotButton: { width: 44, height: 36, alignItems: "center", justifyContent: "center" },
     dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.ink, opacity: 0.3 },
     smallDot: { width: 5, height: 5 },
     activeDot: { opacity: 1 },
