@@ -49,6 +49,7 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
     return () => animation.stop();
   }, [animateEntry, entry]);
   const [contentHeight, setContentHeight] = useState(0);
+  const [footerHeight, setFooterHeight] = useState(0);
   const [pageViewportHeight, setPageViewportHeight] = useState(0);
   const reduceMotion = useReduceMotion();
   const lastPan = useRef("");
@@ -65,8 +66,9 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
   const pages = isEvent && placeEvents && placeEvents.length > 1 ? placeEvents : null;
   const page = pages && isEvent ? pages.findIndex((event) => event.id === item.value.id) : -1;
   const usableHeight = Math.max(1, mapSize.height - topInset - bottomInset);
-  // A grouped preview reserves room for the cover, two lines of description and event facts.
-  const height = pages ? Math.min(484, Math.max(1, usableHeight - previewPinHeight - 10)) : contentHeight;
+  const groupedHeightLimit = Math.min(484, Math.max(1, usableHeight - previewPinHeight - 10));
+  const measuredGroupedHeight = contentHeight && footerHeight ? contentHeight + footerHeight : 0;
+  const height = pages ? Math.min(groupedHeightLimit, measuredGroupedHeight) : contentHeight;
   const { arrowLeft, arrowTop, arrowAboveCard, showArrow, panY, ...placement } =
     livePreviewPlacement(position, mapSize, height, topInset, bottomInset);
   const layoutKey = `${height}:${mapSize.width}:${mapSize.height}:${topInset}:${bottomInset}`;
@@ -77,7 +79,7 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
   }, [layoutKey, onPan, panY]);
   const scrollOffset = useRef(0);
   const changingPage = useRef(false);
-  const travel = Math.min(160, height / 3);
+  const travel = Math.max(1, Math.min(160, height / 3));
   const wheelGesture = useRef({ lastAt: 0, distance: 0, paged: false, direction: 0 });
 
   function animateSlide(toValue: number, duration: number, easing: (value: number) => number, onEnd?: () => void) {
@@ -211,7 +213,7 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
       ]} /> : null}
       <View ref={cardRef} collapsable={false} testID="tour-preview" pointerEvents="auto"
         {...(Platform.OS === "web" ? { dataSet: { discoverChrome: "true" } } : {})} {...keyboard}
-        style={[styles.card, !isEvent && styles.incidentCard, placement, pages && { height }]}>
+        style={[styles.card, !isEvent && styles.incidentCard, placement, pages && { height: height || groupedHeightLimit }]}>
         <Animated.View {...(pages ? swipeTarget : {})}
           style={[pages ? styles.pageContent : styles.singleContent,
             { transform: [{ translateY: pages ? slide : entry }],
@@ -268,7 +270,7 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
           {pages ? null : <GradientButton label={t(isEvent ? "discover.viewEvent" : "incidents.viewIncident")} onPress={onOpen} />}
         </ScrollView>
         </Animated.View>
-        {pages ? <View style={styles.pageFooter}>
+        {pages ? <View style={styles.pageFooter} onLayout={({ nativeEvent }) => setFooterHeight(nativeEvent.layout.height)}>
           <GradientButton label={t("discover.viewEvent")} onPress={() => { if (!changingPage.current) onOpen(); }} />
         </View> : null}
         {pages ? <View testID="same-place-dots" pointerEvents="box-none" style={styles.dots}>
@@ -309,7 +311,7 @@ function createStyles(theme: Palette) {
     singleContent: { flexShrink: 1 },
     pageContent: { flex: 1, minHeight: 0, overflow: "hidden" },
     pageScroll: { flexGrow: 1 },
-    pagedContent: { paddingRight: 44, flexGrow: 1 },
+    pagedContent: { paddingRight: 44 },
     pageFooter: { flexShrink: 0, paddingHorizontal: 14, paddingBottom: 14, paddingTop: 6 },
     pagedCover: { marginRight: -44 },
     dots: { position: "absolute", right: 0, top: 0, bottom: 0, justifyContent: "center" },

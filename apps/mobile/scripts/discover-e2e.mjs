@@ -364,7 +364,7 @@ async function assertSamePlaceEvents(browser) {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            title, description: "An event preview with a description that wraps to two lines on the phone.", latitude, longitude: 24.7536, tags: [tag], languages: [language], timeZoneId: "Europe/Tallinn", address: title,
+            title, description: language === "et" ? "Short description." : "An event preview with a description that wraps to two lines on the phone.", latitude, longitude: 24.7536, tags: [tag], languages: [language], timeZoneId: "Europe/Tallinn", address: title,
             startAt: new Date(now + minutes * 60_000).toISOString(), endAt: new Date(now + 7_200_000).toISOString(),
             visibility: "public", approvalMode: "open",
           }),
@@ -388,7 +388,6 @@ async function assertSamePlaceEvents(browser) {
     });
     assert(await pin.count() === 1, "The same-place events did not share one pin.");
     await page.locator('.maplibregl-marker[aria-label^="Elsewhere event"]').waitFor();
-    const initialPin = await pin.boundingBox();
     const originalPin = await pin.elementHandle();
     await pin.click();
     const card = page.getByTestId("tour-preview");
@@ -408,10 +407,12 @@ async function assertSamePlaceEvents(browser) {
     const cardBox = await card.boundingBox();
     const cover = await card.getByTestId("event-preview-cover").boundingBox();
     assert(cover && Math.abs(cover.height - 64) < 1, "The preview cover should use half its previous height.");
-    assert(before && initialPin && before.y > initialPin.y + 2, "The low pin should move down to make room.");
+    assert(before && cardBox, "The preview and pin should both be visible.");
     const markerShape = await pin.locator("[data-marker-pin]").boundingBox();
-    assert(markerShape && cardBox.y + cardBox.height < markerShape.y, "The preview should leave the entire pin visible.");
-    assert(arrow && Math.abs(arrow.y + arrow.height - markerShape.y) < 4 &&
+    const abovePin = markerShape && cardBox.y + cardBox.height < markerShape.y;
+    assert(markerShape && (abovePin || cardBox.y > markerShape.y + markerShape.height), "The preview should leave the entire pin visible.");
+    const arrowGap = arrow && (abovePin ? arrow.y + arrow.height - markerShape.y : arrow.y - markerShape.y - markerShape.height);
+    assert(arrow && Math.abs(arrowGap) < 4 &&
       Math.abs(arrow.x + arrow.width / 2 - before.x - before.width / 2) < 4, "The pointer should touch the visible pin.");
 
     await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -432,11 +433,18 @@ async function assertSamePlaceEvents(browser) {
       const content = document.querySelector('[data-preview-swipe="true"]');
       return content && getComputedStyle(content).opacity === "1";
     });
+    await page.waitForFunction((initialHeight) => {
+      const currentHeight = document.querySelector('[data-testid="tour-preview"]')?.getBoundingClientRect().height;
+      return currentHeight != null && currentHeight < initialHeight - 8;
+    }, cardBox.height);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await dots.getByRole("button", { name: "Same place early, 1 of 2" }).tap();
     await previewTitle.getByText("Same place early", { exact: true }).waitFor();
     assert(JSON.stringify(await pin.boundingBox()) === JSON.stringify(before), "Paging between events moved the map.");
-    assert((await card.boundingBox()).height === cardBox.height, "Paging changed the preview height.");
+    await page.waitForFunction((initialHeight) => {
+      const currentHeight = document.querySelector('[data-testid="tour-preview"]')?.getBoundingClientRect().height;
+      return currentHeight != null && Math.abs(currentHeight - initialHeight) < 2;
+    }, cardBox.height);
     await page.mouse.move(cardBox.x + 100, cardBox.y + cardBox.height / 2);
     await page.mouse.wheel(0, 100);
     await previewTitle.getByText("Same place later", { exact: true }).waitFor();
