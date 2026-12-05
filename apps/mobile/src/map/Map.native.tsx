@@ -7,7 +7,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { HappengoMapProps, MapMarker } from "./types";
 import { centeredAuraPosition, EVENT_MARKER_COLOR, INCIDENT_MARKER_COLOR, LIVE_AURA_COLOR, LIVE_AURA_SIZE, liveAuraMode, MARKER_PIN_SIZE, MARKER_STROKE_COLOR, PIN_DOT_COLOR, PIN_DOT_SIZE } from "./markerStyle";
-import { anchorForMarker, clusterColors, clusterGroup, clusterMaxZoom, clusterTarget, createMarkerIndex, isClusterFeature, markerFeatures, markerSignature, spiderOffsets } from "./clusterMarkers";
+import { anchorForMarker, clusterColors, clusterGroup, clusterMaxZoom, clusterTarget, createMarkerIndex, isClusterFeature, markerSignature, spiderOffsets } from "./clusterMarkers";
 
 const worldBounds: [number, number, number, number] = [-180, -85, 180, 85];
 const nativeMarkerWidth = 40;
@@ -52,8 +52,8 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
   const index = useMemo(() => createMarkerIndex(markers), [markers]);
   const byId = useMemo(() => new globalThis.Map(markers.map((marker) => [marker.id, marker])), [markers]);
   const features = useMemo(
-    () => markerFeatures(index, markers, [region.west, region.south, region.east, region.north], region.zoom),
-    [index, markers, region],
+    () => index.getClusters([region.west, region.south, region.east, region.north], Math.floor(region.zoom)),
+    [index, region],
   );
   useEffect(() => {
     const feature = features.find((item) => !isClusterFeature(item));
@@ -133,8 +133,7 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
         const selected = markers.find((marker) => marker.id === selectedMarkerId);
         if (selected) {
           const fanned = spread?.pins.find((pin) => pin.markerId === selected.id);
-          const anchor = selected.placeCount ? selected.coordinate
-            : fanned ?? anchorForMarker(index, [west, south, east, north], nativeEvent.zoom, selected.id, spread?.id ?? null);
+          const anchor = fanned ?? anchorForMarker(index, [west, south, east, north], nativeEvent.zoom, selected.id, spread?.id ?? null);
           const coordinate = anchor ?? selected.coordinate;
           void mapRef.current?.project([coordinate.longitude, coordinate.latitude]).then(([x, y]) => {
             onMarkerPositionChange?.({ x, y });
@@ -179,9 +178,10 @@ export function Map({ center, zoom = 11, styleUrl, navigationInset: _navigationI
               );
             })}</Fragment>;
           }
-          const group = clusterGroup(feature.properties.events, feature.properties.incidents);
+          const { events, incidents } = feature.properties;
+          const group = clusterGroup(events, incidents);
+          const count = events + incidents;
           const colors = clusterColors(group);
-          const count = feature.properties.point_count;
           const clusterId = feature.properties.cluster_id;
           return (
             <Marker
