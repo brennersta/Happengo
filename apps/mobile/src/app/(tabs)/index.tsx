@@ -172,17 +172,17 @@ export default function DiscoverScreen() {
     queryFn: () => loadEvents(emptyDiscoverFilters),
     enabled: !tourActive,
     staleTime: 15_000,
-    placeholderData: selectedMarkerId ? (previous) => previous : undefined,
+    placeholderData: (previous, query) => query?.queryKey[2] === timeZoneId ? previous : undefined,
   });
   const filteredQuery = useQuery({
     queryKey: ["discover-events", bbox, timeZoneId, applied.tags.join(","), applied.happeningNow, applied.when, "time", applied.languages.join(",")],
     enabled: filtered && !tourActive,
     queryFn: () => loadEvents(applied),
     staleTime: 15_000,
-    placeholderData: selectedMarkerId ? (previous, query) => {
+    placeholderData: (previous, query) => {
       const current = [timeZoneId, applied.tags.join(","), applied.happeningNow, applied.when, "time", applied.languages.join(",")];
       return current.every((value, index) => query?.queryKey[index + 2] === value) ? previous : undefined;
-    } : undefined,
+    },
   });
   const popularQuery = useQuery({
     queryKey: ["discover-events", bbox, timeZoneId, applied.tags.join(","), applied.happeningNow, applied.when, "popular", applied.languages.join(",")],
@@ -217,6 +217,7 @@ export default function DiscoverScreen() {
       if (error || !data) throw new Error(response.statusText || t("incidents.loadError"));
       return data.items;
     },
+    placeholderData: (previous) => previous,
     staleTime: 15_000,
   });
   const wasDiscoverVisible = useRef(discoverVisible);

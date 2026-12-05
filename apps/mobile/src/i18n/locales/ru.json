@@ -338,9 +338,7 @@
       "all": "Все"
     },
     "samePlacePin": "{count, plural, one {# событие} few {# события} many {# событий} other {# события}} в этом месте",
-    "samePlaceTitle": "Другие события в этом месте",
     "samePlaceDot": "{title}, {position} из {total}",
-    "samePlaceRow": "Показать {title}, {detail}",
     "cluster": {
       "events": "{count, plural, one {# событие} few {# события} many {# событий} other {# события}}",
       "incidents": "{count, plural, one {# происшествие} few {# происшествия} many {# происшествий} other {# происшествия}}",
