@@ -32,7 +32,7 @@ export async function eventPreviewTags(url, fetchEvent = fetch) {
   const event = await response.json();
   if (event.visibility !== "public" || !event.title || !event.startAt) return null;
   const date = new Intl.DateTimeFormat("pt-BR", {
-    dateStyle: "long", timeStyle: "short", timeZone: event.timeZoneId,
+    dateStyle: "long", timeStyle: "short", hourCycle: "h23", timeZone: event.timeZoneId,
   }).format(new Date(event.startAt));
   const canonical = `https://happengo.app/events/${match[1].toLowerCase()}`;
   const image = typeof event.coverPhotoUrl === "string" && event.coverPhotoUrl.startsWith("https://")

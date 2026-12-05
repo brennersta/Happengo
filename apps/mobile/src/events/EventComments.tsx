@@ -93,7 +93,7 @@ export function EventComments({ eventId, shareToken, signedIn, participating, ca
   });
   const body = commentBody(draft);
   const items = comments.data?.pages.flatMap((page) => page.items) ?? [];
-  const dateFormat = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Tallinn" });
+  const dateFormat = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short", hourCycle: "h23", timeZone: "Europe/Tallinn" });
 
   if (!enabled && !isHost) return <Text style={styles.meta}>{t("comments.disabled")}</Text>;
 

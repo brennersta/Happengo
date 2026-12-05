@@ -303,11 +303,6 @@ export default function EventDetailScreen() {
             </View>
             <View testID="event-detail-chips" style={styles.chips}>
               {live && sheet ? <Text style={styles.live}>{t("discover.happeningNow")}</Text> : null}
-              {event.imported ? (
-                <View style={styles.chip}>
-                  <Text style={styles.chipText}>{t("eventImport.imported")}</Text>
-                </View>
-              ) : null}
               {event.tags.map((tag) => (
                 <View key={tag} testID="event-detail-tag" style={styles.chip}>
                   <Text style={styles.chipText}>{t(`tags.${tag}`)}</Text>

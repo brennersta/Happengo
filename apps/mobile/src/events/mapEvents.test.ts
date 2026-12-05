@@ -21,3 +21,12 @@ test("formats event time without losing the event's start date", () => {
   } as MapEvent;
   expect(formatEventTime(event, "en-US")).toContain(new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(new Date(event.startAt)));
 });
+
+
+test("formats midnight and afternoon in 24-hour time even in US English", () => {
+  const event = {
+    startAt: new Date(2026, 11, 5, 0, 5).toISOString(),
+    endAt: new Date(2026, 11, 5, 18, 30).toISOString(),
+  };
+  expect(formatEventTime(event, "en-US")).toMatch(/00:05–18:30$/);
+});

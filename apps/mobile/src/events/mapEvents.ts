@@ -16,7 +16,6 @@ export function formatEventTime(event: Pick<MapEvent, "startAt" | "endAt">, loca
   const start = new Date(event.startAt);
   const end = new Date(event.endAt);
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(start);
-  const startTime = new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(start);
-  const endTime = new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(end);
-  return `${date}, ${startTime}–${endTime}`;
+  const clock = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  return `${date}, ${clock.format(start)}–${clock.format(end)}`;
 }

@@ -1,6 +1,5 @@
 {
   "eventImport": {
-    "imported": "Imported event",
     "title": "Event imports",
     "json": "Paste an array of up to 100 events (JSON)",
     "add": "Import for review",
@@ -603,7 +602,7 @@
     "explore": "Start exploring",
     "previewCategory": "EVENT",
     "previewEventName": "Live music",
-    "previewEventTime": "Today at 6:30 PM",
+    "previewEventTime": "Today at 18:30",
     "previewEventPlace": "Central Park",
     "previewEventDescription": "An evening of music, good conversation, and fun. Come join us!",
     "detailsTitle": "See all the details!",

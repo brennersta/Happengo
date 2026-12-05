@@ -1151,6 +1151,7 @@ async function captureEventDetails(browser, event) {
       await page.goto(`${authBase}${liveEventPath}`, { waitUntil: "domcontentloaded", timeout: 120_000 });
       const source = page.getByRole("link", { name: /Fonte: Portal cultural/ });
       await source.waitFor({ timeout: 45_000 });
+      assert(await page.getByText("Evento importado", { exact: true }).count() === 0, "The import badge should stay hidden.");
       assert(await source.getAttribute("href") === sourceUrl, "Imported event did not link back to its source.");
       const license = page.getByLabel(sourceLicense, { exact: true });
       await license.waitFor();
