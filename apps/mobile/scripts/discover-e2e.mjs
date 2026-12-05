@@ -372,6 +372,11 @@ async function assertSamePlaceEvents(browser) {
       }
     });
     await page.getByTestId("tour-filters").click();
+    const filters = page.getByTestId("filters-panel");
+    await filters.getByRole("switch", { name: /^Happening now, \d+$/ }).waitFor();
+    for (const name of [/^Anytime, \d+$/, /^Today, \d+$/, /^This weekend, \d+$/, /^Next 7 days, \d+$/]) {
+      await filters.getByRole("checkbox", { name }).waitFor();
+    }
     for (const tag of [/^Music/, /^Family/, /^Tech/]) await page.getByRole("checkbox", { name: tag }).click();
     await page.getByRole("button", { name: "Apply Filters" }).click();
     const pin = page.getByRole("button", { name: "Same place early, 2 events at this place", exact: true });
@@ -464,7 +469,7 @@ async function assertSamePlaceEvents(browser) {
     await page.locator("[data-popup-placement]").getByRole("button", { name: "Close", exact: true }).click();
     await detailTitle.waitFor({ state: "hidden" });
     await page.getByTestId("tour-filters").click();
-    await page.getByRole("checkbox", { name: "Русский", exact: true }).click();
+    await page.getByRole("checkbox", { name: /^Русский, \d+$/ }).click();
     await page.getByRole("button", { name: "Apply Filters" }).click();
     const single = page.locator('.maplibregl-marker[aria-label^="Same place early"]');
     await pin.waitFor({ state: "hidden" });
