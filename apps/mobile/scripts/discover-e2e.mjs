@@ -102,6 +102,7 @@ async function assertEstonianFilters(browser) {
     await page.addInitScript(() => localStorage.setItem("happengo.discover-tour", "seen"));
     prepare(page);
     await page.goto(`${base}/profile`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: /^Language:/ }).click();
     await page.getByRole("radio", { name: "Eesti" }).click();
     await page.getByRole("tab", { name: "Avasta", exact: true }).click();
     assert(await page.locator("html").getAttribute("lang") === "et", "The Estonian language was not applied to the page.");
@@ -668,12 +669,15 @@ async function captureCompactDiscover(browser) {
         await page.getByTestId("tour-tabs").waitFor();
       }
       const language = page.getByRole("radiogroup", { name: pt ? "Idioma" : "Language" });
-      await language.waitFor();
+      const languageButton = page.getByRole("button", { name: pt ? /^Idioma:/ : /^Language:/ });
+      await languageButton.waitFor();
       if (width === 320 && !pt) {
+        await languageButton.click();
         await language.getByRole("radio", { name: /Portugu/ }).click();
         await page.getByRole("tab", { name: "Perfil", exact: true }).waitFor();
         await page.reload({ waitUntil: "domcontentloaded" });
         await page.getByRole("tab", { name: "Perfil", exact: true }).waitFor();
+        await page.getByRole("button", { name: /^Idioma:/ }).click();
         await page.getByRole("radiogroup", { name: "Idioma" }).getByRole("radio", { name: /English|Inglês/ }).click();
       }
       if (width !== 360) {
