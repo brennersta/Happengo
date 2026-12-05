@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { VerificationBadge } from "@/profiles/ProfileIdentity";
 import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useEffect, useEffectEvent, useRef, useState, type ComponentRef, type ComponentProps } from "react";
+import { useEffect, useRef, useState, type ComponentRef, type ComponentProps } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
 import type { DiscoverItem } from "@/incidents/discoverItems";
@@ -16,7 +16,8 @@ import { EventFactRow } from "@/events/EventFactRow";
 import { EventWaves } from "@/events/EventWaves";
 import { CoverPlaceholder, GradientButton } from "@/theme/ui";
 import { livePreviewPlacement, previewPinHeight } from "./previewPlacement";
-import { samePlaceDotWindow } from "./samePlacePaging";
+import { SamePlaceDots } from "./SamePlaceDots";
+import { useSamePlaceWheel } from "./useSamePlaceWheel";
 import { useReduceMotion } from "@/theme/useReduceMotion";
 import type { MapPoint } from "./types";
 import { useAnchorRef, useTourAnchor } from "@/tour/tourAnchors";
@@ -50,7 +51,6 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
   }, [animateEntry, entry]);
   const [contentHeight, setContentHeight] = useState(0);
   const [footerHeight, setFooterHeight] = useState(0);
-  const [pageViewportHeight, setPageViewportHeight] = useState(0);
   const reduceMotion = useReduceMotion();
   const lastPan = useRef("");
   const pageAnimation = useRef<Animated.CompositeAnimation | null>(null);
@@ -77,10 +77,8 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
     lastPan.current = layoutKey;
     onPan(panY);
   }, [layoutKey, onPan, panY]);
-  const scrollOffset = useRef(0);
   const changingPage = useRef(false);
   const travel = Math.max(1, Math.min(160, height / 3));
-  const wheelGesture = useRef({ lastAt: 0, distance: 0, paged: false, direction: 0 });
 
   function animateSlide(toValue: number, duration: number, easing: (value: number) => number, onEnd?: () => void) {
     pageAnimation.current?.stop();
@@ -93,7 +91,6 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
     if (!target || index === page || !onSelectEvent || changingPage.current) return false;
     const show = () => {
       onSelectEvent(target.id);
-      scrollOffset.current = 0;
       scrollRef.current?.scrollTo({ y: 0, animated: false });
     };
     if (reduceMotion) {
@@ -111,54 +108,7 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
     return true;
   }
 
-  function canPage(distance: number) {
-    const maximum = Math.max(0, contentHeight - pageViewportHeight);
-    const offset = Math.min(maximum, scrollOffset.current);
-    const forward = distance > 0;
-    const remaining = forward ? maximum - offset : offset;
-    return Boolean(pages?.[page + (forward ? 1 : -1)]) && remaining <= 32;
-  }
-
-  function scrollOrPage(distance: number) {
-    const maximum = Math.max(0, contentHeight - pageViewportHeight);
-    const offset = Math.min(maximum, scrollOffset.current);
-    if (canPage(distance)) return selectPage(page + (distance > 0 ? 1 : -1));
-    const y = Math.max(0, Math.min(maximum, offset + distance));
-    if (y !== offset) {
-      scrollOffset.current = y;
-      scrollRef.current?.scrollTo({ y, animated: false });
-    }
-    return false;
-  }
-
-  const onWheel = useEffectEvent((event: WheelEvent) => {
-    if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY) || !event.deltaY) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const gesture = wheelGesture.current;
-    const direction = Math.sign(event.deltaY);
-    if (event.timeStamp - gesture.lastAt > 180 || gesture.direction !== direction) {
-      gesture.distance = 0;
-      gesture.paged = false;
-    }
-    gesture.lastAt = event.timeStamp;
-    gesture.direction = direction;
-    if (gesture.paged) return;
-    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1;
-    gesture.distance += event.deltaY * unit;
-    if (Math.abs(gesture.distance) >= 24) {
-      gesture.paged = scrollOrPage(gesture.distance);
-      gesture.distance = 0;
-    }
-  });
-  const grouped = pages !== null;
-  useEffect(() => {
-    if (Platform.OS !== "web" || !grouped) return;
-    const node = cardRef.current as unknown as HTMLElement | null;
-    const wheel = (event: WheelEvent) => onWheel(event);
-    node?.addEventListener("wheel", wheel, { passive: false });
-    return () => node?.removeEventListener("wheel", wheel);
-  }, [cardRef, grouped]);
+  useSamePlaceWheel(cardRef, pages !== null, (direction) => selectPage(page + direction));
 
   const touchStart = useRef<MapPoint | null>(null);
   function trackTouch({ nativeEvent }: Parameters<NonNullable<ComponentProps<typeof View>["onTouchStart"]>>[0]) {
@@ -179,13 +129,13 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
       const start = touchStart.current;
       const touch = nativeEvent.touches.length === 1 ? nativeEvent.touches[0] : undefined;
       if (reduceMotion || changingPage.current || !start || !touch) return;
-      const y = touch.pageY - start.y;
-      if (Math.abs(y) > Math.abs(touch.pageX - start.x) && canPage(-y))
-        slide.setValue(Math.max(-travel, Math.min(travel, y * 0.6)));
+      const x = touch.pageX - start.x;
+      if (Math.abs(x) > Math.abs(touch.pageY - start.y) && pages?.[page - Math.sign(x)])
+        slide.setValue(Math.max(-travel, Math.min(travel, x * 0.6)));
     },
     onTouchEnd: (event) => {
       const movement = touchMovement(event);
-      if (movement && Math.abs(movement.y) >= 38 && Math.abs(movement.y) > Math.abs(movement.x) && scrollOrPage(-movement.y)) return;
+      if (movement && Math.abs(movement.x) >= 38 && Math.abs(movement.x) > Math.abs(movement.y) && selectPage(page - Math.sign(movement.x))) return;
       if (!reduceMotion && !changingPage.current) animateSlide(0, 130, Easing.out(Easing.quad));
     },
     onTouchCancel: () => {
@@ -198,10 +148,10 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
     tabIndex: 0 as const,
     onKeyDown: (event) => {
       const { key } = event.nativeEvent;
-      if (key !== "ArrowDown" && key !== "ArrowUp") return;
+      if (key !== "ArrowRight" && key !== "ArrowLeft") return;
       event.preventDefault();
       event.stopPropagation();
-      selectPage(page + (key === "ArrowDown" ? 1 : -1));
+      selectPage(page + (key === "ArrowRight" ? 1 : -1));
     },
   } : {};
 
@@ -216,17 +166,14 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
         style={[styles.card, !isEvent && styles.incidentCard, placement, pages && { height: height || groupedHeightLimit }]}>
         <Animated.View {...(pages ? swipeTarget : {})}
           style={[pages ? styles.pageContent : styles.singleContent,
-            { transform: [{ translateY: pages ? slide : entry }],
+            { transform: pages ? [{ translateX: slide }] : [{ translateY: entry }],
               ...(pages ? { opacity: slide.interpolate({ inputRange: [-travel, 0, travel], outputRange: [0, 1, 0], extrapolate: "clamp" }) } : {}),
             }]}>
-        <ScrollView ref={scrollRef} style={[styles.scroll, pages && styles.pageScroll]} scrollEnabled={!grouped}
-          onScroll={grouped ? ({ nativeEvent }) => { scrollOffset.current = nativeEvent.contentOffset.y; } : undefined}
-          scrollEventThrottle={32}
-          onLayout={grouped ? ({ nativeEvent }) => setPageViewportHeight(nativeEvent.layout.height) : undefined}
+        <ScrollView ref={scrollRef} style={[styles.scroll, pages && styles.pageScroll]}
           onContentSizeChange={(_, measuredHeight) => setContentHeight(Math.ceil(measuredHeight) + 2)}
-          contentContainerStyle={[styles.content, pages && styles.pagedContent]}>
+          contentContainerStyle={styles.content}>
           {isEvent ? <View testID="event-preview-cover"
-            style={[styles.cover, pages && styles.pagedCover]}><EventCoverImage uri={item.value.coverPhotoUrl} onExpired={onExpired} placeholder={
+            style={styles.cover}><EventCoverImage uri={item.value.coverPhotoUrl} onExpired={onExpired} placeholder={
             <View style={StyleSheet.absoluteFill}>
               <CoverPlaceholder tag={item.value.tags[0]} />
               <EventWaves testID="event-preview-waves" />
@@ -273,22 +220,7 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
         {pages ? <View style={styles.pageFooter} onLayout={({ nativeEvent }) => setFooterHeight(nativeEvent.layout.height)}>
           <GradientButton label={t("discover.viewEvent")} onPress={() => { if (!changingPage.current) onOpen(); }} />
         </View> : null}
-        {pages ? <View testID="same-place-dots" pointerEvents="box-none" style={styles.dots}>
-          {samePlaceDotWindow(pages.length, page).map(({ index, small }) => (
-            <Pressable key={pages[index]!.id} accessibilityRole="button"
-              accessibilityLabel={t("discover.samePlaceDot", { title: pages[index]!.title, position: index + 1, total: pages.length })}
-              accessibilityState={{ selected: page === index }} style={styles.dotButton} onPress={() => selectPage(index)}
-              {...(Platform.OS === "web" ? {
-                onTouchStart: trackTouch,
-                onTouchEnd: (event: Parameters<typeof touchMovement>[0]) => {
-                  const movement = touchMovement(event);
-                  if (movement && Math.hypot(movement.x, movement.y) < 12) selectPage(index);
-                },
-              } : {})}>
-              <View style={[styles.dot, small && styles.smallDot, page === index && styles.activeDot]} />
-            </Pressable>
-          ))}
-        </View> : null}
+        {pages ? <SamePlaceDots pages={pages} current={page} onSelect={selectPage} testID="same-place-dots" /> : null}
       </View>
     </View>
   );
@@ -310,15 +242,8 @@ function createStyles(theme: Palette) {
     scroll: { flexGrow: 0, flexShrink: 1 },
     singleContent: { flexShrink: 1 },
     pageContent: { flex: 1, minHeight: 0, overflow: "hidden" },
-    pageScroll: { flexGrow: 1 },
-    pagedContent: { paddingRight: 44 },
-    pageFooter: { flexShrink: 0, paddingHorizontal: 14, paddingBottom: 14, paddingTop: 6 },
-    pagedCover: { marginRight: -44 },
-    dots: { position: "absolute", right: 0, top: 0, bottom: 0, justifyContent: "center" },
-    dotButton: { width: 44, height: 24, alignItems: "center", justifyContent: "center" },
-    dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.ink, opacity: 0.3 },
-    smallDot: { width: 5, height: 5 },
-    activeDot: { opacity: 1 },
+    pageScroll: { flexGrow: 1, ...(Platform.OS === "web" ? { touchAction: "pan-y" } : {}) },
+    pageFooter: { flexShrink: 0, paddingHorizontal: 14, paddingBottom: 56, paddingTop: 6 },
     content: { padding: 14, gap: 8 },
     arrow: { position: "absolute", width: 14, height: 14, backgroundColor: theme.surfaceRaised, borderRightWidth: 1, borderBottomWidth: 1, borderColor: theme.line, transform: [{ rotate: "45deg" }] },
     arrowAbove: { transform: [{ rotate: "225deg" }] },

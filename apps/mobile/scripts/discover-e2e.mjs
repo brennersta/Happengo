@@ -418,11 +418,11 @@ async function assertSamePlaceEvents(browser) {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     const slidingContent = card.locator('[data-preview-swipe="true"]').first();
     const touch = await page.context().newCDPSession(page);
-    const x = cardBox.x + 100;
+    const x = cardBox.x + cardBox.width / 2;
     const startY = cardBox.y + cardBox.height / 2;
     await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: startY }] });
     for (const distance of [16, 40, 75]) {
-      await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: startY - distance }] });
+      await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - distance, y: startY }] });
     }
     assert(Number(await slidingContent.evaluate((node) => getComputedStyle(node).opacity)) < 1,
       "The preview did not visibly follow the swipe.");
@@ -446,14 +446,14 @@ async function assertSamePlaceEvents(browser) {
       return currentHeight != null && Math.abs(currentHeight - initialHeight) < 2;
     }, cardBox.height);
     await page.mouse.move(cardBox.x + 100, cardBox.y + cardBox.height / 2);
-    await page.mouse.wheel(0, 100);
+    await page.mouse.wheel(100, 0);
     await previewTitle.getByText("Same place later", { exact: true }).waitFor();
-    await page.mouse.wheel(0, -100);
+    await page.mouse.wheel(-100, 0);
     await previewTitle.getByText("Same place early", { exact: true }).waitFor();
     await card.focus();
-    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowRight");
     await previewTitle.getByText("Same place later", { exact: true }).waitFor();
-    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowLeft");
     await previewTitle.getByText("Same place early", { exact: true }).waitFor();
     const action = await viewEvent.boundingBox();
     assert(action && action.y + action.height <= cardBox.y + cardBox.height - 12,
@@ -467,13 +467,19 @@ async function assertSamePlaceEvents(browser) {
     const actions = page.getByRole("button", { name: "More event actions" });
     const share = page.getByRole("button", { name: "Share", exact: true });
     await share.waitFor({ state: "hidden" });
+    const detailFacts = page.getByTestId("event-detail-facts");
+    const factsTop = (await detailFacts.boundingBox())?.y;
     await actions.click();
     await share.waitFor();
+    assert((await detailFacts.boundingBox())?.y === factsTop, "Opening event actions shifted the details.");
     await page.getByRole("button", { name: "Edit event", exact: true }).waitFor();
     await actions.click();
     await share.waitFor({ state: "hidden" });
     const navigation = page.getByTestId("event-detail-place-navigation");
-    await navigation.getByRole("button", { name: "Next event", exact: true }).click();
+    const detailBox = await page.getByTestId("event-detail-card").boundingBox();
+    assert(detailBox, "The event details are missing.");
+    await page.mouse.move(detailBox.x + 50, detailBox.y + 50);
+    await page.mouse.wheel(100, 0);
     await detailTitle.getByText("Same place later", { exact: true }).waitFor();
     await navigation.getByRole("button", { name: "Previous event", exact: true }).click();
     await detailTitle.getByText("Same place early", { exact: true }).waitFor();
