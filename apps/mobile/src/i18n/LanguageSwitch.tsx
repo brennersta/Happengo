@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
@@ -56,8 +56,8 @@ export function LanguageSwitch({ heading }: { heading: ReactNode }) {
 
   return (
     <View style={[styles.block, expanded && web && styles.raised]} {...(web && expanded ? {
-      onKeyDown: (event) => {
-        if (event.key !== "Escape") return;
+      onKeyDown: (event: Parameters<NonNullable<ComponentProps<typeof View>["onKeyDown"]>>[0]) => {
+        if (event.nativeEvent.key !== "Escape") return;
         event.stopPropagation();
         setExpanded(false);
       },
