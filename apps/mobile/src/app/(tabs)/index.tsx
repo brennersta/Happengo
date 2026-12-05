@@ -16,7 +16,7 @@ import { fetchClient } from "@/api/client";
 import { AddressSearch } from "@/geocoding/AddressSearch";
 import type { GeocodePlace } from "@/geocoding/photon";
 import { EventLanguageChoices } from "@/events/EventLanguageChoices";
-import { discoverQuery, emptyDiscoverFilters, type DiscoverFilters, type DiscoverSort } from "@/events/discoverFilters";
+import { discoverDateWindow, discoverQuery, emptyDiscoverFilters, type DiscoverFilters, type DiscoverSort } from "@/events/discoverFilters";
 import { localTimeZone } from "@/events/createEventForm";
 import { attendanceCountsMessage, attendanceView } from "@/events/attendanceCopy";
 import { displayAddress } from "@/events/displayAddress";
@@ -779,7 +779,9 @@ export default function DiscoverScreen() {
         <FilterDrawer
           presentation={phone ? "sheet" : "drawer"}
           draft={draft}
-          counts={countSource}
+          events={countSource}
+          now={now}
+          timeZoneId={timeZoneId}
           kind={phone ? discoverKind : undefined}
           onKind={phone ? (kind) => { setDiscoverKind(kind); clearSelectedMarker(); } : undefined}
           onChange={setDraft}
@@ -868,7 +870,9 @@ function discoverChromeProps() {
 function FilterDrawer({
   presentation,
   draft,
-  counts,
+  events,
+  now,
+  timeZoneId,
   kind,
   onKind,
   onChange,
@@ -878,7 +882,9 @@ function FilterDrawer({
 }: {
   presentation: "drawer" | "sheet";
   draft: DiscoverFilters;
-  counts: MapEvent[];
+  events: MapEvent[];
+  now: number;
+  timeZoneId: string;
   kind?: DiscoverKind;
   onKind?: (kind: DiscoverKind) => void;
   onChange: (next: DiscoverFilters) => void;
@@ -892,6 +898,9 @@ function FilterDrawer({
   const sheet = presentation === "sheet";
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const currentTime = new Date(now);
+  const liveCount = events.filter((event) => isHappeningNow(event.startAt, event.endAt, currentTime)).length;
+  const liveLabel = t("discover.happeningNowOnly");
   return (
     <View pointerEvents="auto" style={[styles.drawerScrim, sheet && [styles.sheetScrim, { paddingBottom: safeEdge(0, insets.bottom, "bottom") }]]} {...discoverChromeProps()}>
       <Pressable accessibilityLabel={t("discover.closeFilters")} style={styles.scrim} onPress={onClose} />
@@ -917,22 +926,38 @@ function FilterDrawer({
               </View>
             </>
           ) : null}
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityLabel={`${liveLabel}, ${liveCount}`}
+            accessibilityState={{ checked: draft.happeningNow }}
+            onPress={() => onChange({ ...draft, happeningNow: !draft.happeningNow })}
+            style={styles.toggleRow}
+          >
+            <Text style={styles.toggleLabel}>{liveLabel} <Text style={styles.toggleCount}>{liveCount}</Text></Text>
+            <View style={[styles.switchTrack, draft.happeningNow && styles.switchOn]}>
+              <View style={[styles.switchThumb, draft.happeningNow && styles.switchThumbOn]} />
+            </View>
+          </Pressable>
           <Text style={styles.section}>{t("discover.when")}</Text>
           <View style={styles.chips}>
-            {(["now", "today", "weekend", "next7days"] as const).map((when) => (
-              <Chip
+            {(["now", "today", "weekend", "next7days"] as const).map((when) => {
+              const window = discoverDateWindow(currentTime, when, timeZoneId);
+              const count = window ? events.filter((event) =>
+                Date.parse(event.startAt) < window.end && Date.parse(event.endAt) > window.start).length : events.length;
+              return <Chip
                 key={when}
                 label={t(`discover.when${when[0]!.toUpperCase()}${when.slice(1)}`)}
+                count={count}
                 selected={draft.when === when}
                 onPress={() => onChange({ ...draft, when })}
-              />
-            ))}
+              />;
+            })}
           </View>
           <Text style={styles.section}>{t("discover.filterByTags")}</Text>
           <View style={styles.chips}>
             {EVENT_TAGS.map((tag) => {
               const selected = draft.tags.includes(tag);
-              const count = counts.filter((event) => event.tags.includes(tag)).length;
+              const count = events.filter((event) => event.tags.includes(tag)).length;
               return (
                 <Chip
                   key={tag}
@@ -948,18 +973,8 @@ function FilterDrawer({
             })}
           </View>
           <Text style={styles.section}>{t("eventLanguage.filter")}</Text>
-          <EventLanguageChoices value={draft.languages} onChange={(languages) => onChange({ ...draft, languages })} />
-          <Pressable
-            accessibilityRole="switch"
-            accessibilityState={{ checked: draft.happeningNow }}
-            onPress={() => onChange({ ...draft, happeningNow: !draft.happeningNow })}
-            style={styles.toggleRow}
-          >
-            <Text style={styles.toggleLabel}>{t("discover.happeningNowOnly")}</Text>
-            <View style={[styles.switchTrack, draft.happeningNow && styles.switchOn]}>
-              <View style={[styles.switchThumb, draft.happeningNow && styles.switchThumbOn]} />
-            </View>
-          </Pressable>
+          <EventLanguageChoices value={draft.languages} onChange={(languages) => onChange({ ...draft, languages })}
+            countForLanguage={(language) => events.filter((event) => event.languages?.includes(language)).length} />
         </ScrollView>
         <View style={styles.drawerFooter}>
           <View collapsable={false} testID="tour-apply">
@@ -1056,7 +1071,8 @@ function createStyles(theme: Palette) {
   section: { color: theme.ink, fontSize: 16, fontWeight: "700" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   toggleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderWidth: 1, borderColor: theme.line, borderRadius: 12, padding: 12 },
-  toggleLabel: { color: theme.ink, fontSize: 15, fontWeight: "600" },
+  toggleLabel: { color: theme.ink, fontSize: 15, fontWeight: "600", flexShrink: 1 },
+  toggleCount: { color: theme.muted, fontWeight: "400" },
   switchTrack: { width: 42, height: 24, borderRadius: 12, backgroundColor: theme.line, padding: 2 },
   switchOn: { backgroundColor: theme.primary },
   switchThumb: { width: 20, height: 20, borderRadius: 10, backgroundColor: theme.surface },
