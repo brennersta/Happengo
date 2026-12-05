@@ -8,6 +8,7 @@ export const clusterMaxZoom = 18;
 export type MarkerPointProps = {
   markerId: string;
   kind: "event" | "incident";
+  eventCount: number;
 };
 
 export type MarkerClusterProps = {
@@ -40,7 +41,7 @@ export function createMarkerIndex(markers: readonly MapMarker[]): MarkerIndex {
     maxZoom: clusterMaxZoom,
     minPoints: 2,
     map: (props) => ({
-      events: props.kind === "incident" ? 0 : 1,
+      events: props.eventCount,
       incidents: props.kind === "incident" ? 1 : 0,
     }),
     reduce: (accumulated, props) => {
@@ -48,7 +49,7 @@ export function createMarkerIndex(markers: readonly MapMarker[]): MarkerIndex {
       accumulated.incidents += props.incidents;
     },
   });
-  index.load(markers.filter((marker) => !marker.placeCount).map(markerFeature));
+  index.load(markers.map(markerFeature));
   return index;
 }
 
@@ -56,17 +57,12 @@ function markerFeature(marker: MapMarker): PointFeature<MarkerPointProps> {
   return {
     type: "Feature",
     geometry: { type: "Point", coordinates: [marker.coordinate.longitude, marker.coordinate.latitude] },
-    properties: { markerId: marker.id, kind: marker.kind ?? "event" },
+    properties: {
+      markerId: marker.id,
+      kind: marker.kind ?? "event",
+      eventCount: marker.kind === "incident" ? 0 : (marker.placeCount ?? 1),
+    },
   };
-}
-
-export function markerFeatures(index: MarkerIndex, markers: readonly MapMarker[], bbox: MapBBox, zoom: number) {
-  const [west, south, east, north] = bbox;
-  const right = east < west ? east + 360 : east;
-  const places = markers.filter(({ placeCount, coordinate: { longitude, latitude } }) =>
-    placeCount && latitude >= south && latitude <= north &&
-      longitude + 360 * Math.ceil((west - longitude) / 360) <= right);
-  return [...index.getClusters(bbox, Math.floor(zoom)), ...places.map(markerFeature)];
 }
 
 export function markerSignature(markers: readonly MapMarker[]): string {

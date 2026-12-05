@@ -1,4 +1,4 @@
-import { clusterColors, clusterGroup, clusterMaxZoom, clusterTarget, createMarkerIndex, isClusterFeature, markerFeatures, spiderOffsets } from "./clusterMarkers";
+import { clusterColors, clusterGroup, clusterMaxZoom, clusterTarget, createMarkerIndex, isClusterFeature, spiderOffsets } from "./clusterMarkers";
 import type { MapMarker } from "./types";
 
 function marker(id: string, longitude: number, latitude: number, kind: "event" | "incident" = "event"): MapMarker {
@@ -76,14 +76,23 @@ test("a thousand markers collapse to far fewer clusters than pins", () => {
 });
 
 
-test("a same-place pin is rendered independently of zoom clusters", () => {
-  const markers = [
+test("a same-place pin counts all its events inside a cluster and reappears when zoomed in", () => {
+  const index = createMarkerIndex([
     { ...marker("place", 24.75, 59.437), placeCount: 2 },
     marker("nearby", 24.751, 59.437),
-    marker("incident", 24.75, 59.437, "incident"),
-  ];
-  const index = createMarkerIndex(markers);
-  const features = markerFeatures(index, markers, tallinn, 10);
-  expect(features.filter(isClusterFeature)[0]?.properties.point_count).toBe(2);
-  expect(features.flatMap((feature) => isClusterFeature(feature) ? [] : [feature.properties.markerId])).toEqual(["place"]);
+    marker("incident", 24.752, 59.437, "incident"),
+  ]);
+  const features = index.getClusters(tallinn, 10);
+  expect(features).toHaveLength(1);
+  expect(features[0]?.properties).toMatchObject({ cluster: true, point_count: 3, events: 3, incidents: 1 });
+  expect(index.getClusters(tallinn, clusterMaxZoom).map((feature) => feature.properties)).toEqual(
+    expect.arrayContaining([expect.objectContaining({ markerId: "place", eventCount: 2 })]),
+  );
+});
+
+test("a same-place pin with no neighbors stays a single map point", () => {
+  const index = createMarkerIndex([{ ...marker("place", 24.75, 59.437), placeCount: 2 }]);
+  const features = index.getClusters(tallinn, 8);
+  expect(features).toHaveLength(1);
+  expect(features[0]?.properties).toMatchObject({ markerId: "place", eventCount: 2 });
 });
