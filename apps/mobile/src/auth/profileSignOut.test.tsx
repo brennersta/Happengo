@@ -40,6 +40,16 @@ test("signed-out profile opens as a popup over the map", async () => {
   expect(renderer.root.findByType(MapPopup).props.dialog).toBe("detail");
   expect(renderer.root.findByProps({ accessibilityRole: "header" }).props.children).toBe("Profile");
   expect(renderer.root.findAll((node) => node.props?.children === "Sign in to create and manage your events.").length).toBeGreaterThan(0);
-  expect(renderer.root.findAllByProps({ accessibilityRole: "radio" }).length).toBeGreaterThan(0);
+  const languageButton = renderer.root.findAllByProps({ accessibilityLabel: "Language: English" })[0];
+  expect(languageButton.props.accessibilityState.expanded).toBe(false);
+  expect(renderer.root.findAllByProps({ accessibilityRole: "radio" })).toHaveLength(0);
+  await act(async () => languageButton.props.onPress());
+  expect(languageButton.props.accessibilityState.expanded).toBe(true);
+  for (const language of ["English", "Português (Brasil)", "Eesti", "Русский"]) {
+    expect(renderer.root.findAllByProps({ accessibilityRole: "radio" })
+      .some((option) => option.findAll((node) => node.props.children === language).length > 0)).toBe(true);
+  }
+  await act(async () => languageButton.props.onPress());
+  expect(renderer.root.findAllByProps({ accessibilityRole: "radio" })).toHaveLength(0);
   expect(renderer.root.findAllByProps({ accessibilityLabel: "Close" }).length).toBeGreaterThan(0);
 });

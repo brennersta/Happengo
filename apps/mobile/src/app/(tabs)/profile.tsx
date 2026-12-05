@@ -93,7 +93,7 @@ export default function ProfileScreen() {
   return (
     <MapPopup dialog="detail">
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text accessibilityRole="header" style={styles.title}>{t("tabs.profile")}</Text>
+        <LanguageSwitch heading={<Text accessibilityRole="header" style={styles.title}>{t("tabs.profile")}</Text>} />
         {session.isPending ? null : session.data ? (
           <>
             {profile.isPending ? <Text style={styles.body}>{t("profile.loading")}</Text> : profile.isError ? (
@@ -145,7 +145,6 @@ export default function ProfileScreen() {
                 {profile.data.isModerator ? <GradientButton label={t("adminStats.title")} onPress={() => router.push("/admin-stats" as never)} /> : null}
               </>
             ) : null}
-            <LanguageSwitch />
             <GradientButton variant="tonal" label={t("auth.signOut")} onPress={() => void signOut()} />
           </>
         ) : (
@@ -153,7 +152,6 @@ export default function ProfileScreen() {
             <Wordmark variant={wordmarkVariant(theme)} />
             <Text style={styles.body}>{t("auth.intro")}</Text>
             <SignInButton onSignedIn={() => void onSignedIn()} />
-            <LanguageSwitch />
           </>
         )}
         <Pressable accessibilityRole="link" onPress={() => router.push("/contact" as never)}
@@ -184,7 +182,7 @@ function ReplayTourRow() {
 function createStyles(theme: Palette) {
   return StyleSheet.create({
     content: { padding: 22, paddingTop: 4, gap: 10 },
-    title: { color: theme.ink, ...typography.heading },
+    title: { color: theme.ink, flexShrink: 1, ...typography.heading },
     body: { color: theme.muted, fontSize: 15, lineHeight: 22 },
     label: { color: theme.ink, fontSize: 14, fontWeight: "600", marginTop: 8 },
     input: { minHeight: 46, borderWidth: 1, borderColor: theme.line, borderRadius: 10, paddingHorizontal: 12, color: theme.ink, backgroundColor: theme.surface, fontSize: 16 },
