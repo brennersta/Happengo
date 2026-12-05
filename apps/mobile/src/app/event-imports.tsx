@@ -159,6 +159,9 @@ export default function EventImportsScreen() {
           <Text style={styles.meta}>{event.address}</Text>
           <Text style={styles.meta}>{event.latitude}, {event.longitude}</Text>
           <Text style={styles.meta}>{event.tags.map((tag) => t(`tags.${tag}`)).join(" · ")}</Text>
+          {event.languages?.length ? <Text style={styles.meta}>
+            {t("eventLanguage.label")} · {event.languages.map((language) => t(`profile.languages.${language}`)).join(" · ")}
+          </Text> : null}
           {event.description ? <Text style={styles.meta}>{event.description}</Text> : null}
           {event.organiserName ? <Text style={styles.meta}>{event.organiserName}</Text> : null}
           {event.sourceLicense ? <Text style={styles.meta}>{event.sourceLicense}</Text> : null}

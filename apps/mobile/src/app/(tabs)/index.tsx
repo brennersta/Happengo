@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import { fetchClient } from "@/api/client";
 import { AddressSearch } from "@/geocoding/AddressSearch";
 import type { GeocodePlace } from "@/geocoding/photon";
+import { EventLanguageChoices } from "@/events/EventLanguageChoices";
 import { discoverQuery, emptyDiscoverFilters, type DiscoverFilters, type DiscoverSort } from "@/events/discoverFilters";
 import { localTimeZone } from "@/events/createEventForm";
 import { attendanceCountsMessage, attendanceView } from "@/events/attendanceCopy";
@@ -158,7 +159,7 @@ export default function DiscoverScreen() {
     longitude: (bounds.southWest.longitude + bounds.northEast.longitude) / 2,
     latitude: (bounds.southWest.latitude + bounds.northEast.latitude) / 2,
   }), [bounds]);
-  const filtered = applied.tags.length > 0 || applied.happeningNow || applied.when !== "now";
+  const filtered = applied.languages.length > 0 || applied.tags.length > 0 || applied.happeningNow || applied.when !== "now";
   const loadEvents = useCallback(async (filters: DiscoverFilters, sort: DiscoverSort = "time") => {
     const { data, error, response } = await fetchClient.GET("/v1/events", {
       params: { query: discoverQuery(bbox, filters, timeZoneId, sort) },
@@ -167,24 +168,24 @@ export default function DiscoverScreen() {
     return data;
   }, [bbox, t, timeZoneId]);
   const viewportQuery = useQuery({
-    queryKey: ["discover-events", bbox, timeZoneId, "", false, "now"],
+    queryKey: ["discover-events", bbox, timeZoneId, "", false, "now", "time", ""],
     queryFn: () => loadEvents(emptyDiscoverFilters),
     enabled: !tourActive,
     staleTime: 15_000,
     placeholderData: selectedMarkerId ? (previous) => previous : undefined,
   });
   const filteredQuery = useQuery({
-    queryKey: ["discover-events", bbox, timeZoneId, applied.tags.join(","), applied.happeningNow, applied.when],
+    queryKey: ["discover-events", bbox, timeZoneId, applied.tags.join(","), applied.happeningNow, applied.when, "time", applied.languages.join(",")],
     enabled: filtered && !tourActive,
     queryFn: () => loadEvents(applied),
     staleTime: 15_000,
     placeholderData: selectedMarkerId ? (previous, query) => {
-      const current = [timeZoneId, applied.tags.join(","), applied.happeningNow, applied.when];
+      const current = [timeZoneId, applied.tags.join(","), applied.happeningNow, applied.when, "time", applied.languages.join(",")];
       return current.every((value, index) => query?.queryKey[index + 2] === value) ? previous : undefined;
     } : undefined,
   });
   const popularQuery = useQuery({
-    queryKey: ["discover-events", bbox, timeZoneId, applied.tags.join(","), applied.happeningNow, applied.when, "popular"],
+    queryKey: ["discover-events", bbox, timeZoneId, applied.tags.join(","), applied.happeningNow, applied.when, "popular", applied.languages.join(",")],
     queryFn: () => loadEvents(applied, "popular"),
     enabled: mode === "list" && !tourActive,
     staleTime: 15_000,
@@ -277,7 +278,7 @@ export default function DiscoverScreen() {
     incidentCategory: incident.category,
   }));
   const visibleMarkers = tourActive || discoverKind === "events" ? markers : discoverKind === "incidents" ? incidentMarkers : [...markers, ...incidentMarkers];
-  const activeCount = applied.tags.length + (applied.happeningNow ? 1 : 0) + (applied.when !== "now" ? 1 : 0);
+  const activeCount = applied.tags.length + applied.languages.length + (applied.happeningNow ? 1 : 0) + (applied.when !== "now" ? 1 : 0);
   const showList = !tourActive && mode === "list";
   const showMap = !showList;
   const emptyState = discoverEmptyState({
@@ -945,6 +946,8 @@ function FilterDrawer({
               );
             })}
           </View>
+          <Text style={styles.section}>{t("eventLanguage.filter")}</Text>
+          <EventLanguageChoices value={draft.languages} onChange={(languages) => onChange({ ...draft, languages })} />
           <Pressable
             accessibilityRole="switch"
             accessibilityState={{ checked: draft.happeningNow }}

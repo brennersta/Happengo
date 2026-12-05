@@ -7,15 +7,17 @@ export type WhenFilter = "now" | "today" | "weekend" | "next7days";
 
 export type DiscoverFilters = {
   tags: EventTag[];
+  languages: string[];
   happeningNow: boolean;
   when: WhenFilter;
 };
 
-export const emptyDiscoverFilters: DiscoverFilters = { tags: [], happeningNow: false, when: "now" };
+export const emptyDiscoverFilters: DiscoverFilters = { tags: [], languages: [], happeningNow: false, when: "now" };
 
 export function discoverQuery(bbox: string, filters: DiscoverFilters, timeZoneId = localTimeZone(), sort: DiscoverSort = "time"): {
   bbox: string;
   tags?: EventTag[];
+  languages?: string[];
   happeningNow?: boolean;
   when?: WhenFilter;
   timeZoneId: string;
@@ -25,6 +27,7 @@ export function discoverQuery(bbox: string, filters: DiscoverFilters, timeZoneId
     bbox,
     timeZoneId,
     ...(sort === "popular" ? { sort } : {}),
+    ...(filters.languages.length > 0 ? { languages: filters.languages } : {}),
     ...(filters.tags.length > 0 ? { tags: filters.tags } : {}),
     ...(filters.happeningNow ? { happeningNow: true } : {}),
     ...(filters.when !== "now" ? { when: filters.when } : {}),

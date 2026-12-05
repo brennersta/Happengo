@@ -34,6 +34,7 @@ import { EventContentSwitches } from "@/events/EventContentSwitches";
 import { useEventPhotoUploads, photoLimit } from "@/events/useEventPhotoUploads";
 import { SuspendedBanner, useSuspension } from "@/auth/SuspendedBanner";
 import { problemCode, problemMessageKey } from "@/api/problemCopy";
+import { EventLanguageChoices } from "@/events/EventLanguageChoices";
 import { uniqueFriendTags } from "@/friends/friendTags";
 import type { components } from "@happengo/api-client";
 import { EVENT_TAGS, type EventTag } from "@/map/markerStyle";
@@ -148,6 +149,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
   const [visibility, setVisibility] = useState<Visibility>(event?.visibility ?? "public");
   const [approvalMode, setApprovalMode] = useState<ApprovalMode>(event?.approvalMode ?? "open");
   const [tags, setTags] = useState<EventTag[]>((event?.tags ?? []) as EventTag[]);
+  const [languages, setLanguages] = useState<string[]>(event?.languages ?? []);
   const [invitedFriendTags, setInvitedFriendTags] = useState<string[]>(event?.invitedFriendTags ?? []);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<"signInRequired" | "createError" | null>(null);
@@ -238,7 +240,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
     }
     const when = freshStartNow(whenDraft);
     const values: CreateEventFormValues = {
-      title, description, externalUrl, startDate: when.start.date, startTime: when.start.time, endDate: when.end.date, endTime: when.end.time, timeZoneId, address, location, visibility, approvalMode, tags,
+      title, description, externalUrl, startDate: when.start.date, startTime: when.start.time, endDate: when.end.date, endTime: when.end.time, timeZoneId, address, location, visibility, approvalMode, tags, languages,
       invitedFriendTags: visibility === "friends_only" ? invitedFriendTags : undefined,
     };
     const result = validateCreateEventForm(values, undefined, event?.imported === true);
@@ -269,6 +271,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
             longitude: result.request.longitude,
             latitude: result.request.latitude,
             tags: result.request.tags,
+            languages: result.request.languages,
             ...(result.request.invitedFriendTags !== undefined ? { invitedFriendTags: result.request.invitedFriendTags } : {}),
           },
         })
@@ -329,6 +332,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
     visibility,
     approvalMode,
     tags,
+    languages,
     invitedFriendTags: visibility === "friends_only" ? invitedFriendTags : undefined,
   }, undefined, event?.imported === true);
   const blocker = validated.ok ? null : validated.error;
@@ -374,6 +378,8 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
               })}
             </View> : null}
             {validationError === "tags" ? <Text accessibilityRole="alert" style={styles.error}>{t("createEvent.errors.tags")}</Text> : null}
+            <Text style={styles.label}>{t("eventLanguage.label")}</Text>
+            <EventLanguageChoices value={languages} onChange={setLanguages} />
             <EventTimingChoices
               choice={whenDraft.choice}
               duration={whenDraft.duration}

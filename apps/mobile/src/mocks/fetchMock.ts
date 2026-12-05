@@ -291,6 +291,7 @@ export async function enableFetchMocks(): Promise<void> {
       }
       return Response.json(listEvents(bbox, new Date(), {
         tags: url.searchParams.getAll("tags"),
+        languages: url.searchParams.getAll("languages"),
         happeningNow: url.searchParams.get("happeningNow") === "true",
         when: when as "now" | "today" | "weekend" | "next7days",
         timeZoneId, sort,

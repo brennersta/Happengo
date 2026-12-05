@@ -55,7 +55,8 @@ public sealed record EventResponse(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SourceName = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SourceUrl = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SourceLicense = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? OrganiserName = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? OrganiserName = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? Languages = null);
 
 public enum ModerationState
 {
@@ -134,7 +135,7 @@ internal static class EventMapping
             PreviewOpenCount: viewTotals?.Preview, PageViewCount: viewTotals?.Page,
             ExternalUrl: firstPhotoOnly ? null : e.ExternalUrl,
             Imported: e.Imported ? true : null, SourceName: e.SourceName, SourceUrl: e.SourceUrl,
-            SourceLicense: e.SourceLicense, OrganiserName: e.OrganiserName);
+            SourceLicense: e.SourceLicense, OrganiserName: e.OrganiserName, Languages: e.Languages.Count > 0 ? e.Languages : null);
 
     public static async Task<EventResponse[]> ToResponsesAsync(
         this IReadOnlyList<Event> events,

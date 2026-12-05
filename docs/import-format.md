@@ -23,6 +23,7 @@ In Profile, open **Event imports**. Select **Choose JSON file** to load a `.json
     "longitude": -43.850,
     "latitude": -19.769,
     "tags": ["Music"],
+    "languages": ["pt-BR"],
     "sourceName": "Agenda cultural",
     "sourceUrl": "https://example.org/programacao/concerto",
     "sourceLicense": "CC BY 4.0",
@@ -31,7 +32,7 @@ In Profile, open **Event imports**. Select **Choose JSON file** to load a `.json
 ]
 ```
 
-Replace the example date, coordinates and link with verified values. Use ISO 8601 timestamps with an offset and an IANA time zone. The start must be at most 120 days ahead and the end must follow the start. Use longitude between −180 and 180 and latitude between −90 and 90. Use Happengo's existing tags in order, with the primary tag first. Regular event title and description limits apply. Source and optional public organiser names are capped at 160 characters, and the optional license at 240.
+Replace the example date, coordinates and link with verified values. Use ISO 8601 timestamps with an offset and an IANA time zone. The start must be at most 120 days ahead and the end must follow the start. Use longitude between −180 and 180 and latitude between −90 and 90. Use Happengo's existing tags in order, with the primary tag first. The optional languages array accepts en, et, pt-BR, and ru. Use it for languages confirmed by the organizer. Omit it when the event language is unknown. Regular event title and description limits apply. Source and optional public organiser names are capped at 160 characters, and the optional license at 240.
 
 ## Attribution checklist
 

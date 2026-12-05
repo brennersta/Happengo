@@ -77,6 +77,8 @@ internal sealed class EventConfiguration : IEntityTypeConfiguration<Event>
             .HasConversion<string>()
             .HasMaxLength(32);
 
+        builder.PrimitiveCollection(e => e.Languages).HasColumnType("text[]").HasDefaultValueSql("ARRAY[]::text[]");
+
         builder.HasIndex(e => e.Location).HasMethod("gist");
         builder.HasIndex(e => e.ShareTokenHash).IsUnique();
         builder.HasIndex(e => e.OwnerId);

@@ -1,4 +1,8 @@
 {
+  "eventLanguage": {
+    "label": "Sündmuse keeled",
+    "filter": "Filtreeri sündmuse keele järgi"
+  },
   "eventImport": {
     "title": "Ürituste import",
     "chooseFile": "Vali JSON-fail",

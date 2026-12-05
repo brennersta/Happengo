@@ -253,6 +253,7 @@ export const handlers = [
     }
     return HttpResponse.json(listEvents(bbox, new Date(), {
       tags: params.getAll("tags"),
+      languages: params.getAll("languages"),
       happeningNow: params.get("happeningNow") === "true",
       when: when as "now" | "today" | "weekend" | "next7days",
       timeZoneId, sort,

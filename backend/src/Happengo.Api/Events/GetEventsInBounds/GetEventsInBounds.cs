@@ -19,6 +19,9 @@ internal sealed record ListEventsRequest
     [FromQuery(Name = "tags")]
     public string[]? Tags { get; init; }
 
+    [FromQuery(Name = "languages")]
+    public string[]? Languages { get; init; }
+
     [FromQuery(Name = "happeningNow")]
     public bool? HappeningNow { get; init; }
 
@@ -48,6 +51,7 @@ internal static class GetEventsInBounds
                 + "At most 500 events, happening-now first, then start time. "
                 + "truncated is true when more events matched. "
                 + "tags keeps events that have any of the named tags. "
+                + "languages keeps events with any of the selected languages. "
                 + "happeningNow keeps only events with start_at <= now < end_at. "
                 + "when is now (default), today, weekend, or next7days. "
                 + "timeZoneId is an IANA time zone used for local date boundaries (default Europe/Tallinn). "
@@ -77,6 +81,9 @@ internal static class GetEventsInBounds
             return Problems.InvalidTags(tagDetail);
         }
 
+        if (!EventLanguages.TryNormalize(request.Languages, out var languages))
+            return Problems.InvalidEvent(EventLanguages.Error);
+
         var now = clock.GetCurrentInstant();
         if (!TryGetWindow(request.When, request.TimeZoneId, now, out var window, out var dateRangeDetail))
         {
@@ -92,6 +99,11 @@ internal static class GetEventsInBounds
         if (tags.Count > 0)
         {
             query = query.Where(e => e.Tags.Any(tag => tags.Contains(tag)));
+        }
+
+        if (languages.Count > 0)
+        {
+            query = query.Where(e => e.Languages.Any(language => languages.Contains(language)));
         }
 
         if (request.HappeningNow == true)

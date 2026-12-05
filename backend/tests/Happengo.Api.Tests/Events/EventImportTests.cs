@@ -219,6 +219,34 @@ public sealed class EventImportTests(ApiFactory factory) : IntegrationTest
     }
 
     [Fact]
+    public async Task Imported_languages_are_optional_and_filter_discover_after_publication()
+    {
+        await factory.ResetAsync();
+        using var host = AdminHost();
+        using var client = host.CreateClient();
+        var report = await Import(client, new[]
+        {
+            Valid() with { Languages = ["ru", "ET", "ru"] },
+            Valid("https://example.org/unspecified") with { Title = "Unspecified" },
+            Valid("https://example.org/invalid") with { Title = "Invalid", Languages = ["fr"] },
+        });
+        Assert.Equal(2, report.Created.Count);
+        Assert.Single(report.Invalid);
+        var ids = report.Created.Select(item => item.Id!.Value).ToArray();
+        using var publish = await client.SendAsync(ApiJson.Post("/v1/admin/imports/publish-all", new { ids }, "importer"));
+        Assert.Equal(HttpStatusCode.OK, publish.StatusCode);
+
+        using var matching = await client.SendAsync(ApiJson.Get($"/v1/events?bbox={TestData.Bbox}&languages=en&languages=et"));
+        var result = Assert.Single((await matching.Content.Read<EventMapResponse>())!.Items);
+        Assert.Equal(ids[0], result.Id);
+        Assert.Equal(["ru", "et"], result.Languages);
+        using var unfiltered = await client.SendAsync(ApiJson.Get($"/v1/events?bbox={TestData.Bbox}"));
+        Assert.Equal(2, (await unfiltered.Content.Read<EventMapResponse>())!.Items.Count);
+        using var invalid = await client.SendAsync(ApiJson.Get($"/v1/events?bbox={TestData.Bbox}&languages=fr"));
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+    }
+
+    [Fact]
     public async Task Moderator_can_edit_published_import_without_changing_attribution_or_host_settings()
     {
         await factory.ResetAsync();

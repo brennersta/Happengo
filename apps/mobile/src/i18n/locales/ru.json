@@ -1,4 +1,8 @@
 {
+  "eventLanguage": {
+    "label": "Языки события",
+    "filter": "Фильтр по языку события"
+  },
   "eventImport": {
     "title": "Импорт событий",
     "chooseFile": "Выбрать файл JSON",

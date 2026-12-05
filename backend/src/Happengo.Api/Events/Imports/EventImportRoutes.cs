@@ -14,7 +14,7 @@ namespace Happengo.Api.Events.Imports;
 
 public sealed record ImportEventRequest(string? Title, string? Description, DateTimeOffset? StartAt,
     DateTimeOffset? EndAt, string? TimeZoneId, string? Address, double? Longitude, double? Latitude,
-    EventTag[]? Tags, string? SourceName, string? SourceUrl, string? SourceLicense, string? OrganiserName);
+    EventTag[]? Tags, string? SourceName, string? SourceUrl, string? SourceLicense, string? OrganiserName, string[]? Languages = null);
 
 public sealed record PublishEventImportsRequest(Guid[]? Ids);
 public sealed record PublishEventImportsResult(int Published, int Skipped);
@@ -27,7 +27,7 @@ public sealed record EventImportReport(IReadOnlyList<ImportEventOutcome> Created
 public sealed record ImportedEventReview(Guid Id, string Title, string? Description,
     DateTimeOffset StartAt, DateTimeOffset EndAt, string TimeZoneId, string Address,
     double Longitude, double Latitude, IReadOnlyList<EventTag> Tags,
-    string SourceName, string SourceUrl, string? SourceLicense, string? OrganiserName, string State);
+    string SourceName, string SourceUrl, string? SourceLicense, string? OrganiserName, string State, IReadOnlyList<string> Languages);
 
 internal static class EventImportRoutes
 {
@@ -159,6 +159,7 @@ internal static class EventImportRoutes
             Longitude = request.Longitude,
             Latitude = request.Latitude,
             Tags = request.Tags,
+            Languages = request.Languages,
             Visibility = EventVisibility.Public,
             ApprovalMode = ApprovalMode.Open,
         }, now, out var validated, out reason)) return false;
@@ -187,6 +188,7 @@ internal static class EventImportRoutes
             Address = validated.Address,
             Location = GeoPoint.FromLngLat(validated.Longitude, validated.Latitude),
             Tags = validated.Tags,
+            Languages = validated.Languages,
             Visibility = EventVisibility.Public,
             ApprovalMode = ApprovalMode.Open,
             ShareTokenHash = ShareToken.Hash(ShareToken.New()),
@@ -239,7 +241,7 @@ internal static class EventImportRoutes
         return TypedResults.Ok(imported.Select(item => new ImportedEventReview(item.Id, item.Title, item.Description,
             item.StartAt.ToDateTimeOffset(), item.EndAt.ToDateTimeOffset(), item.TimeZoneId, item.Address,
             item.Location.X, item.Location.Y, item.Tags, item.SourceName!, item.SourceUrl!,
-            item.SourceLicense, item.OrganiserName, item.PublishState)).ToArray());
+            item.SourceLicense, item.OrganiserName, item.PublishState, item.Languages)).ToArray());
     }
 
     private static async Task<IResult> PublishAll(PublishEventImportsRequest request, HappengoDbContext db,

@@ -15,6 +15,7 @@ public sealed class EditEventTests(ApiFactory factory) : IntegrationTest
         await factory.ResetAsync();
         var client = factory.CreateClient();
         var created = await CreateAsync(client, "owner");
+        Assert.Equal(["en", "et"], created.Languages);
         var request = EditRequest() with
         {
             Title = "Updated gathering",
@@ -23,6 +24,7 @@ public sealed class EditEventTests(ApiFactory factory) : IntegrationTest
             Longitude = 24.81,
             Latitude = 59.46,
             Tags = [EventTag.Nightlife, EventTag.Food, EventTag.Music],
+            Languages = ["pt-BR", "ru"],
             InvitedFriendTags = ["Close Friends", "Family"],
         };
 
@@ -44,6 +46,12 @@ public sealed class EditEventTests(ApiFactory factory) : IntegrationTest
         var read = await client.SendAsync(ApiJson.Get($"/v1/events/{created.Id}", "owner"));
         var stored = await read.Content.Read<EventResponse>();
         Assert.Equal(updated.Tags, stored!.Tags);
+        Assert.Equal(["pt-BR", "ru"], stored.Languages);
+
+        using var legacyEdit = await client.SendAsync(ApiJson.Patch($"/v1/events/{created.Id}", EditRequest(), "owner"));
+        Assert.Equal(["pt-BR", "ru"], (await legacyEdit.Content.Read<EventResponse>())!.Languages);
+        using var cleared = await client.SendAsync(ApiJson.Patch($"/v1/events/{created.Id}", EditRequest() with { Languages = [] }, "owner"));
+        Assert.Null((await cleared.Content.Read<EventResponse>())!.Languages);
         Assert.Equal(updated.StartAt, stored.StartAt);
         Assert.Equal(updated.EndAt, stored.EndAt);
         Assert.Equal(updated.TimeZoneId, stored.TimeZoneId);
@@ -156,6 +164,7 @@ public sealed class EditEventTests(ApiFactory factory) : IntegrationTest
             Visibility = EventVisibility.FriendsOnly,
             ApprovalMode = ApprovalMode.Approval,
             Tags = [EventTag.Food, EventTag.Music],
+            Languages = ["en", "et"],
             InvitedFriendTags = ["Family"],
         };
         var response = await client.SendAsync(ApiJson.Post("/v1/events", create, owner));

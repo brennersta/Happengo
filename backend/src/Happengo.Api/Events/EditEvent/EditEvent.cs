@@ -76,6 +76,7 @@ internal static class EditEvent
             Visibility = e.Visibility,
             ApprovalMode = e.ApprovalMode,
             Tags = request.Tags,
+            Languages = request.Languages ?? e.Languages.ToArray(),
             InvitedFriendTags = request.InvitedFriendTags,
         };
 
@@ -98,6 +99,7 @@ internal static class EditEvent
         e.Address = validated.Address;
         e.Location = GeoPoint.FromLngLat(validated.Longitude, validated.Latitude);
         e.Tags = validated.Tags;
+        e.Languages = validated.Languages;
         e.UpdatedAt = now;
 
         var oldFriendTags = await db.EventInvitedFriendTags

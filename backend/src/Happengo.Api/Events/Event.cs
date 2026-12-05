@@ -50,6 +50,7 @@ internal sealed class Event
     public string? CoverBlobName { get; set; }
 
     public List<EventTag> Tags { get; set; } = [];
+    public List<string> Languages { get; set; } = [];
 
     public Instant CreatedAt { get; set; }
 
