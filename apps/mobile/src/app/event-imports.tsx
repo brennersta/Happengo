@@ -25,6 +25,7 @@ export default function EventImportsScreen() {
   const [fileError, setFileError] = useState(false);
   const [pickingFile, setPickingFile] = useState(false);
   const [publishIds, setPublishIds] = useState<string[]>();
+  const [resetIds, setResetIds] = useState<string[]>();
   const profile = useQuery({
     queryKey: ["my-profile"],
     enabled: active && signedIn,
@@ -82,7 +83,18 @@ export default function EventImportsScreen() {
       await queryClient.invalidateQueries({ queryKey: ["discover-events"] });
     },
   });
-  const reviewBusy = review.isPending || publishAll.isPending;
+  const resetPending = useMutation({
+    mutationFn: async (ids: string[]) => {
+      const { data } = await fetchClient.POST("/v1/admin/imports/reset-pending", { body: { ids } });
+      if (!data) throw new Error("review");
+      return data;
+    },
+    onSettled: async () => {
+      setResetIds(undefined);
+      await queryClient.invalidateQueries({ queryKey: queueKey });
+    },
+  });
+  const reviewBusy = review.isPending || publishAll.isPending || resetPending.isPending;
   async function chooseJsonFile() {
     setFileError(false);
     setPickingFile(true);
@@ -133,10 +145,25 @@ export default function EventImportsScreen() {
         </View> : null}
         {importFile.isError ? <Text accessibilityRole="alert" style={styles.error}>{t("eventImport.importError")}</Text> : null}
         <Text accessibilityRole="header" style={styles.heading}>{t("eventImport.pending")}</Text>
-        {Boolean(pending.data?.length) && !publishIds ? (
+        {Boolean(pending.data?.length) && !publishIds && !resetIds ? <>
           <GradientButton label={t("eventImport.publishAll")} disabled={reviewBusy || importFile.isPending}
             onPress={() => setPublishIds(pending.data?.map(({ id }) => id))} />
-        ) : null}
+          <GradientButton label={t("eventImport.resetPending")} variant="tonal" disabled={reviewBusy || importFile.isPending}
+            onPress={() => setResetIds(pending.data?.map(({ id }) => id))} />
+        </> : null}
+        {resetIds ? <View style={styles.card}>
+          <Text style={styles.heading}>{t("eventImport.resetPendingConfirm", { count: resetIds.length })}</Text>
+          <Text style={styles.meta}>{t("eventImport.resetPendingHelp")}</Text>
+          <View style={styles.actions}>
+            <GradientButton label={t("createEvent.cancel")} variant="tonal" disabled={resetPending.isPending}
+              onPress={() => setResetIds(undefined)} />
+            <GradientButton label={t("eventImport.resetPending")} variant="destructive" disabled={reviewBusy || importFile.isPending}
+              onPress={() => resetPending.mutate(resetIds)} />
+          </View>
+        </View> : null}
+        {resetPending.data ? <Text style={styles.meta} accessibilityLiveRegion="polite">
+          {t("eventImport.resetPendingResult", resetPending.data)}
+        </Text> : null}
         {publishIds ? <View style={styles.card}>
           <Text style={styles.heading}>{t("eventImport.publishAllConfirm", { count: publishIds.length })}</Text>
           <Text style={styles.meta}>{t("eventImport.publishAllHelp")}</Text>
@@ -150,7 +177,7 @@ export default function EventImportsScreen() {
         {publishAll.data ? <Text style={styles.meta} accessibilityLiveRegion="polite">
           {t("eventImport.publishAllResult", publishAll.data)}
         </Text> : null}
-        {pending.isPending ? <Text style={styles.meta}>{t("eventDetail.loading")}</Text> : pending.isError || review.isError || publishAll.isError
+        {pending.isPending ? <Text style={styles.meta}>{t("eventDetail.loading")}</Text> : pending.isError || review.isError || publishAll.isError || resetPending.isError
           ? <Text accessibilityRole="alert" style={styles.error}>{t("eventImport.requestError")}</Text> : null}
         {pending.data?.length === 0 ? <Text style={styles.meta}>{t("eventImport.empty")}</Text> : null}
         {pending.data?.map((event) => <View key={event.id} style={styles.card}>

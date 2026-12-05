@@ -25,7 +25,11 @@
     "publishAll": "Publish all",
     "publishAllConfirm": "Publish all {count, number} selected imports?",
     "publishAllHelp": "Eligible events will be visible to everyone on the map. Ended or already reviewed imports will be skipped.",
-    "publishAllResult": "Published: {published, number}. Skipped: {skipped, number}."
+    "publishAllResult": "Published: {published, number}. Skipped: {skipped, number}.",
+    "resetPending": "Reset pending imports",
+    "resetPendingConfirm": "Remove {count, number} selected imports from the queue?",
+    "resetPendingHelp": "This permanently removes the selected pending entries so you can upload them again. Published and rejected entries are kept.",
+    "resetPendingResult": "Removed: {removed, number}. Skipped: {skipped, number}."
   },
   "contact": {
     "link": "Contact",

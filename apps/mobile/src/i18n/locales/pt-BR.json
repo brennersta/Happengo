@@ -25,7 +25,11 @@
     "publishAll": "Publicar todos",
     "publishAllConfirm": "Publicar os {count, number} eventos selecionados?",
     "publishAllHelp": "Os eventos elegíveis ficarão visíveis para todos no mapa. Eventos encerrados ou já revisados serão ignorados.",
-    "publishAllResult": "Publicados: {published, number}. Ignorados: {skipped, number}."
+    "publishAllResult": "Publicados: {published, number}. Ignorados: {skipped, number}.",
+    "resetPending": "Limpar importações pendentes",
+    "resetPendingConfirm": "Remover os {count, number} itens selecionados da fila?",
+    "resetPendingHelp": "Os itens pendentes selecionados serão removidos para que você possa enviá-los novamente. Os itens publicados e rejeitados serão mantidos.",
+    "resetPendingResult": "Removidos: {removed, number}. Ignorados: {skipped, number}."
   },
   "contact": {
     "link": "Contato",
