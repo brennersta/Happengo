@@ -495,6 +495,7 @@
     },
     "title": "Event details",
     "back": "Back",
+    "moreActions": "More event actions",
     "share": "Share",
     "editEvent": "Edit event",
     "cancelEvent": "Cancel event",

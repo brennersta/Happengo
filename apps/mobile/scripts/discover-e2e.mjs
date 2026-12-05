@@ -386,6 +386,7 @@ async function assertSamePlaceEvents(browser) {
     await pin.click();
     const card = page.getByTestId("tour-preview");
     const list = card.getByTestId("same-place-events");
+    const viewEvent = card.getByRole("button", { name: "View Event", exact: true });
     await list.getByRole("heading", { name: "More at this place" }).waitFor();
     await list.getByRole("button", { name: /^Show Same place later,.*Family/ }).waitFor();
     assert(await list.getByRole("button").count() === 1, "The preview should show just the next event.");
@@ -436,9 +437,20 @@ async function assertSamePlaceEvents(browser) {
     await list.waitFor({ state: "hidden" });
     await page.keyboard.press("ArrowUp");
     await list.waitFor();
-    await card.getByRole("button", { name: "View Event", exact: true }).click();
+    const action = await viewEvent.boundingBox();
+    assert(action && action.y + action.height <= cardBox.y + cardBox.height - 12,
+      "The View Event button is clipped or missing its bottom inset.");
+    await viewEvent.click();
     const detailTitle = page.getByTestId("event-detail-title");
     await detailTitle.getByText("Same place early", { exact: true }).waitFor();
+    const actions = page.getByRole("button", { name: "More event actions" });
+    const share = page.getByRole("button", { name: "Share", exact: true });
+    await share.waitFor({ state: "hidden" });
+    await actions.click();
+    await share.waitFor();
+    await page.getByRole("button", { name: "Edit event", exact: true }).waitFor();
+    await actions.click();
+    await share.waitFor({ state: "hidden" });
     const navigation = page.getByTestId("event-detail-place-navigation");
     await navigation.getByRole("button", { name: "Next event", exact: true }).click();
     await detailTitle.getByText("Same place later", { exact: true }).waitFor();
@@ -733,7 +745,9 @@ async function assertSavedEventsRefresh(browser) {
       }
       await page.getByRole("button", { name: "Create event", exact: true }).click();
       if (!unlisted) await page.getByTestId("event-photo-gallery").waitFor();
+      await page.getByRole("button", { name: "More event actions" }).click();
       await page.getByRole("button", { name: "Share", exact: true }).waitFor();
+      await page.getByRole("button", { name: "Edit event", exact: true }).waitFor();
       await page.getByText("Test Square, 1500", { exact: true }).waitFor();
       await page.getByRole("button", { name: "Close", exact: true }).last().click();
       await page.getByTestId("tour-tabs").waitFor();
@@ -1257,6 +1271,7 @@ async function captureEventDetails(browser, event) {
         assert(await signIn.count() === 1, "Expected exactly one sign-in button in event detail.");
         const comment = card.getByText("Ensaio aberto para todos.");
         await comment.waitFor();
+        await card.getByRole("button", { name: "Mais ações do evento" }).click();
         await card.getByRole("button", { name: "Compartilhar", exact: true }).click();
         await card.getByText("Link do evento copiado", { exact: true }).waitFor();
         await card.getByText("Qualquer pessoa com este link pode ver o evento.", { exact: true }).waitFor();
@@ -1268,6 +1283,7 @@ async function captureEventDetails(browser, event) {
         const join = card.getByRole("button", { name: "Participar do evento", exact: true });
         await join.waitFor();
         assert(page.url() === eventUrl, "Sign-in lost the unlisted event link.");
+        await card.getByRole("button", { name: "Mais ações do evento" }).click();
         const reportEvent = card.getByRole("button", { name: "Denunciar", exact: true }).first();
         assert(await reportEvent.evaluate((button) => {
           const facts = button.closest('[data-testid="event-detail-card"]')?.querySelector('[data-testid="event-detail-facts"]');
