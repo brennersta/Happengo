@@ -476,8 +476,13 @@ async function assertSamePlaceEvents(browser) {
     await single.waitFor();
     await page.locator('.maplibregl-marker[aria-label^="Elsewhere event"]').waitFor({ state: "hidden" });
     assert(await single.locator("[data-place-count]").count() === 0, "A single filtered event kept its place badge.");
-    await single.click();
-    await card.waitFor();
+    const titleSearch = page.getByRole("combobox", { name: "Search places or events" });
+    await titleSearch.fill("SAME PLACE");
+    await page.getByRole("button", { name: /^Same place early, Event$/ }).waitFor();
+    assert(await page.getByRole("button", { name: /^Same place later, Event$/ }).count() === 0,
+      "Title search included an event excluded by the language filter.");
+    await page.getByRole("button", { name: /^Same place early, Event$/ }).click();
+    await previewTitle.getByText("Same place early", { exact: true }).waitFor();
     assert(await dots.count() === 0, "A single filtered event kept its page dots.");
   } finally {
     await page.close();
@@ -1655,7 +1660,7 @@ async function assertProfiles(browser) {
 }
 
 async function assertDesktopSearch(page, width, minimum, maximum = 520) {
-  const input = page.getByRole("combobox", { name: "Search for a place" });
+  const input = page.getByRole("combobox", { name: /Search (for a place|places or events)/ });
   const box = await input.boundingBox();
   assert(box && box.width >= minimum - 1 && box.width <= maximum + 1,
     `Search at ${width}px measured ${box?.width}px (expected ${minimum}–${maximum}px).`);
@@ -1700,7 +1705,7 @@ async function run() {
     await assertCompactWelcome(browser);
     await assertEstonianFilters(browser);
 
-    const search = page.getByRole("combobox", { name: "Search for a place" });
+    const search = page.getByRole("combobox", { name: /Search (for a place|places or events)/ });
     await search.click();
     await search.fill("Kadriorg");
     assert((await search.inputValue()) === "Kadriorg", "The Discover search field did not accept text.");
@@ -1728,7 +1733,7 @@ async function run() {
       await assertDesktopSearch(page, width, minimum);
       await page.getByTestId("tour-list").click();
       await assertDesktopSearch(page, width, width === 1024 ? 240 : 280);
-      await page.getByRole("combobox", { name: "Search for a place" }).click();
+      await page.getByRole("combobox", { name: /Search (for a place|places or events)/ }).click();
       await page.getByRole("button", { name: "Close", exact: true }).first().click();
     }
     await openDiscover(page, 1440, 900);

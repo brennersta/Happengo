@@ -492,6 +492,23 @@ export default function DiscoverScreen() {
 
 
 
+  function chooseEvent(id: string) {
+    const place = places.find(({ events }) => events.some((event) => event.id === id));
+    if (!place) return;
+    setMode("map");
+    setSearchOpen(false);
+    setSelectedMarkerPosition(null);
+    setSelectedMarkerId(place.anchor.id);
+    setPreviewEventId(id);
+    setFocus({ longitude: place.anchor.longitude, latitude: place.anchor.latitude, zoom: 18, key: Date.now() });
+  }
+
+  const eventSearchProps = !tourActive && discoverKind !== "incidents" ? {
+    events: mapQuery.isPlaceholderData ? [] : filteredMapEvents ?? [],
+    onSelectEvent: chooseEvent,
+    placeholder: t("discover.searchPlacesAndEvents"),
+  } : {};
+
   async function locateMe() {
     setLocating(true);
     setLocationDenied(false);
@@ -512,9 +529,9 @@ export default function DiscoverScreen() {
   const toolbar = (
       <View style={[styles.toolbar, hideWideToolbar && { display: "none" }, showMap && [styles.toolbarFloat, { top: frame.toolbarTop, left: frame.toolbarLeft, right: frame.toolbarRight }], !showMap && styles.toolbarInline]} pointerEvents="box-none" {...discoverChromeProps()}>
         <View style={[styles.bar, wide && styles.barWide]}>
-          {wide ? <AddressSearch {...tourSearchProps} toolbar minimumToolbarWidth={wideList && width < 1100 ? 240 : 280} center={center} onSelect={choosePlace} tourAnchor="search" /> : null}
+          {wide ? <AddressSearch {...eventSearchProps} {...tourSearchProps} toolbar minimumToolbarWidth={wideList && width < 1100 ? 240 : 280} center={center} onSelect={choosePlace} tourAnchor="search" /> : null}
           {collapseSearch && !searchOpen ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={t("discover.searchLabel")} onPress={() => setSearchOpen(true)} style={styles.iconButton}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t(eventSearchProps.events ? "discover.searchPlacesAndEvents" : "discover.searchLabel")} onPress={() => setSearchOpen(true)} style={styles.iconButton}>
               <Ionicons name="search-outline" size={18} color={theme.ink} />
             </Pressable>
           ) : null}
@@ -542,7 +559,7 @@ export default function DiscoverScreen() {
             <GradientButton label={showCreateText ? createLabel : "+"} accessibilityLabel={t("discover.create")} accessibilityState={{ expanded: createOptionsOpen }} onPress={() => setCreateOptionsOpen((open) => !open)} />
           </View>
         </View>
-        {!wide && showSearchField ? <View style={styles.compactSearch}><AddressSearch {...tourSearchProps} fill autoFocus={collapseSearch && searchOpen} center={center} onSelect={choosePlace} tourAnchor="search" /></View> : null}
+        {!wide && showSearchField ? <View style={styles.compactSearch}><AddressSearch {...eventSearchProps} {...tourSearchProps} fill autoFocus={collapseSearch && searchOpen} center={center} onSelect={choosePlace} tourAnchor="search" /></View> : null}
         {createOptionsOpen ? (
           <View style={styles.createMenu}>
             <Text style={styles.createMenuTitle}>{t("createEvent.chooseKind")}</Text>
@@ -595,12 +612,13 @@ export default function DiscoverScreen() {
         <Image accessibilityLabel="Happengo" accessible alt="Happengo" resizeMode="contain" source={require("../../../assets/images/splash-icon.png")} style={styles.phoneMarkImage} />
       </View>
       <AddressSearch
+        {...eventSearchProps}
         {...tourSearchProps}
         pill
         fill
         tourAnchor="search"
         center={center}
-        hint={t("discover.searchCompact")}
+        hint={t(eventSearchProps.events ? "discover.searchPlacesAndEvents" : "discover.searchCompact")}
         countLabel={countReady || tour ? t("discover.searchCount", { count: items.length }) : undefined}
         busy={activeQuery.isFetching || incidentsQuery.isFetching}
         onFocusChange={setSearchFocused}

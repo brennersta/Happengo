@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import type { LngLat } from "@/map/types";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
@@ -25,6 +25,8 @@ export function AddressSearch({
   busy = false,
   onFocusChange,
   tourAnchor,
+  events,
+  onSelectEvent,
 }: {
   center: LngLat;
   value?: string;
@@ -44,6 +46,8 @@ export function AddressSearch({
   busy?: boolean;
   onFocusChange?: (focused: boolean) => void;
   tourAnchor?: string;
+  events?: readonly { id: string; title: string }[];
+  onSelectEvent?: (id: string) => void;
 }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
@@ -59,7 +63,13 @@ export function AddressSearch({
   const anchorRef = useAnchorRef();
   useTourAnchor(tourAnchor, anchorRef);
   const chosenLabel = useRef<string | null>(null);
-  const short = text.trim().length < MIN_QUERY_LENGTH;
+  const query = text.trim();
+  const short = query.length < MIN_QUERY_LENGTH;
+  const normalizedQuery = normalizeTitle(query);
+  const eventMatches = !short && query !== skipSearchValue && events && onSelectEvent
+    ? events.filter((event) => normalizeTitle(event.title).includes(normalizedQuery)).slice(0, 4)
+    : [];
+  const resultCount = eventMatches.length + places.length;
 
   useEffect(() => {
     centerRef.current = center;
@@ -100,6 +110,10 @@ export function AddressSearch({
 
   function changeText(next: string) {
     if (chosenLabel.current && next.trim() !== chosenLabel.current) chosenLabel.current = null;
+    setPlaces([]);
+    setStatus("idle");
+    setHighlight(0);
+    setOpen(true);
     setText(next);
   }
 
@@ -111,12 +125,28 @@ export function AddressSearch({
     onSelect(place);
   }
 
+  function chooseEvent(id: string) {
+    Keyboard.dismiss();
+    chosenLabel.current = query;
+    setText("");
+    setPlaces([]);
+    setOpen(false);
+    onSelectEvent?.(id);
+  }
+
+  function chooseHighlighted() {
+    const event = eventMatches[highlight];
+    const place = places[highlight - eventMatches.length];
+    if (event) chooseEvent(event.id);
+    else if (place) choose(place);
+  }
+
   function onKeyPress(key: string | undefined) {
     if (!open) return;
     if (key === "ArrowDown" || key === "ArrowUp") {
-      setHighlight((current) => moveHighlight(current, key, places.length));
-    } else if (key === "Enter" && places[highlight]) {
-      choose(places[highlight]);
+      setHighlight((current) => moveHighlight(current, key, resultCount));
+    } else if (key === "Enter") {
+      chooseHighlighted();
     } else if (key === "Escape") {
       setOpen(false);
     }
@@ -125,7 +155,7 @@ export function AddressSearch({
   const input = (
     <TextInput
       accessibilityRole="combobox"
-      accessibilityLabel={t("discover.searchLabel")}
+      accessibilityLabel={t(events ? "discover.searchPlacesAndEvents" : "discover.searchLabel")}
       accessibilityState={{ expanded: open && !short }}
       value={text}
       onChangeText={changeText}
@@ -135,7 +165,7 @@ export function AddressSearch({
       onFocus={() => onFocusChange?.(true)}
       onBlur={() => onFocusChange?.(false)}
       onKeyPress={(event) => onKeyPress(event.nativeEvent.key)}
-      onSubmitEditing={() => { if (places[highlight]) choose(places[highlight]); }}
+      onSubmitEditing={() => { if (open) chooseHighlighted(); }}
       style={[styles.input, pill && styles.pillInput]}
     />
   );
@@ -159,27 +189,42 @@ export function AddressSearch({
           )}
         </View>
       ) : input}
-      {open && !short ? (
+      {open && !short && (resultCount > 0 || status === "error" || status === "empty") ? (
         <View accessibilityRole="list" pointerEvents="auto" style={[styles.results, toolbar && styles.toolbarResults]}>
-          {status === "error" ? <Text accessibilityRole="alert" style={styles.message}>{t("discover.searchError")}</Text> : null}
-          {status === "empty" ? <Text style={styles.message}>{t("discover.searchNoResults")}</Text> : null}
-          {places.map((place, index) => (
-            <Pressable
-              key={place.id}
-              accessibilityRole="button"
-              accessibilityState={{ selected: index === highlight }}
-              onPress={() => choose(place)}
-              style={[styles.option, index === highlight && styles.optionActive]}
-            >
-              <Text style={styles.optionText} numberOfLines={2}>{place.label}</Text>
-              {place.approximate ? <Text style={styles.approximate}>{t("discover.approximatePin")}</Text> : null}
-            </Pressable>
-          ))}
-          <Text style={styles.attribution}>{t("discover.searchAttribution")}</Text>
+          <ScrollView keyboardShouldPersistTaps="handled" style={styles.resultScroll}>
+            {eventMatches.map((event, index) => (
+              <Pressable key={`event:${event.id}`} accessibilityRole="button"
+                accessibilityLabel={`${event.title}, ${t("discover.eventSearchResult")}`}
+                accessibilityState={{ selected: index === highlight }} onPress={() => chooseEvent(event.id)}
+                style={[styles.option, index === highlight && styles.optionActive]}>
+                <Text style={styles.optionText} numberOfLines={2}>{event.title}</Text>
+                <Text style={styles.approximate}>{t("discover.eventSearchResult")}</Text>
+              </Pressable>
+            ))}
+            {status === "error" ? <Text accessibilityRole="alert" style={styles.message}>{t("discover.searchError")}</Text> : null}
+            {status === "empty" && eventMatches.length === 0 ? <Text style={styles.message}>{t("discover.searchNoResults")}</Text> : null}
+            {places.map((place, index) => (
+              <Pressable
+                key={place.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: index + eventMatches.length === highlight }}
+                onPress={() => choose(place)}
+                style={[styles.option, index + eventMatches.length === highlight && styles.optionActive]}
+              >
+                <Text style={styles.optionText} numberOfLines={2}>{place.label}</Text>
+                {place.approximate ? <Text style={styles.approximate}>{t("discover.approximatePin")}</Text> : null}
+              </Pressable>
+            ))}
+            {places.length > 0 ? <Text style={styles.attribution}>{t("discover.searchAttribution")}</Text> : null}
+          </ScrollView>
         </View>
       ) : null}
     </View>
   );
+}
+
+function normalizeTitle(value: string) {
+  return value.toLowerCase().normalize("NFD").replace(/(\p{Script=Latin})\p{M}+/gu, "$1").normalize("NFC");
 }
 
 function createStyles(theme: Palette) {
@@ -242,6 +287,7 @@ function createStyles(theme: Palette) {
       ...theme.shadow,
       zIndex: 6,
     },
+    resultScroll: { maxHeight: 280 },
     option: { paddingHorizontal: 12, paddingVertical: 8 },
     optionActive: { backgroundColor: theme.primarySubtle },
     optionText: { color: theme.ink, fontSize: 14 },

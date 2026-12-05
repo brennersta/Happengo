@@ -322,6 +322,8 @@
     "mapView": "Kaart",
     "listView": "Nimekiri",
     "searchLabel": "Otsi kohta",
+    "searchPlacesAndEvents": "Otsi kohti või sündmusi",
+    "eventSearchResult": "Sündmus",
     "searchPlaceholder": "Otsi asukohta…",
     "searchCompact": "Otsi kohta…",
     "searchCount": "{count, plural, one {· # üritus} other {· # üritust}}",
