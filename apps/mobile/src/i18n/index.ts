@@ -8,8 +8,9 @@ import en from "./locales/en.json";
 import ptBR from "./locales/pt-BR.json";
 
 import et from "./locales/et.json";
+import ru from "./locales/ru.json";
 
-export const locales = ["en", "pt-BR", "et"] as const;
+export const locales = ["en", "pt-BR", "et", "ru"] as const;
 export type AppLocale = (typeof locales)[number];
 const localeStorageKey = "happengo.locale";
 
@@ -17,6 +18,7 @@ export function resolveLocale(languageTag: string | null | undefined): AppLocale
   if (!languageTag) return "en";
   const tag = languageTag.replaceAll("_", "-").toLowerCase();
   if (tag === "pt-br") return "pt-BR";
+  if (tag === "ru" || tag.startsWith("ru-")) return "ru";
   if (tag === "et" || tag.startsWith("et-")) return "et";
   if (tag === "en" || tag.startsWith("en-")) return "en";
   return "en";
@@ -37,6 +39,7 @@ export const i18nReady = !i18n.isInitialized ? (() => {
     resources: {
       en: { translation: en },
       et: { translation: et },
+      ru: { translation: ru },
       "pt-BR": { translation: ptBR },
     },
     lng: resolveLocale(deviceLanguageTag()),

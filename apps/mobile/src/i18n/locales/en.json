@@ -17,7 +17,11 @@
     "denied": "Only import administrators can access this page.",
     "source": "Source: {name}",
     "publish": "Publish",
-    "reject": "Reject"
+    "reject": "Reject",
+    "publishAll": "Publish all",
+    "publishAllConfirm": "Publish all {count, number} selected imports?",
+    "publishAllHelp": "Eligible events will be visible to everyone on the map. Ended or already reviewed imports will be skipped.",
+    "publishAllResult": "Published: {published, number}. Skipped: {skipped, number}."
   },
   "contact": {
     "link": "Contact",
@@ -177,13 +181,15 @@
     "languageShort": {
       "en": "EN",
       "pt-BR": "PT",
-      "et": "ET"
+      "et": "ET",
+      "ru": "RU"
     },
     "languageError": "Could not save your language preference.",
     "languages": {
       "en": "English",
       "pt-BR": "Português (Brasil)",
-      "et": "Eesti"
+      "et": "Eesti",
+      "ru": "Русский"
     }
   },
   "reports": {

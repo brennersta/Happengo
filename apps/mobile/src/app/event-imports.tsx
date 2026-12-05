@@ -24,6 +24,7 @@ export default function EventImportsScreen() {
   const [fileName, setFileName] = useState<string>();
   const [fileError, setFileError] = useState(false);
   const [pickingFile, setPickingFile] = useState(false);
+  const [publishIds, setPublishIds] = useState<string[]>();
   const profile = useQuery({
     queryKey: ["my-profile"],
     enabled: active && signedIn,
@@ -69,6 +70,19 @@ export default function EventImportsScreen() {
       await queryClient.invalidateQueries({ queryKey: ["discover-events"] });
     },
   });
+  const publishAll = useMutation({
+    mutationFn: async (ids: string[]) => {
+      const { data } = await fetchClient.POST("/v1/admin/imports/publish-all", { body: { ids } });
+      if (!data) throw new Error("review");
+      return data;
+    },
+    onSettled: async () => {
+      setPublishIds(undefined);
+      await queryClient.invalidateQueries({ queryKey: queueKey });
+      await queryClient.invalidateQueries({ queryKey: ["discover-events"] });
+    },
+  });
+  const reviewBusy = review.isPending || publishAll.isPending;
   async function chooseJsonFile() {
     setFileError(false);
     setPickingFile(true);
@@ -99,14 +113,14 @@ export default function EventImportsScreen() {
       <Text accessibilityRole="header" style={styles.title}>{t("eventImport.title")}</Text>
       {allowed ? <>
         <GradientButton label={t("eventImport.chooseFile")} variant="tonal"
-          disabled={pickingFile || importFile.isPending || review.isPending} onPress={() => void chooseJsonFile()} />
+          disabled={pickingFile || importFile.isPending || reviewBusy} onPress={() => void chooseJsonFile()} />
         {fileName ? <Text accessibilityLiveRegion="polite" style={styles.meta}>{t("eventImport.fileLoaded", { name: fileName })}</Text> : null}
         {fileError ? <Text accessibilityRole="alert" style={styles.error}>{t("eventImport.fileError")}</Text> : null}
         <TextInput accessibilityLabel={t("eventImport.json")} placeholder={t("eventImport.json")}
           placeholderTextColor={styles.meta.color} value={input} editable={!pickingFile && !importFile.isPending}
           onChangeText={(text) => { setInput(text); setFileName(undefined); setFileError(false); }}
           style={styles.input} multiline autoCapitalize="none" autoCorrect={false} />
-        <GradientButton label={t("eventImport.add")} disabled={!input.trim() || pickingFile || importFile.isPending || review.isPending}
+        <GradientButton label={t("eventImport.add")} disabled={!input.trim() || pickingFile || importFile.isPending || reviewBusy}
           onPress={() => importFile.mutate()} />
         {importFile.data ? <View accessibilityLiveRegion="polite" style={styles.card}>
           <Text style={styles.heading}>{t("eventImport.result")}</Text>
@@ -119,7 +133,24 @@ export default function EventImportsScreen() {
         </View> : null}
         {importFile.isError ? <Text accessibilityRole="alert" style={styles.error}>{t("eventImport.importError")}</Text> : null}
         <Text accessibilityRole="header" style={styles.heading}>{t("eventImport.pending")}</Text>
-        {pending.isPending ? <Text style={styles.meta}>{t("eventDetail.loading")}</Text> : pending.isError || review.isError
+        {Boolean(pending.data?.length) && !publishIds ? (
+          <GradientButton label={t("eventImport.publishAll")} disabled={reviewBusy || importFile.isPending}
+            onPress={() => setPublishIds(pending.data?.map(({ id }) => id))} />
+        ) : null}
+        {publishIds ? <View style={styles.card}>
+          <Text style={styles.heading}>{t("eventImport.publishAllConfirm", { count: publishIds.length })}</Text>
+          <Text style={styles.meta}>{t("eventImport.publishAllHelp")}</Text>
+          <View style={styles.actions}>
+            <GradientButton label={t("createEvent.cancel")} variant="tonal" disabled={publishAll.isPending}
+              onPress={() => setPublishIds(undefined)} />
+            <GradientButton label={t("eventImport.publishAll")} disabled={reviewBusy || importFile.isPending}
+              onPress={() => publishAll.mutate(publishIds)} />
+          </View>
+        </View> : null}
+        {publishAll.data ? <Text style={styles.meta} accessibilityLiveRegion="polite">
+          {t("eventImport.publishAllResult", publishAll.data)}
+        </Text> : null}
+        {pending.isPending ? <Text style={styles.meta}>{t("eventDetail.loading")}</Text> : pending.isError || review.isError || publishAll.isError
           ? <Text accessibilityRole="alert" style={styles.error}>{t("eventImport.requestError")}</Text> : null}
         {pending.data?.length === 0 ? <Text style={styles.meta}>{t("eventImport.empty")}</Text> : null}
         {pending.data?.map((event) => <View key={event.id} style={styles.card}>
@@ -133,9 +164,9 @@ export default function EventImportsScreen() {
           {event.sourceLicense ? <Text style={styles.meta}>{event.sourceLicense}</Text> : null}
           <EventExternalLink externalUrl={event.sourceUrl} label={t("eventImport.source", { name: event.sourceName })} />
           <View style={styles.actions}>
-            <GradientButton label={t("eventImport.publish")} disabled={review.isPending || importFile.isPending}
+            <GradientButton label={t("eventImport.publish")} disabled={reviewBusy || importFile.isPending}
               onPress={() => review.mutate({ id: event.id, publish: true })} />
-            <GradientButton label={t("eventImport.reject")} variant="tonal" disabled={review.isPending || importFile.isPending}
+            <GradientButton label={t("eventImport.reject")} variant="tonal" disabled={reviewBusy || importFile.isPending}
               onPress={() => review.mutate({ id: event.id, publish: false })} />
           </View>
         </View>)}

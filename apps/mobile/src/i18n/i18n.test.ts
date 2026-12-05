@@ -4,6 +4,7 @@ import { messageKeys } from "./catalog";
 import en from "./locales/en.json";
 import et from "./locales/et.json";
 import ptBR from "./locales/pt-BR.json";
+import ru from "./locales/ru.json";
 
 test("html lang uses the app locale, with the browser language as the fallback", () => {
   expect(htmlLanguage("pt-BR")).toBe("pt-BR");
@@ -155,5 +156,21 @@ test("personal event examples and invitation use the agreed Brazilian Portuguese
   for (const locale of [en, et]) {
     expect(locale.createEvent.titleExamples.pickupFootball).not.toBe(ptBR.createEvent.titleExamples.pickupFootball);
     expect(locale.discover.emptyInvite).not.toBe(ptBR.discover.emptyInvite);
+  }
+});
+
+test("Russian matches the full catalog, resolves device tags and inflects event counts", async () => {
+  expect(resolveLocale("ru_RU")).toBe("ru");
+  expect(htmlLanguage("ru-RU")).toBe("ru");
+  expect(messageKeys(ru).sort()).toEqual(messageKeys(en).sort());
+  await i18n.changeLanguage("ru");
+  try {
+    expect(i18n.t("tabs.discover")).toBe("Обзор");
+    expect(i18n.t("profile.languages.ru")).toBe("Русский");
+    expect(i18n.t("discover.countPill", { count: 1 })).toBe("1 событие");
+    expect(i18n.t("discover.countPill", { count: 2 })).toBe("2 события");
+    expect(i18n.t("discover.countPill", { count: 5 })).toBe("5 событий");
+  } finally {
+    await i18n.changeLanguage("en");
   }
 });
