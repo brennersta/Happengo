@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { VerificationBadge } from "@/profiles/ProfileIdentity";
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useEffect, useRef, useState, type ComponentRef, type ComponentProps } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ComponentRef, type ComponentProps } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
 import type { DiscoverItem } from "@/incidents/discoverItems";
@@ -15,7 +15,7 @@ import { EventCoverImage } from "@/events/EventCoverImage";
 import { EventFactRow } from "@/events/EventFactRow";
 import { EventWaves } from "@/events/EventWaves";
 import { CoverPlaceholder, GradientButton } from "@/theme/ui";
-import { livePreviewPlacement } from "./previewPlacement";
+import { livePreviewPlacement, previewPinHeight } from "./previewPlacement";
 import { samePlaceDotWindow } from "./samePlacePaging";
 import { useReduceMotion } from "@/theme/useReduceMotion";
 import type { MapPoint } from "./types";
@@ -66,7 +66,7 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
   const next = pages?.[page + 1];
   const usableHeight = Math.max(1, mapSize.height - topInset - bottomInset);
   // A grouped preview reserves room for the cover, two lines of description, and one next-event row.
-  const height = pages ? Math.min(484, usableHeight) : contentHeight;
+  const height = pages ? Math.min(484, Math.max(1, usableHeight - previewPinHeight - 10)) : contentHeight;
   const { arrowLeft, arrowTop, arrowAboveCard, showArrow, panY, ...placement } =
     livePreviewPlacement(position, mapSize, height, topInset, bottomInset);
   const layoutKey = `${height}:${mapSize.width}:${mapSize.height}:${topInset}:${bottomInset}`;
@@ -75,12 +75,14 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
     lastPan.current = layoutKey;
     onPan(panY);
   }, [layoutKey, onPan, panY]);
-  const canScroll = pages ? contentHeight > height + 1 : true;
+  const scrollOffset = useRef(0);
+  const wheelGesture = useRef({ lastAt: 0, distance: 0, paged: false, direction: 0 });
 
   function selectPage(index: number) {
     const target = pages?.[index];
     if (!target || index === page || !onSelectEvent) return;
     onSelectEvent(target.id);
+    scrollOffset.current = 0;
     scrollRef.current?.scrollTo({ y: 0, animated: false });
     pageAnimation.current?.stop();
     slide.setValue(reduceMotion ? 0 : index > page ? 32 : -32);
@@ -89,6 +91,55 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
       pageAnimation.current.start();
     }
   }
+
+  function scrollOrPage(distance: number) {
+    const maximum = Math.max(0, contentHeight - height);
+    const offset = Math.min(maximum, scrollOffset.current);
+    const forward = distance > 0;
+    const target = page + (forward ? 1 : -1);
+    const hasPage = Boolean(pages?.[target]);
+    const remaining = forward ? maximum - offset : offset;
+    // Small overflows should not turn a clear swipe into a short scroll.
+    if (hasPage && remaining <= Math.min(32, Math.abs(distance))) {
+      selectPage(target);
+      return true;
+    }
+    const y = Math.max(0, Math.min(maximum, offset + distance));
+    if (y !== offset) {
+      scrollOffset.current = y;
+      scrollRef.current?.scrollTo({ y, animated: false });
+    }
+    return false;
+  }
+
+  const onWheel = useEffectEvent((event: WheelEvent) => {
+    if (event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY) || !event.deltaY) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const gesture = wheelGesture.current;
+    const direction = Math.sign(event.deltaY);
+    if (event.timeStamp - gesture.lastAt > 180 || gesture.direction !== direction) {
+      gesture.distance = 0;
+      gesture.paged = false;
+    }
+    gesture.lastAt = event.timeStamp;
+    gesture.direction = direction;
+    if (gesture.paged) return;
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1;
+    gesture.distance += event.deltaY * unit;
+    if (Math.abs(gesture.distance) >= 24) {
+      gesture.paged = scrollOrPage(gesture.distance);
+      gesture.distance = 0;
+    }
+  });
+  const grouped = pages !== null;
+  useEffect(() => {
+    if (Platform.OS !== "web" || !grouped) return;
+    const node = cardRef.current as unknown as HTMLElement | null;
+    const wheel = (event: WheelEvent) => onWheel(event);
+    node?.addEventListener("wheel", wheel, { passive: false });
+    return () => node?.removeEventListener("wheel", wheel);
+  }, [cardRef, grouped]);
 
   const touchStart = useRef<MapPoint | null>(null);
   function trackTouch({ nativeEvent }: Parameters<NonNullable<ComponentProps<typeof View>["onTouchStart"]>>[0]) {
@@ -108,7 +159,7 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
     onTouchEnd: (event) => {
       const movement = touchMovement(event);
       if (movement && Math.abs(movement.y) >= 38 && Math.abs(movement.y) > Math.abs(movement.x))
-        selectPage(page + (movement.y < 0 ? 1 : -1));
+        scrollOrPage(-movement.y);
     },
     onTouchCancel: () => { touchStart.current = null; },
   };
@@ -133,13 +184,15 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
       <View ref={cardRef} collapsable={false} testID="tour-preview" pointerEvents="auto"
         {...(Platform.OS === "web" ? { dataSet: { discoverChrome: "true" } } : {})} {...keyboard}
         style={[styles.card, !isEvent && styles.incidentCard, placement, pages && { height }]}>
-        <Animated.View {...(pages && !canScroll ? swipeTarget : {})}
+        <Animated.View {...(pages ? swipeTarget : {})}
           style={[pages ? styles.pageContent : styles.singleContent,
             { transform: [{ translateY: pages ? slide : entry }] }]}>
-        <ScrollView ref={scrollRef} style={[styles.scroll, pages && styles.pageScroll]} scrollEnabled={canScroll}
+        <ScrollView ref={scrollRef} style={[styles.scroll, pages && styles.pageScroll]} scrollEnabled={!grouped}
+          onScroll={grouped ? ({ nativeEvent }) => { scrollOffset.current = nativeEvent.contentOffset.y; } : undefined}
+          scrollEventThrottle={32}
           onContentSizeChange={(_, measuredHeight) => setContentHeight(Math.ceil(measuredHeight) + 2)}
           contentContainerStyle={[styles.content, pages && styles.pagedContent]}>
-          {isEvent ? <View testID="event-preview-cover" {...(pages && canScroll ? swipeTarget : {})}
+          {isEvent ? <View testID="event-preview-cover"
             style={[styles.cover, pages && styles.pagedCover]}><EventCoverImage uri={item.value.coverPhotoUrl} onExpired={onExpired} placeholder={
             <View style={StyleSheet.absoluteFill}>
               <CoverPlaceholder tag={item.value.tags[0]} />
@@ -246,7 +299,7 @@ function createStyles(theme: Palette) {
     pageAction: { marginTop: "auto" },
     pagedCover: { marginRight: -44 },
     dots: { position: "absolute", right: 0, top: 0, bottom: 0, justifyContent: "center" },
-    dotButton: { width: 44, height: 36, alignItems: "center", justifyContent: "center" },
+    dotButton: { width: 44, height: 24, alignItems: "center", justifyContent: "center" },
     dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.ink, opacity: 0.3 },
     smallDot: { width: 5, height: 5 },
     activeDot: { opacity: 1 },
