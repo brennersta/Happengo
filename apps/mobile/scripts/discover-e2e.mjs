@@ -383,21 +383,21 @@ async function assertSamePlaceEvents(browser) {
     assert(await pin.count() === 1, "The same-place events did not share one pin.");
     await page.locator('.maplibregl-marker[aria-label^="Elsewhere event"]').waitFor();
     const initialPin = await pin.boundingBox();
+    const originalPin = await pin.elementHandle();
     await pin.click();
     const card = page.getByTestId("tour-preview");
-    const list = card.getByTestId("same-place-events");
+    const previewTitle = card.getByTestId("map-preview-title");
     const previewTag = card.getByTestId("event-preview-tags").getByText("Music", { exact: true });
     assert(await previewTag.evaluate((text) => getComputedStyle(text.parentElement).backgroundColor !== "rgba(0, 0, 0, 0)"),
       "The event preview tag lacks a pill background.");
     const viewEvent = card.getByRole("button", { name: "View Event", exact: true });
-    await list.getByRole("heading", { name: "More at this place" }).waitFor();
-    await list.getByRole("button", { name: /^Show Same place later,.*Family/ }).waitFor();
-    assert(await list.getByRole("button").count() === 1, "The preview should show just the next event.");
+    assert(await card.getByText("More at this place", { exact: true }).count() === 0, "The preview still shows the redundant place section.");
     const dots = card.getByTestId("same-place-dots");
     await dots.getByRole("button", { name: "Same place early, 1 of 2" }).waitFor();
     const pointer = page.getByTestId("map-preview-pointer");
     await pointer.waitFor();
     const before = await pin.boundingBox();
+    assert(await pin.evaluate((node, original) => node === original, originalPin), "Moving the map replaced a visible pin.");
     const arrow = await pointer.boundingBox();
     const cardBox = await card.boundingBox();
     assert(before && initialPin && before.y > initialPin.y + 2, "The low pin should move down to make room.");
@@ -410,7 +410,7 @@ async function assertSamePlaceEvents(browser) {
     const slidingContent = card.locator('[data-preview-swipe="true"]').first();
     const touch = await page.context().newCDPSession(page);
     const x = cardBox.x + 100;
-    const startY = cardBox.y + 285;
+    const startY = cardBox.y + cardBox.height / 2;
     await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: startY }] });
     for (const distance of [16, 40, 75]) {
       await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: startY - distance }] });
@@ -419,27 +419,26 @@ async function assertSamePlaceEvents(browser) {
       "The preview did not visibly follow the swipe.");
     await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await touch.detach();
-    await list.waitFor({ state: "hidden" });
-    await card.getByTestId("map-preview-title").getByText("Same place later", { exact: true }).waitFor();
+    await previewTitle.getByText("Same place later", { exact: true }).waitFor();
     await page.waitForFunction(() => {
       const content = document.querySelector('[data-preview-swipe="true"]');
       return content && getComputedStyle(content).opacity === "1";
     });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await dots.getByRole("button", { name: "Same place early, 1 of 2" }).tap();
-    await list.getByRole("button", { name: /^Show Same place later,.*Family/ }).waitFor();
+    await previewTitle.getByText("Same place early", { exact: true }).waitFor();
     assert(JSON.stringify(await pin.boundingBox()) === JSON.stringify(before), "Paging between events moved the map.");
     assert((await card.boundingBox()).height === cardBox.height, "Paging changed the preview height.");
-    await page.mouse.move(cardBox.x + 100, cardBox.y + 285);
+    await page.mouse.move(cardBox.x + 100, cardBox.y + cardBox.height / 2);
     await page.mouse.wheel(0, 100);
-    await list.waitFor({ state: "hidden" });
+    await previewTitle.getByText("Same place later", { exact: true }).waitFor();
     await page.mouse.wheel(0, -100);
-    await list.waitFor();
+    await previewTitle.getByText("Same place early", { exact: true }).waitFor();
     await card.focus();
     await page.keyboard.press("ArrowDown");
-    await list.waitFor({ state: "hidden" });
+    await previewTitle.getByText("Same place later", { exact: true }).waitFor();
     await page.keyboard.press("ArrowUp");
-    await list.waitFor();
+    await previewTitle.getByText("Same place early", { exact: true }).waitFor();
     const action = await viewEvent.boundingBox();
     assert(action && action.y + action.height <= cardBox.y + cardBox.height - 12,
       "The View Event button is clipped or missing its bottom inset.");
@@ -475,7 +474,6 @@ async function assertSamePlaceEvents(browser) {
     await single.click();
     await card.waitFor();
     assert(await dots.count() === 0, "A single filtered event kept its page dots.");
-    assert(await list.count() === 0, "A single filtered event kept its place list.");
   } finally {
     await page.close();
   }

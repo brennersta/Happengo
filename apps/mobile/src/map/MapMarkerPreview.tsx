@@ -64,10 +64,9 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
   const address = displayAddress(item.value.address);
   const pages = isEvent && placeEvents && placeEvents.length > 1 ? placeEvents : null;
   const page = pages && isEvent ? pages.findIndex((event) => event.id === item.value.id) : -1;
-  const next = pages?.[page + 1];
   const usableHeight = Math.max(1, mapSize.height - topInset - bottomInset);
-  // A grouped preview reserves room for the cover, two lines of description, and one next-event row.
-  const height = pages ? Math.min(484, Math.max(1, usableHeight - previewPinHeight - 10)) : contentHeight;
+  // A grouped preview reserves room for the cover, two lines of description and event facts.
+  const height = pages ? Math.min(418, Math.max(1, usableHeight - previewPinHeight - 10)) : contentHeight;
   const { arrowLeft, arrowTop, arrowAboveCard, showArrow, panY, ...placement } =
     livePreviewPlacement(position, mapSize, height, topInset, bottomInset);
   const layoutKey = `${height}:${mapSize.width}:${mapSize.height}:${topInset}:${bottomInset}`;
@@ -258,12 +257,6 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
               <EventFactRow icon="calendar-outline" label={t("eventDetail.when")} value={formatEventTime(item.value, t("localeCode"))} />
               {address ? <EventFactRow icon="location-outline" label={t("eventDetail.where")} value={address} /> : null}
               <EventFactRow icon="people-outline" label={t("eventDetail.attendees")} value={attendanceCountsMessage(t, item.value)} />
-              {next ? (
-                <View style={styles.placeList} testID="same-place-events">
-                  <Text accessibilityRole="header" style={styles.placeHeading}>{t("discover.samePlaceTitle")}</Text>
-                  <NextPlaceEvent event={next} onPress={() => selectPage(page + 1)} />
-                </View>
-              ) : null}
             </>
           ) : (
             <>
@@ -296,20 +289,6 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
         </View> : null}
       </View>
     </View>
-  );
-}
-
-function NextPlaceEvent({ event, onPress }: { event: MapEvent; onPress: () => void }) {
-  const { t } = useTranslation();
-  const styles = useThemedStyles(createStyles);
-  const time = formatEventTime(event, t("localeCode"));
-  const detail = event.tags[0] ? `${time} · ${t(`tags.${event.tags[0]}`)}` : time;
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={t("discover.samePlaceRow", { title: event.title, detail })}
-      style={styles.placeRow} onPress={onPress}>
-      <Text numberOfLines={1} style={styles.placeHeading}>{event.title}</Text>
-      <Text numberOfLines={1} style={styles.meta}>{detail}</Text>
-    </Pressable>
   );
 }
 
@@ -353,9 +332,6 @@ function createStyles(theme: Palette) {
     close: { width: 30, height: 30, alignItems: "center", justifyContent: "center", borderRadius: 15, backgroundColor: theme.page },
     meta: { color: theme.muted, fontSize: 14, lineHeight: 20 },
     description: { color: theme.ink, fontSize: 14, lineHeight: 20 },
-    placeList: { gap: 5, marginTop: 4 },
-    placeHeading: { color: theme.ink, fontSize: 14, fontWeight: "700" },
-    placeRow: { minHeight: 44, justifyContent: "center", backgroundColor: theme.surfaceMuted, borderRadius: 8, paddingVertical: 5, paddingHorizontal: 8 },
     tags: { flexDirection: "row", flexWrap: "wrap", gap: 5 },
     tag: { backgroundColor: theme.primarySubtle, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3, maxWidth: "100%" },
     tagText: { color: theme.primaryText, fontSize: 14, lineHeight: 20 },

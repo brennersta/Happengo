@@ -338,9 +338,7 @@
       "all": "Tudo"
     },
     "samePlacePin": "{count, plural, one {# evento neste local} other {# eventos neste local}}",
-    "samePlaceTitle": "Mais eventos neste local",
     "samePlaceDot": "{title}, {position} de {total}",
-    "samePlaceRow": "Ver {title}, {detail}",
     "cluster": {
       "events": "{count, plural, one {# evento} other {# eventos}}",
       "incidents": "{count, plural, one {# ocorrência} other {# ocorrências}}",
