@@ -1,3 +1,4 @@
+import { myProfileQuery } from "@/auth/myProfileQuery";
 import { EventCoverImage } from "@/events/EventCoverImage";
 import { EventWaves } from "@/events/EventWaves";
 import { shareOnWeb } from "@/events/shareOnWeb";
@@ -69,6 +70,8 @@ export default function EventDetailScreen() {
     },
   });
   const event = eventQuery.data;
+  const profile = useQuery({ ...myProfileQuery, enabled: active && signedIn && event?.imported === true });
+  const canEditImport = signedIn && event?.imported && profile.data?.isModerator && !hasEnded(event.endAt, new Date());
   const webShareAvailable = Platform.OS === "web" && typeof navigator !== "undefined" && typeof navigator.share === "function";
   const ownerLink = {
     queryKey: ["owner-event-share-link", getSessionVersion(), id],
@@ -309,13 +312,13 @@ export default function EventDetailScreen() {
                 </View>
               ))}
             </View>
-            {event.isOwner ? (
+            {event.isOwner || canEditImport ? (
               <View style={styles.ownerActions}>
                 <GradientButton
                   label={t("eventDetail.editEvent")}
                   onPress={() => router.push({ pathname: "/events/create", params: { id: event.id } })}
                 />
-                {!event.cancelledAt ? (
+                {event.isOwner && !event.cancelledAt ? (
                   <Pressable accessibilityRole="button" disabled={cancelEventMutation.isPending} onPress={() => setCancelConfirmOpen(true)} style={styles.cancelEventButton}>
                     <Text style={styles.cancelEventText}>{t("eventDetail.cancelEvent")}</Text>
                   </Pressable>

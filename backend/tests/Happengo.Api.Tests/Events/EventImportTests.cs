@@ -188,6 +188,52 @@ public sealed class EventImportTests(ApiFactory factory) : IntegrationTest
     }
 
     [Fact]
+    public async Task Moderator_can_edit_published_import_without_changing_attribution_or_host_settings()
+    {
+        await factory.ResetAsync();
+        using var host = AdminHost();
+        using var client = host.CreateClient();
+        var original = Valid();
+        var report = await Import(client, new[] { original });
+        var id = Assert.Single(report.Created).Id!.Value;
+        var patch = new
+        {
+            title = "Concerto atualizado",
+            original.Description,
+            original.StartAt,
+            original.EndAt,
+            original.TimeZoneId,
+            original.Address,
+            original.Longitude,
+            original.Latitude,
+            original.Tags,
+            externalUrl = "https://example.org/replacement",
+            photosEnabled = true,
+            commentsEnabled = true,
+        };
+        var route = $"/v1/events/{id}";
+        using var pending = await client.SendAsync(ApiJson.Patch(route, patch, "moderator"));
+        Assert.Equal(HttpStatusCode.NotFound, pending.StatusCode);
+        using var published = await client.SendAsync(ApiJson.Post($"/v1/admin/imports/{id}/publish", new { }, "importer"));
+        Assert.Equal(HttpStatusCode.NoContent, published.StatusCode);
+        using var reader = await client.SendAsync(ApiJson.Patch(route, patch, "reader"));
+        Assert.Equal(HttpStatusCode.NotFound, reader.StatusCode);
+        using var importer = await client.SendAsync(ApiJson.Patch(route, patch, "importer"));
+        Assert.Equal(HttpStatusCode.NotFound, importer.StatusCode);
+
+        factory.Clock.Set(Instant.FromDateTimeOffset(original.StartAt!.Value) + Duration.FromMinutes(5));
+        using var edited = await client.SendAsync(ApiJson.Patch(route, patch, "moderator"));
+        Assert.Equal(HttpStatusCode.OK, edited.StatusCode);
+        var item = (await edited.Content.Read<EventResponse>())!;
+        Assert.Equal(patch.title, item.Title);
+        Assert.Equal(original.SourceUrl, item.SourceUrl);
+        Assert.Equal(original.SourceUrl, item.ExternalUrl);
+        Assert.Null(item.HostUserId);
+        Assert.False(item.PhotosEnabled);
+        Assert.False(item.CommentsEnabled);
+    }
+
+    [Fact]
     public async Task Database_defaults_preserve_regular_events()
     {
         await factory.ResetAsync();

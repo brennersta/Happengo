@@ -474,7 +474,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Update editable details of an event owned by the caller.
+         * Update editable details of an owned event or moderate a published import.
          * @description Requires authentication. Visibility and approval mode stay unchanged. Edits to ended events conflict.
          */
         patch: operations["EditEvent"];

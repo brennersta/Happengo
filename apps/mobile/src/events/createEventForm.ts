@@ -27,6 +27,7 @@ export type CreateEventFormResult =
 export function validateCreateEventForm(
   values: CreateEventFormValues,
   now = new Date(),
+  allowPastStart = false,
 ): CreateEventFormResult {
   const title = values.title.trim();
   const description = values.description.trim();
@@ -46,7 +47,7 @@ export function validateCreateEventForm(
 
   const startAt = localDateTimeToIso(values.startDate, values.startTime, values.timeZoneId);
   const endAt = localDateTimeToIso(values.endDate, values.endTime, values.timeZoneId);
-  if (!startAt || Date.parse(startAt) < now.getTime()) return { ok: false, error: "start" };
+  if (!startAt || (!allowPastStart && Date.parse(startAt) < now.getTime())) return { ok: false, error: "start" };
   if (!endAt || Date.parse(endAt) <= now.getTime() || Date.parse(endAt) <= Date.parse(startAt)) {
     return { ok: false, error: "end" };
   }
