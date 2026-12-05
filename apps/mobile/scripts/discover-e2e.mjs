@@ -406,6 +406,8 @@ async function assertSamePlaceEvents(browser) {
     assert(await pin.evaluate((node, original) => node === original, originalPin), "Moving the map replaced a visible pin.");
     const arrow = await pointer.boundingBox();
     const cardBox = await card.boundingBox();
+    const cover = await card.getByTestId("event-preview-cover").boundingBox();
+    assert(cover && Math.abs(cover.height - 64) < 1, "The preview cover should use half its previous height.");
     assert(before && initialPin && before.y > initialPin.y + 2, "The low pin should move down to make room.");
     const markerShape = await pin.locator("[data-marker-pin]").boundingBox();
     assert(markerShape && cardBox.y + cardBox.height < markerShape.y, "The preview should leave the entire pin visible.");

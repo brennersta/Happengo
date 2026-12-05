@@ -66,7 +66,7 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
   const page = pages && isEvent ? pages.findIndex((event) => event.id === item.value.id) : -1;
   const usableHeight = Math.max(1, mapSize.height - topInset - bottomInset);
   // A grouped preview reserves room for the cover, two lines of description and event facts.
-  const height = pages ? Math.min(418, Math.max(1, usableHeight - previewPinHeight - 10)) : contentHeight;
+  const height = pages ? Math.min(484, Math.max(1, usableHeight - previewPinHeight - 10)) : contentHeight;
   const { arrowLeft, arrowTop, arrowAboveCard, showArrow, panY, ...placement } =
     livePreviewPlacement(position, mapSize, height, topInset, bottomInset);
   const layoutKey = `${height}:${mapSize.width}:${mapSize.height}:${topInset}:${bottomInset}`;
@@ -234,7 +234,7 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
             {item.value.photoCount > 1 ? <Text style={styles.morePhotos}>+{item.value.photoCount - 1}</Text> : null}
           </View> : null}
           <View style={styles.header}>
-            <Text testID="map-preview-title" numberOfLines={exampleLabel ? 2 : 1} style={[styles.title, !isEvent && styles.incidentTitle]}>{title}</Text>
+            <Text testID="map-preview-title" numberOfLines={isEvent ? 2 : 1} style={[styles.title, !isEvent && styles.incidentTitle]}>{title}</Text>
             {live ? <Text style={styles.live}>{t("discover.now")}</Text> : null}
             <Pressable accessibilityRole="button" accessibilityLabel={t("discover.closePreview")} onPress={onClose} style={styles.close}>
               <Ionicons name="close" size={18} color={theme.ink} />
@@ -324,7 +324,7 @@ function createStyles(theme: Palette) {
     incidentArrow: { backgroundColor: theme.incidentSubtle, borderColor: theme.incidentLine },
     morePhotos: { position: "absolute", bottom: 8, right: 8, backgroundColor: theme.surface, color: theme.ink, fontSize: 14, paddingHorizontal: 6, borderRadius: 7 },
     exampleBadge: { position: "absolute", top: 8, right: 8, color: theme.ink, backgroundColor: theme.surface, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, fontSize: 14, lineHeight: 20 },
-    cover: { height: 128, marginTop: -14, marginHorizontal: -14, borderTopLeftRadius: 15, borderTopRightRadius: 15, overflow: "hidden" },
+    cover: { height: 64, marginTop: -14, marginHorizontal: -14, borderTopLeftRadius: 15, borderTopRightRadius: 15, overflow: "hidden" },
     header: { flexDirection: "row", alignItems: "center", gap: 8 },
     title: { flex: 1, color: theme.ink, fontSize: 17, fontWeight: "800" },
     incidentTitle: { color: theme.incidentText },
