@@ -8,10 +8,11 @@ test("omits unused filters from the viewport query", () => {
 });
 
 test("sends selected tags, happening-now, and date-range filters", () => {
-  expect(discoverQuery("24,59,25,60", { tags: ["Food", "Music"], happeningNow: true, when: "weekend" }, "America/Sao_Paulo")).toEqual({
+  expect(discoverQuery("24,59,25,60", { tags: ["Food", "Music"], languages: ["et", "ru"], happeningNow: true, when: "weekend" }, "America/Sao_Paulo")).toEqual({
     bbox: "24,59,25,60",
     timeZoneId: "America/Sao_Paulo",
     tags: ["Food", "Music"],
+    languages: ["et", "ru"],
     happeningNow: true,
     when: "weekend",
   });

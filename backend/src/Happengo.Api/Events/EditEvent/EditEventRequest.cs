@@ -37,5 +37,7 @@ public sealed record EditEventRequest
     [MinLength(1)]
     public Events.EventTag[]? Tags { get; init; }
 
+    public string[]? Languages { get; init; }
+
     public string[]? InvitedFriendTags { get; init; }
 }

@@ -244,7 +244,9 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
           {isEvent ? (
             <>
               <View testID="event-preview-tags" style={styles.tags}>
-                {item.value.tags.slice(0, 3).map((tag) => <Text key={tag} style={styles.tag}>{t(`tags.${tag}`)}</Text>)}
+                {item.value.tags.slice(0, 3).map((tag) => <View key={tag} style={styles.tag}>
+                  <Text style={styles.tagText}>{t(`tags.${tag}`)}</Text>
+                </View>)}
               </View>
               {item.value.hostVerification && item.value.hostUserId ? <Pressable accessibilityRole="link"
                 style={{ minHeight: 44, justifyContent: "center" }}
@@ -355,6 +357,7 @@ function createStyles(theme: Palette) {
     placeHeading: { color: theme.ink, fontSize: 14, fontWeight: "700" },
     placeRow: { minHeight: 44, justifyContent: "center", backgroundColor: theme.surfaceMuted, borderRadius: 8, paddingVertical: 5, paddingHorizontal: 8 },
     tags: { flexDirection: "row", flexWrap: "wrap", gap: 5 },
-    tag: { color: theme.muted, backgroundColor: theme.surfaceMuted, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3, fontSize: 14, lineHeight: 20, overflow: "hidden" },
+    tag: { backgroundColor: theme.primarySubtle, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3, maxWidth: "100%" },
+    tagText: { color: theme.primaryText, fontSize: 14, lineHeight: 20 },
   });
 }

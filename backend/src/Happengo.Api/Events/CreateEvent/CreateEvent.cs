@@ -73,6 +73,7 @@ internal static class CreateEvent
             OwnerShareToken = validated.Visibility == EventVisibility.Unlisted ? token : null,
             ApprovalMode = validated.ApprovalMode,
             Tags = validated.Tags,
+            Languages = validated.Languages,
             CreatedAt = now,
             UpdatedAt = now,
         };

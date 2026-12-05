@@ -17,6 +17,7 @@ export type CreateEventFormValues = {
   visibility: components["schemas"]["EventVisibility"];
   approvalMode: components["schemas"]["ApprovalMode"];
   tags: EventTag[];
+  languages?: string[];
   invitedFriendTags?: string[];
 };
 
@@ -70,6 +71,7 @@ export function validateCreateEventForm(
       visibility: values.visibility,
       approvalMode: values.approvalMode,
       tags: values.tags,
+      ...(values.languages !== undefined ? { languages: values.languages } : {}),
       ...(values.visibility === "friends_only"
         ? { invitedFriendTags: values.invitedFriendTags ?? [] }
         : {}),

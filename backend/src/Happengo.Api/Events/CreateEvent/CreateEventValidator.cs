@@ -15,6 +15,7 @@ internal sealed record ValidatedCreateEvent(
     EventVisibility Visibility,
     ApprovalMode ApprovalMode,
     List<EventTag> Tags,
+    List<string> Languages,
     IReadOnlyList<FriendTagName> InvitedFriendTags);
 
 internal static class CreateEventValidator
@@ -142,6 +143,12 @@ internal static class CreateEventValidator
             return false;
         }
 
+        if (!EventLanguages.TryNormalize(request.Languages, out var languages))
+        {
+            detail = EventLanguages.Error;
+            return false;
+        }
+
         if (!FriendTagRules.TryNormalize(request.InvitedFriendTags, out var invitedFriendTags, out var invitedDetail))
         {
             detail = invitedDetail;
@@ -166,6 +173,7 @@ internal static class CreateEventValidator
             visibility,
             approvalMode,
             tags,
+            languages,
             invitedFriendTags);
         detail = "";
         return true;

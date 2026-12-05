@@ -221,6 +221,7 @@ export function createDemoEvent(request: CreateEventRequest, now = new Date()): 
     timeZoneId: request.timeZoneId,
     address: request.address,
     tags: request.tags ?? [],
+    languages: request.languages ?? [],
     visibility: request.visibility,
     approvalMode: request.approvalMode,
     happeningNow: isHappeningNow(request.startAt, request.endAt, now),
@@ -368,6 +369,7 @@ export function editDemoEvent(eventId: string, request: EditEventRequest, now = 
     longitude: request.longitude,
     latitude: request.latitude,
     tags: [...request.tags],
+    languages: request.languages ?? event.languages,
     invitedFriendTags: event.visibility === "friends_only" ? [...(request.invitedFriendTags ?? [])] : event.invitedFriendTags,
     happeningNow: !event.cancelledAt && isHappeningNow(request.startAt, request.endAt, now),
   });
@@ -542,6 +544,7 @@ function publish(event: EventResponse, now: Date, firstOnly = false): EventRespo
  */
 export type DemoListFilters = {
   tags?: readonly string[];
+  languages?: readonly string[];
   happeningNow?: boolean;
   when?: "now" | "today" | "weekend" | "next7days";
   timeZoneId?: string;
@@ -569,6 +572,7 @@ export function listEvents(bbox: string | null, now = new Date(), filters: DemoL
     .filter((event) => !event.cancelledAt)
     .filter((event) => !hasEnded(event.endAt, now))
     .filter((event) => !window || (Date.parse(event.startAt) < window.end && Date.parse(event.endAt) > window.start))
+    .filter((event) => !filters.languages?.length || event.languages?.some((language) => filters.languages?.includes(language)))
     .filter((event) => !filters.tags?.length || event.tags.some((tag) => filters.tags?.includes(tag)))
     .filter((event) => !filters.happeningNow || isHappeningNow(event.startAt, event.endAt, now))
     .filter(

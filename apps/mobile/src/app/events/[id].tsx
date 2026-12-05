@@ -360,6 +360,8 @@ export default function EventDetailScreen() {
             {event.description ? <Text style={styles.description}>{event.description}</Text> : null}
             {!event.imported ? <EventExternalLink externalUrl={event.externalUrl} /> : null}
             <View testID="event-detail-facts" style={styles.facts}>
+              {event.languages?.length ? <EventFactRow icon="globe-outline" label={t("eventLanguage.label")}
+                value={event.languages.map((language) => t(`profile.languages.${language}`)).join(" · ")} /> : null}
               {detailFacts(event).map((fact) => {
                 if (fact === "when") {
                   return <EventFactRow key={fact} icon="calendar-outline" label={t("eventDetail.when")} value={formatEventTime(event, t("localeCode"))} />;
@@ -537,8 +539,8 @@ function createStyles(theme: Palette) {
     menuAction: { minHeight: 44, justifyContent: "center" },
     menuActionText: { color: theme.ink, fontWeight: "700" },
     chips: { flex: 1, minWidth: 0, flexDirection: "row", flexWrap: "wrap", gap: 6 },
-    chip: { maxWidth: "100%", backgroundColor: theme.chip, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 3 },
-    chipText: { color: theme.muted, fontSize: 14, lineHeight: 18, fontWeight: "600" },
+    chip: { maxWidth: "100%", backgroundColor: theme.primarySubtle, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 3 },
+    chipText: { color: theme.primaryText, fontSize: 14, lineHeight: 18, fontWeight: "600" },
     description: { color: theme.muted, fontSize: 14, lineHeight: 20 },
     facts: { gap: 6 },
     friendsGoing: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, backgroundColor: theme.primarySubtle, paddingHorizontal: 12, paddingVertical: 10 },

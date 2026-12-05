@@ -354,16 +354,16 @@ async function assertSamePlaceEvents(browser) {
     await openDiscover(page, 390, 844);
     await page.evaluate(async () => {
       const now = Date.now();
-      for (const [title, latitude, minutes, tag] of [
-        ["Same place early", 59.427, 2, "Music"],
-        ["Same place later", 59.427, 20, "Family"],
-        ["Elsewhere event", 59.459, 10, "Tech"],
+      for (const [title, latitude, minutes, tag, language] of [
+        ["Same place early", 59.427, 2, "Music", "ru"],
+        ["Same place later", 59.427, 20, "Family", "et"],
+        ["Elsewhere event", 59.459, 10, "Tech", "en"],
       ]) {
         const response = await fetch("http://localhost:5080/v1/events", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            title, description: "An event preview with a description that wraps to two lines on the phone.", latitude, longitude: 24.7536, tags: [tag], timeZoneId: "Europe/Tallinn", address: title,
+            title, description: "An event preview with a description that wraps to two lines on the phone.", latitude, longitude: 24.7536, tags: [tag], languages: [language], timeZoneId: "Europe/Tallinn", address: title,
             startAt: new Date(now + minutes * 60_000).toISOString(), endAt: new Date(now + 7_200_000).toISOString(),
             visibility: "public", approvalMode: "open",
           }),
@@ -386,6 +386,9 @@ async function assertSamePlaceEvents(browser) {
     await pin.click();
     const card = page.getByTestId("tour-preview");
     const list = card.getByTestId("same-place-events");
+    const previewTag = card.getByTestId("event-preview-tags").getByText("Music", { exact: true });
+    assert(await previewTag.evaluate((text) => getComputedStyle(text.parentElement).backgroundColor !== "rgba(0, 0, 0, 0)"),
+      "The event preview tag lacks a pill background.");
     const viewEvent = card.getByRole("button", { name: "View Event", exact: true });
     await list.getByRole("heading", { name: "More at this place" }).waitFor();
     await list.getByRole("button", { name: /^Show Same place later,.*Family/ }).waitFor();
@@ -443,6 +446,9 @@ async function assertSamePlaceEvents(browser) {
     await viewEvent.click();
     const detailTitle = page.getByTestId("event-detail-title");
     await detailTitle.getByText("Same place early", { exact: true }).waitFor();
+    await page.getByTestId("event-detail-facts").getByText("Русский", { exact: true }).waitFor();
+    assert(await page.getByTestId("event-detail-tag").first().evaluate((tag) =>
+      getComputedStyle(tag).backgroundColor !== "rgba(0, 0, 0, 0)"), "The event detail tag lacks a pill background.");
     const actions = page.getByRole("button", { name: "More event actions" });
     const share = page.getByRole("button", { name: "Share", exact: true });
     await share.waitFor({ state: "hidden" });
@@ -459,11 +465,12 @@ async function assertSamePlaceEvents(browser) {
     await page.locator("[data-popup-placement]").getByRole("button", { name: "Close", exact: true }).click();
     await detailTitle.waitFor({ state: "hidden" });
     await page.getByTestId("tour-filters").click();
-    for (const tag of [/^Family/, /^Tech/]) await page.getByRole("checkbox", { name: tag }).click();
+    await page.getByRole("checkbox", { name: "Русский", exact: true }).click();
     await page.getByRole("button", { name: "Apply Filters" }).click();
     const single = page.locator('.maplibregl-marker[aria-label^="Same place early"]');
     await pin.waitFor({ state: "hidden" });
     await single.waitFor();
+    await page.locator('.maplibregl-marker[aria-label^="Elsewhere event"]').waitFor({ state: "hidden" });
     assert(await single.locator("[data-place-count]").count() === 0, "A single filtered event kept its place badge.");
     await single.click();
     await card.waitFor();

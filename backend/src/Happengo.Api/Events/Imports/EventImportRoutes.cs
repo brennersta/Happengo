@@ -14,7 +14,10 @@ namespace Happengo.Api.Events.Imports;
 
 public sealed record ImportEventRequest(string? Title, string? Description, DateTimeOffset? StartAt,
     DateTimeOffset? EndAt, string? TimeZoneId, string? Address, double? Longitude, double? Latitude,
-    EventTag[]? Tags, string? SourceName, string? SourceUrl, string? SourceLicense, string? OrganiserName);
+    EventTag[]? Tags, string? SourceName, string? SourceUrl, string? SourceLicense, string? OrganiserName, string[]? Languages = null);
+
+public sealed record PublishEventImportsRequest(Guid[]? Ids);
+public sealed record PublishEventImportsResult(int Published, int Skipped);
 
 public sealed record ImportEventOutcome(int Index, Guid? Id = null, string? Reason = null);
 
@@ -24,7 +27,7 @@ public sealed record EventImportReport(IReadOnlyList<ImportEventOutcome> Created
 public sealed record ImportedEventReview(Guid Id, string Title, string? Description,
     DateTimeOffset StartAt, DateTimeOffset EndAt, string TimeZoneId, string Address,
     double Longitude, double Latitude, IReadOnlyList<EventTag> Tags,
-    string SourceName, string SourceUrl, string? SourceLicense, string? OrganiserName, string State);
+    string SourceName, string SourceUrl, string? SourceLicense, string? OrganiserName, string State, IReadOnlyList<string> Languages);
 
 internal static class EventImportRoutes
 {
@@ -44,6 +47,9 @@ internal static class EventImportRoutes
             .RequireRateLimiting(RateLimitPolicies.Writes).ProducesProblem(400).Produces(415).ProducesProblem(429);
         group.MapGet("", List).WithName("ListEventImports").Produces<ImportedEventReview[]>()
             .RequireRateLimiting(RateLimitPolicies.AdminReads).ProducesProblem(400).ProducesProblem(429);
+        group.MapPost("/publish-all", PublishAll).WithName("PublishAllEventImports")
+            .RequireRateLimiting(RateLimitPolicies.Writes).Produces<PublishEventImportsResult>()
+            .ProducesProblem(400).ProducesProblem(429);
         group.MapPost("/{id:guid}/publish", Publish).WithName("PublishEventImport")
             .RequireRateLimiting(RateLimitPolicies.Writes).Produces(204).ProducesProblem(404).ProducesProblem(409);
         group.MapPost("/{id:guid}/reject", Reject).WithName("RejectEventImport")
@@ -153,6 +159,7 @@ internal static class EventImportRoutes
             Longitude = request.Longitude,
             Latitude = request.Latitude,
             Tags = request.Tags,
+            Languages = request.Languages,
             Visibility = EventVisibility.Public,
             ApprovalMode = ApprovalMode.Open,
         }, now, out var validated, out reason)) return false;
@@ -181,6 +188,7 @@ internal static class EventImportRoutes
             Address = validated.Address,
             Location = GeoPoint.FromLngLat(validated.Longitude, validated.Latitude),
             Tags = validated.Tags,
+            Languages = validated.Languages,
             Visibility = EventVisibility.Public,
             ApprovalMode = ApprovalMode.Open,
             ShareTokenHash = ShareToken.Hash(ShareToken.New()),
@@ -233,7 +241,31 @@ internal static class EventImportRoutes
         return TypedResults.Ok(imported.Select(item => new ImportedEventReview(item.Id, item.Title, item.Description,
             item.StartAt.ToDateTimeOffset(), item.EndAt.ToDateTimeOffset(), item.TimeZoneId, item.Address,
             item.Location.X, item.Location.Y, item.Tags, item.SourceName!, item.SourceUrl!,
-            item.SourceLicense, item.OrganiserName, item.PublishState)).ToArray());
+            item.SourceLicense, item.OrganiserName, item.PublishState, item.Languages)).ToArray());
+    }
+
+    private static async Task<IResult> PublishAll(PublishEventImportsRequest request, HappengoDbContext db,
+        ViewerContext viewer, IClock clock, CancellationToken ct)
+    {
+        if (viewer.Viewer.UserId is not { } actor) return Problems.Unauthorized("A signed-in administrator is required.");
+        if (request.Ids is not { Length: > 0 } ids) return Problems.InvalidEvent("Select pending event imports to publish.");
+        var selected = ids.Distinct().ToArray();
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT id FROM events WHERE id = ANY({selected}) AND imported ORDER BY id FOR UPDATE", ct);
+        var now = clock.GetCurrentInstant();
+        var rows = await db.Events.IgnoreQueryFilters()
+            .Where(item => selected.Contains(item.Id) && item.Imported && item.PublishState == "pending" && item.EndAt > now)
+            .ToListAsync(ct);
+        foreach (var row in rows)
+        {
+            row.PublishState = "published";
+            row.UpdatedAt = now;
+            ModerationAudit.Record(db, actor, "event", row.Id, "publish_import", "Reviewed imported event", now);
+        }
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return TypedResults.Ok(new PublishEventImportsResult(rows.Count, selected.Length - rows.Count));
     }
 
     private static Task<IResult> Publish(Guid id, HappengoDbContext db, ViewerContext viewer, IClock clock, CancellationToken ct) =>

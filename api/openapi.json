@@ -1244,7 +1244,7 @@
           "Events"
         ],
         "summary": "Events in the map viewport that have not ended.",
-        "description": "bbox is minLng,minLat,maxLng,maxLat (SRID 4326). Uses location \u0026\u0026 ST_MakeEnvelope. Unlisted events are never returned. At most 500 events, happening-now first, then start time. truncated is true when more events matched. tags keeps events that have any of the named tags. happeningNow keeps only events with start_at \u003C= now \u003C end_at. when is now (default), today, weekend, or next7days. timeZoneId is an IANA time zone used for local date boundaries (default Europe/Tallinn). sort is time (default) or popular.",
+        "description": "bbox is minLng,minLat,maxLng,maxLat (SRID 4326). Uses location \u0026\u0026 ST_MakeEnvelope. Unlisted events are never returned. At most 500 events, happening-now first, then start time. truncated is true when more events matched. tags keeps events that have any of the named tags. languages keeps events with any of the selected languages. happeningNow keeps only events with start_at \u003C= now \u003C end_at. when is now (default), today, weekend, or next7days. timeZoneId is an IANA time zone used for local date boundaries (default Europe/Tallinn). sort is time (default) or popular.",
         "operationId": "ListEventsInBounds",
         "parameters": [
           {
@@ -1257,6 +1257,16 @@
           },
           {
             "name": "tags",
+            "in": "query",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "languages",
             "in": "query",
             "schema": {
               "type": "array",
@@ -4110,6 +4120,76 @@
         }
       }
     },
+    "/v1/admin/imports/publish-all": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "operationId": "PublishAllEventImports",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublishEventImportsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishEventImportsResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/admin/imports/{id}/publish": {
       "post": {
         "tags": [
@@ -4637,6 +4717,15 @@
               "$ref": "#/components/schemas/EventTag"
             }
           },
+          "languages": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
           "invitedFriendTags": {
             "type": [
               "null",
@@ -4839,6 +4928,15 @@
             ],
             "items": {
               "$ref": "#/components/schemas/EventTag"
+            }
+          },
+          "languages": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
             }
           },
           "invitedFriendTags": {
@@ -5273,6 +5371,15 @@
               "null",
               "string"
             ]
+          },
+          "languages": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -5422,7 +5529,8 @@
           "sourceUrl",
           "sourceLicense",
           "organiserName",
-          "state"
+          "state",
+          "languages"
         ],
         "type": "object",
         "properties": {
@@ -5487,6 +5595,12 @@
           },
           "state": {
             "type": "string"
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -5617,6 +5731,15 @@
               "null",
               "string"
             ]
+          },
+          "languages": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
@@ -6636,6 +6759,41 @@
           },
           "canModerate": {
             "type": "boolean"
+          }
+        }
+      },
+      "PublishEventImportsRequest": {
+        "required": [
+          "ids"
+        ],
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "PublishEventImportsResult": {
+        "required": [
+          "published",
+          "skipped"
+        ],
+        "type": "object",
+        "properties": {
+          "published": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "skipped": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

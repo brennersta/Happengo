@@ -1,6 +1,6 @@
 # Importing events
 
-In Profile, open **Event imports**. Select **Choose JSON file** to load a `.json` file, or paste a JSON array directly. One batch can contain 1–100 events. Select **Import for review** to submit the batch. Each result references the zero-based row index in the file. Open each pending event to check its details before publishing or rejecting it. A moderator needs separate import access. Set the GitHub Actions secret `IMPORT_USER_IDS` to a JSON array of authorized Auth0 subject IDs, then run **Deploy Azure API**. See the [Azure setup guide](operations/azure-setup.md#2-configure-github-and-auth0).
+In Profile, open **Event imports**. Select **Choose JSON file** to load a `.json` file, or paste a JSON array directly. One batch can contain 1–100 events. Select **Import for review** to submit the batch. Each result references the zero-based row index in the file. Open each pending event to check its details before publishing or rejecting it. To publish the pending list together, choose **Publish all** and confirm the number of events. Imports that have ended or have already been reviewed are skipped. A moderator needs separate import access. Set the GitHub Actions secret `IMPORT_USER_IDS` to a JSON array of authorized Auth0 subject IDs, then run **Deploy Azure API**. See the [Azure setup guide](operations/azure-setup.md#2-configure-github-and-auth0).
 
 ## Uploading as a service
 
@@ -23,6 +23,7 @@ In Profile, open **Event imports**. Select **Choose JSON file** to load a `.json
     "longitude": -43.850,
     "latitude": -19.769,
     "tags": ["Music"],
+    "languages": ["pt-BR"],
     "sourceName": "Agenda cultural",
     "sourceUrl": "https://example.org/programacao/concerto",
     "sourceLicense": "CC BY 4.0",
@@ -31,7 +32,7 @@ In Profile, open **Event imports**. Select **Choose JSON file** to load a `.json
 ]
 ```
 
-Replace the example date, coordinates and link with verified values. Use ISO 8601 timestamps with an offset and an IANA time zone. The start must be at most 120 days ahead and the end must follow the start. Use longitude between −180 and 180 and latitude between −90 and 90. Use Happengo's existing tags in order, with the primary tag first. Regular event title and description limits apply. Source and optional public organiser names are capped at 160 characters, and the optional license at 240.
+Replace the example date, coordinates and link with verified values. Use ISO 8601 timestamps with an offset and an IANA time zone. The start must be at most 120 days ahead and the end must follow the start. Use longitude between −180 and 180 and latitude between −90 and 90. Use Happengo's existing tags in order, with the primary tag first. The optional languages array accepts en, et, pt-BR, and ru. Use it for languages confirmed by the organizer. Omit it when the event language is unknown. Regular event title and description limits apply. Source and optional public organiser names are capped at 160 characters, and the optional license at 240.
 
 ## Attribution checklist
 

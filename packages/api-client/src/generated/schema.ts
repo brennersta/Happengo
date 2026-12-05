@@ -385,7 +385,7 @@ export interface paths {
         };
         /**
          * Events in the map viewport that have not ended.
-         * @description bbox is minLng,minLat,maxLng,maxLat (SRID 4326). Uses location && ST_MakeEnvelope. Unlisted events are never returned. At most 500 events, happening-now first, then start time. truncated is true when more events matched. tags keeps events that have any of the named tags. happeningNow keeps only events with start_at <= now < end_at. when is now (default), today, weekend, or next7days. timeZoneId is an IANA time zone used for local date boundaries (default Europe/Tallinn). sort is time (default) or popular.
+         * @description bbox is minLng,minLat,maxLng,maxLat (SRID 4326). Uses location && ST_MakeEnvelope. Unlisted events are never returned. At most 500 events, happening-now first, then start time. truncated is true when more events matched. tags keeps events that have any of the named tags. languages keeps events with any of the selected languages. happeningNow keeps only events with start_at <= now < end_at. when is now (default), today, weekend, or next7days. timeZoneId is an IANA time zone used for local date boundaries (default Europe/Tallinn). sort is time (default) or popular.
          */
         get: operations["ListEventsInBounds"];
         put?: never;
@@ -1029,6 +1029,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/imports/publish-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PublishAllEventImports"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/imports/{id}/publish": {
         parameters: {
             query?: never;
@@ -1170,6 +1186,7 @@ export interface components {
             visibility: components["schemas"]["EventVisibility"];
             approvalMode: components["schemas"]["ApprovalMode"];
             tags: components["schemas"]["EventTag"][];
+            languages?: null | string[];
             invitedFriendTags?: null | string[];
         };
         CreateIncidentRequest: {
@@ -1217,6 +1234,7 @@ export interface components {
             /** Format: double */
             latitude: null | number;
             tags: null | components["schemas"]["EventTag"][];
+            languages?: null | string[];
             invitedFriendTags?: null | string[];
         };
         EngagementStats: {
@@ -1321,6 +1339,7 @@ export interface components {
             sourceUrl?: null | string;
             sourceLicense?: null | string;
             organiserName?: null | string;
+            languages?: null | string[];
         };
         /** @enum {string} */
         EventTag: "Music" | "Sports" | "Food" | "Art" | "Family" | "Tech" | "Nightlife" | "Outdoor" | "Culture" | "Education";
@@ -1374,6 +1393,7 @@ export interface components {
             sourceLicense: null | string;
             organiserName: null | string;
             state: string;
+            languages: string[];
         };
         ImportEventOutcome: {
             /** Format: int32 */
@@ -1400,6 +1420,7 @@ export interface components {
             sourceUrl: null | string;
             sourceLicense: null | string;
             organiserName: null | string;
+            languages?: null | string[];
         };
         /** @enum {string} */
         IncidentCategory: "fire" | "traffic_collision" | "other";
@@ -1632,6 +1653,15 @@ export interface components {
             upcomingEvents: components["schemas"]["EventResponse"][];
             isSelf: boolean;
             canModerate: boolean;
+        };
+        PublishEventImportsRequest: {
+            ids: null | string[];
+        };
+        PublishEventImportsResult: {
+            /** Format: int32 */
+            published: number;
+            /** Format: int32 */
+            skipped: number;
         };
         RecordEventViewRequest: {
             kind: null | string;
@@ -2807,6 +2837,7 @@ export interface operations {
             query: {
                 bbox: string;
                 tags?: string[];
+                languages?: string[];
                 happeningNow?: boolean;
                 when?: string;
                 timeZoneId?: string;
@@ -4927,6 +4958,66 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    PublishAllEventImports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishEventImportsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishEventImportsResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
             /** @description Too Many Requests */
             429: {

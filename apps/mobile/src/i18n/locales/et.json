@@ -1,4 +1,8 @@
 {
+  "eventLanguage": {
+    "label": "Sündmuse keeled",
+    "filter": "Filtreeri sündmuse keele järgi"
+  },
   "eventImport": {
     "title": "Ürituste import",
     "chooseFile": "Vali JSON-fail",
@@ -17,7 +21,11 @@
     "denied": "Seda lehte saavad avada ainult importimise administraatorid.",
     "source": "Allikas: {name}",
     "publish": "Avalda",
-    "reject": "Lükka tagasi"
+    "reject": "Lükka tagasi",
+    "publishAll": "Avalda kõik",
+    "publishAllConfirm": "Kas avaldada kõik valitud impordid ({count, number})?",
+    "publishAllHelp": "Sobivad sündmused on kaardil kõigile nähtavad. Lõppenud ja juba üle vaadatud impordid jäetakse vahele.",
+    "publishAllResult": "Avaldatud: {published, number}. Vahele jäetud: {skipped, number}."
   },
   "contact": {
     "link": "Kontakt",
@@ -177,13 +185,15 @@
     "languageShort": {
       "en": "EN",
       "pt-BR": "PT",
-      "et": "ET"
+      "et": "ET",
+      "ru": "RU"
     },
     "languageError": "Keele-eelistust ei õnnestunud salvestada.",
     "languages": {
       "en": "English",
       "pt-BR": "Português (Brasil)",
-      "et": "Eesti"
+      "et": "Eesti",
+      "ru": "Русский"
     }
   },
   "reports": {

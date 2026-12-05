@@ -50,12 +50,13 @@ function replace(items: MapEvent[], event: MapEvent) {
 }
 
 function matches(key: QueryKey, event: MapEvent, now: Date) {
-  const [, bbox, zone, tags, happeningNow, when] = key;
+  const [, bbox, zone, tags, happeningNow, when, , languages] = key;
   if (typeof bbox !== "string" || typeof zone !== "string" || typeof tags !== "string"
     || (when !== "now" && when !== "today" && when !== "weekend" && when !== "next7days")) return false;
   if (event.visibility !== "public" && (event.visibility !== "friends_only" || !event.isOwner)) return false;
   if ((event.moderationState && event.moderationState !== "none") || event.cancelledAt || Date.parse(event.endAt) <= now.getTime()) return false;
   if (tags && !event.tags.some((tag) => tags.split(",").includes(tag))) return false;
+  if (typeof languages === "string" && languages && !event.languages?.some((language) => languages.split(",").includes(language))) return false;
   if (happeningNow && !isHappeningNow(event.startAt, event.endAt, now)) return false;
   const [west, south, east, north] = bbox.split(",").map(Number);
   if (west === undefined || south === undefined || east === undefined || north === undefined ||

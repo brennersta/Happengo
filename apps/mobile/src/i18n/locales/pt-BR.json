@@ -1,4 +1,8 @@
 {
+  "eventLanguage": {
+    "label": "Idiomas do evento",
+    "filter": "Filtrar por idioma do evento"
+  },
   "eventImport": {
     "title": "Importação de eventos",
     "chooseFile": "Selecionar arquivo JSON",
@@ -17,7 +21,11 @@
     "denied": "Apenas administradores de importação podem acessar esta página.",
     "source": "Fonte: {name}",
     "publish": "Publicar",
-    "reject": "Rejeitar"
+    "reject": "Rejeitar",
+    "publishAll": "Publicar todos",
+    "publishAllConfirm": "Publicar os {count, number} eventos selecionados?",
+    "publishAllHelp": "Os eventos elegíveis ficarão visíveis para todos no mapa. Eventos encerrados ou já revisados serão ignorados.",
+    "publishAllResult": "Publicados: {published, number}. Ignorados: {skipped, number}."
   },
   "contact": {
     "link": "Contato",
@@ -177,13 +185,15 @@
     "languageShort": {
       "en": "EN",
       "pt-BR": "PT",
-      "et": "ET"
+      "et": "ET",
+      "ru": "RU"
     },
     "languageError": "Não foi possível salvar sua preferência de idioma.",
     "languages": {
       "en": "English",
       "pt-BR": "Português (Brasil)",
-      "et": "Eesti"
+      "et": "Eesti",
+      "ru": "Русский"
     }
   },
   "reports": {

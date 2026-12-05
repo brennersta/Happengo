@@ -188,6 +188,65 @@ public sealed class EventImportTests(ApiFactory factory) : IntegrationTest
     }
 
     [Fact]
+    public async Task Publish_all_only_publishes_selected_pending_unexpired_imports_and_audits_each_once()
+    {
+        await factory.ResetAsync();
+        using var host = AdminHost();
+        using var client = host.CreateClient();
+        var original = Valid();
+        var imported = await Import(client, new[]
+        {
+            original,
+            Valid("https://example.org/rejected") with { Title = "Rejected import" },
+            Valid("https://example.org/unselected") with { Title = "Unselected import" },
+            Valid("https://example.org/ended") with { Title = "Ended import", EndAt = original.StartAt!.Value.AddMinutes(1) },
+        });
+        var ids = imported.Created.Select(row => row.Id!.Value).ToArray();
+        using var rejected = await client.SendAsync(ApiJson.Post($"/v1/admin/imports/{ids[1]}/reject", new { }, "importer"));
+        Assert.Equal(HttpStatusCode.NoContent, rejected.StatusCode);
+        factory.Clock.Set(Instant.FromDateTimeOffset(original.StartAt!.Value.AddMinutes(2)));
+        var request = new PublishEventImportsRequest([ids[0], ids[1], ids[3], Guid.NewGuid(), ids[0]]);
+        using var denied = await client.SendAsync(ApiJson.Post("/v1/admin/imports/publish-all", request, "moderator"));
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        using var published = await client.SendAsync(ApiJson.Post("/v1/admin/imports/publish-all", request, "importer"));
+        Assert.Equal(HttpStatusCode.OK, published.StatusCode);
+        Assert.Equal(new PublishEventImportsResult(1, 3), await published.Content.Read<PublishEventImportsResult>());
+        using var retry = await client.SendAsync(ApiJson.Post("/v1/admin/imports/publish-all", request, "importer"));
+        Assert.Equal(new PublishEventImportsResult(0, 4), await retry.Content.Read<PublishEventImportsResult>());
+        using var pending = await client.SendAsync(ApiJson.Get("/v1/admin/imports?state=pending", "importer"));
+        Assert.Equal(new[] { ids[2], ids[3] }.Order(), (await pending.Content.Read<ImportedEventReview[]>())!.Select(row => row.Id).Order());
+        Assert.Equal(1, await factory.WithDb(db => db.ModerationActions.CountAsync(row => row.Action == "publish_import")));
+    }
+
+    [Fact]
+    public async Task Imported_languages_are_optional_and_filter_discover_after_publication()
+    {
+        await factory.ResetAsync();
+        using var host = AdminHost();
+        using var client = host.CreateClient();
+        var report = await Import(client, new[]
+        {
+            Valid() with { Languages = ["ru", "ET", "ru"] },
+            Valid("https://example.org/unspecified") with { Title = "Unspecified" },
+            Valid("https://example.org/invalid") with { Title = "Invalid", Languages = ["fr"] },
+        });
+        Assert.Equal(2, report.Created.Count);
+        Assert.Single(report.Invalid);
+        var ids = report.Created.Select(item => item.Id!.Value).ToArray();
+        using var publish = await client.SendAsync(ApiJson.Post("/v1/admin/imports/publish-all", new { ids }, "importer"));
+        Assert.Equal(HttpStatusCode.OK, publish.StatusCode);
+
+        using var matching = await client.SendAsync(ApiJson.Get($"/v1/events?bbox={TestData.Bbox}&languages=en&languages=et"));
+        var result = Assert.Single((await matching.Content.Read<EventMapResponse>())!.Items);
+        Assert.Equal(ids[0], result.Id);
+        Assert.Equal(["ru", "et"], result.Languages);
+        using var unfiltered = await client.SendAsync(ApiJson.Get($"/v1/events?bbox={TestData.Bbox}"));
+        Assert.Equal(2, (await unfiltered.Content.Read<EventMapResponse>())!.Items.Count);
+        using var invalid = await client.SendAsync(ApiJson.Get($"/v1/events?bbox={TestData.Bbox}&languages=fr"));
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+    }
+
+    [Fact]
     public async Task Moderator_can_edit_published_import_without_changing_attribution_or_host_settings()
     {
         await factory.ResetAsync();
