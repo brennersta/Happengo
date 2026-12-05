@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { getDocumentAsync } from "expo-document-picker";
+import { File } from "expo-file-system";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { fetchClient } from "@/api/client";
 import { useSignedIn } from "@/auth/useSignedIn";
@@ -19,6 +21,9 @@ export default function EventImportsScreen() {
   const styles = useThemedStyles(createStyles);
   const queryClient = useQueryClient();
   const [input, setInput] = useState("");
+  const [fileName, setFileName] = useState<string>();
+  const [fileError, setFileError] = useState(false);
+  const [pickingFile, setPickingFile] = useState(false);
   const profile = useQuery({
     queryKey: ["my-profile"],
     enabled: active && signedIn,
@@ -40,14 +45,14 @@ export default function EventImportsScreen() {
   });
   const importFile = useMutation({
     mutationFn: async () => {
-      const body = JSON.parse(input);
-      if (!Array.isArray(body) || body.length < 1 || body.length > 100) throw new Error("import-format");
+      const body = parseImportJson(input);
       const { data } = await fetchClient.POST("/v1/admin/imports", { body });
       if (!data) throw new Error("import");
       return data;
     },
     onSuccess: async () => {
       setInput("");
+      setFileName(undefined);
       await queryClient.invalidateQueries({ queryKey: queueKey });
     },
   });
@@ -64,16 +69,44 @@ export default function EventImportsScreen() {
       await queryClient.invalidateQueries({ queryKey: ["discover-events"] });
     },
   });
+  async function chooseJsonFile() {
+    setFileError(false);
+    setPickingFile(true);
+    try {
+      const type = Platform.OS === "web" ? ".json" : ["application/json", "text/json", "text/plain"];
+      const result = await getDocumentAsync({ type });
+      if (result.canceled) return;
+      const asset = result.assets[0];
+      if (!asset) throw new Error("import-format");
+      if (Platform.OS === "web") URL.revokeObjectURL(asset.uri);
+      if (!asset.name.toLowerCase().endsWith(".json")) throw new Error("import-format");
+      const content = await (asset.file ?? new File(asset.uri)).text();
+      parseImportJson(content);
+      importFile.reset();
+      setInput(content.replace(/^\uFEFF/, ""));
+      setFileName(asset.name);
+    } catch {
+      setFileError(true);
+    } finally {
+      setPickingFile(false);
+    }
+  }
+
   if (!active) return null;
 
   return <MapPopup dialog="admin">
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text accessibilityRole="header" style={styles.title}>{t("eventImport.title")}</Text>
       {allowed ? <>
+        <GradientButton label={t("eventImport.chooseFile")} variant="tonal"
+          disabled={pickingFile || importFile.isPending || review.isPending} onPress={() => void chooseJsonFile()} />
+        {fileName ? <Text accessibilityLiveRegion="polite" style={styles.meta}>{t("eventImport.fileLoaded", { name: fileName })}</Text> : null}
+        {fileError ? <Text accessibilityRole="alert" style={styles.error}>{t("eventImport.fileError")}</Text> : null}
         <TextInput accessibilityLabel={t("eventImport.json")} placeholder={t("eventImport.json")}
-          placeholderTextColor={styles.meta.color} value={input} onChangeText={setInput}
+          placeholderTextColor={styles.meta.color} value={input} editable={!pickingFile && !importFile.isPending}
+          onChangeText={(text) => { setInput(text); setFileName(undefined); setFileError(false); }}
           style={styles.input} multiline autoCapitalize="none" autoCorrect={false} />
-        <GradientButton label={t("eventImport.add")} disabled={!input.trim() || importFile.isPending || review.isPending}
+        <GradientButton label={t("eventImport.add")} disabled={!input.trim() || pickingFile || importFile.isPending || review.isPending}
           onPress={() => importFile.mutate()} />
         {importFile.data ? <View accessibilityLiveRegion="polite" style={styles.card}>
           <Text style={styles.heading}>{t("eventImport.result")}</Text>
@@ -109,6 +142,12 @@ export default function EventImportsScreen() {
       </> : <Text style={styles.meta}>{signedIn && profile.isPending ? t("eventDetail.loading") : t("eventImport.denied")}</Text>}
     </ScrollView>
   </MapPopup>;
+}
+
+function parseImportJson(input: string) {
+  const body: unknown = JSON.parse(input.replace(/^\uFEFF/, ""));
+  if (!Array.isArray(body) || body.length < 1 || body.length > 100) throw new Error("import-format");
+  return body;
 }
 
 function createStyles(theme: Palette) {
