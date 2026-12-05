@@ -1,4 +1,4 @@
-import { livePreviewPlacement, previewPlacement } from "./previewPlacement";
+import { livePreviewPlacement, previewPinHeight, previewPlacement } from "./previewPlacement";
 
 test("keeps a pin near the top below the search header", () => {
   const box = previewPlacement({ x: 20, y: 30 }, { width: 320, height: 640 }, 300, 64, 12);
@@ -22,11 +22,11 @@ test("keeps the arrow attached when the preview fits below the pin", () => {
 
 test("requests only enough pan to fit the preview above the pin", () => {
   const box = livePreviewPlacement({ x: 180, y: 380 }, { width: 360, height: 640 }, 360, 64, 12);
-  expect(box.panY).toBeCloseTo(53.8995);
+  expect(box.panY).toBeCloseTo(90.669);
   expect(box.showArrow).toBe(false);
   const moved = livePreviewPlacement({ x: 180, y: 380 + box.panY }, { width: 360, height: 640 }, 360, 64, 12);
   expect(moved.panY).toBeCloseTo(0);
-  expect(Math.abs(moved.arrowTop + 7 + Math.sqrt(2) * 7 - (380 + box.panY))).toBeLessThan(1);
+  expect(Math.abs(moved.arrowTop + 7 + Math.sqrt(2) * 7 - (380 + box.panY - previewPinHeight))).toBeLessThan(1);
 });
 
 test("hides the arrow when the content is taller than the usable map", () => {

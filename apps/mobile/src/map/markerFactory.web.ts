@@ -43,6 +43,7 @@ export function createWebMarker(
   const auraPosition = centeredAuraPosition(pinLeft, pinTop);
   aura.style.cssText = `position:absolute;left:${auraPosition.left}px;top:${auraPosition.top}px;width:${LIVE_AURA_SIZE}px;height:${LIVE_AURA_SIZE}px;border-radius:50%;pointer-events:none;`;
   const pin = documentRef.createElement("span");
+  pin.setAttribute("data-marker-pin", "true");
   const pinColor = item.tourMarker ? tourPreviewColors.coral : item.kind === "incident" ? INCIDENT_MARKER_COLOR : EVENT_MARKER_COLOR;
   pin.style.cssText = `position:absolute;left:${pinLeft}px;top:${pinTop}px;width:${MARKER_PIN_SIZE}px;height:${MARKER_PIN_SIZE}px;box-sizing:border-box;background:${pinColor};border:2px solid ${MARKER_STROKE_COLOR};border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 6px rgba(0,0,0,.28);pointer-events:none;`;
   const dot = documentRef.createElement("span");

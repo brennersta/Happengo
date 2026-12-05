@@ -397,12 +397,14 @@ async function assertSamePlaceEvents(browser) {
     const arrow = await pointer.boundingBox();
     const cardBox = await card.boundingBox();
     assert(before && initialPin && before.y > initialPin.y + 2, "The low pin should move down to make room.");
-    assert(arrow && Math.abs(arrow.y + arrow.height - before.y - before.height) < 4 &&
-      Math.abs(arrow.x + arrow.width / 2 - before.x - before.width / 2) < 4, "The pointer should touch the pin.");
+    const markerShape = await pin.locator("[data-marker-pin]").boundingBox();
+    assert(markerShape && cardBox.y + cardBox.height < markerShape.y, "The preview should leave the entire pin visible.");
+    assert(arrow && Math.abs(arrow.y + arrow.height - markerShape.y) < 4 &&
+      Math.abs(arrow.x + arrow.width / 2 - before.x - before.width / 2) < 4, "The pointer should touch the visible pin.");
 
     const touch = await page.context().newCDPSession(page);
     const x = cardBox.x + 100;
-    const startY = cardBox.y + 110;
+    const startY = cardBox.y + 285;
     await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: startY }] });
     for (const distance of [16, 40, 75]) {
       await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: startY - distance }] });
@@ -415,6 +417,11 @@ async function assertSamePlaceEvents(browser) {
     await list.getByRole("button", { name: /^Show Same place later,.*Family/ }).waitFor();
     assert(JSON.stringify(await pin.boundingBox()) === JSON.stringify(before), "Paging between events moved the map.");
     assert((await card.boundingBox()).height === cardBox.height, "Paging changed the preview height.");
+    await page.mouse.move(cardBox.x + 100, cardBox.y + 285);
+    await page.mouse.wheel(0, 100);
+    await list.waitFor({ state: "hidden" });
+    await page.mouse.wheel(0, -100);
+    await list.waitFor();
     await card.focus();
     await page.keyboard.press("ArrowDown");
     await list.waitFor({ state: "hidden" });

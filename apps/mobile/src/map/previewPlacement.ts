@@ -1,3 +1,4 @@
+import { MARKER_PIN_SIZE } from "./markerStyle";
 import type { MapPoint } from "./types";
 
 export function previewPlacement(
@@ -23,17 +24,20 @@ function clamp(value: number, min: number, max: number) {
 
 const arrowHalfSize = 7;
 const arrowReach = arrowHalfSize * Math.SQRT2;
+export const previewPinHeight = MARKER_PIN_SIZE * Math.SQRT2;
 
 export function livePreviewPlacement(
   pin: MapPoint, map: { width: number; height: number }, height: number, topInset: number, bottomInset: number,
 ) {
   const box = previewPlacement(pin, map, height, topInset, bottomInset);
   const bottomEdge = map.height - bottomInset;
-  const above = pin.y - height - arrowReach;
+  // The projected coordinate is the bottom tip of the pin.
+  const pinHead = pin.y - previewPinHeight;
+  const above = pinHead - height - arrowReach;
   const below = pin.y + arrowReach;
-  const fitsAbove = above >= topInset - 0.75 && pin.y - arrowReach <= bottomEdge;
+  const fitsAbove = above >= topInset - 0.75 && pinHead - arrowReach <= bottomEdge;
   const fitsBelow = below >= topInset && below + height <= bottomEdge;
-  const targetY = topInset + height + arrowReach;
+  const targetY = topInset + height + arrowReach + previewPinHeight;
   const fits = height > 0 && height <= box.maxHeight;
   const panY = fits && !fitsAbove && !fitsBelow && targetY < map.height ? targetY - pin.y : 0;
   const showArrow = fits && (fitsAbove || fitsBelow);
