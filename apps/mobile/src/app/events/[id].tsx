@@ -1,3 +1,5 @@
+import { SamePlaceDots } from "@/map/SamePlaceDots";
+import { useSamePlaceWheel } from "@/map/useSamePlaceWheel";
 import { discoverMapStore } from "@/map/discoverMapStore";
 import { myProfileQuery } from "@/auth/myProfileQuery";
 import { EventCoverImage } from "@/events/EventCoverImage";
@@ -8,8 +10,8 @@ import { EventViewCounts } from "@/events/EventViewCounts";
 import { useEventView } from "@/events/useEventView";
 import { ProfileAvatar, VerificationBadge } from "@/profiles/ProfileIdentity";
 import { demoRole } from "@/mocks/demoRole";
-import { useState } from "react";
-import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { useRef, useState, type ComponentProps, type ComponentRef } from "react";
+import { ActivityIndicator, Linking, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useScreenActive } from "@/navigation/useScreenActive";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -75,9 +77,33 @@ export default function EventDetailScreen() {
   const event = eventQuery.data;
   const placeIds = fromPlace === "1" ? discoverMapStore.getSnapshot().detailPlaceEventIds : [];
   const placeIndex = placeIds.indexOf(id);
-  const previousPlaceId = placeIndex > 0 ? placeIds[placeIndex - 1] : undefined;
-  const nextPlaceId = placeIndex >= 0 ? placeIds[placeIndex + 1] : undefined;
-  const openPlaceEvent = (nextId: string) => router.replace({ pathname: "/events/[id]", params: { id: nextId, fromPlace: "1" } });
+  const paged = placeIndex >= 0 && placeIds.length > 1;
+  const detailCardRef = useRef<ComponentRef<typeof View>>(null);
+  const placeTouch = useRef<{ x: number; y: number } | null>(null);
+  function openPlacePage(index: number) {
+    const nextId = placeIds[index];
+    if (!nextId || nextId === id) return;
+    setActionsEventId(undefined);
+    router.replace({ pathname: "/events/[id]", params: { id: nextId, fromPlace: "1" } });
+  }
+  useSamePlaceWheel(detailCardRef, paged && Boolean(event) && !actionsOpen,
+    (direction) => openPlacePage(placeIndex + direction), id);
+  const placeGestures: Pick<ComponentProps<typeof View>, "onTouchStart" | "onTouchEnd" | "onTouchCancel"> = paged && !actionsOpen ? {
+    onTouchStart: ({ nativeEvent }) => {
+      const touch = nativeEvent.touches.length === 1 ? nativeEvent.touches[0] : undefined;
+      placeTouch.current = touch ? { x: touch.pageX, y: touch.pageY } : null;
+    },
+    onTouchEnd: ({ nativeEvent }) => {
+      const start = placeTouch.current;
+      placeTouch.current = null;
+      const touch = nativeEvent.changedTouches[0];
+      if (!start || !touch) return;
+      const x = touch.pageX - start.x;
+      if (Math.abs(x) >= 38 && Math.abs(x) > Math.abs(touch.pageY - start.y))
+        openPlacePage(placeIndex - Math.sign(x));
+    },
+    onTouchCancel: () => { placeTouch.current = null; },
+  } : {};
 
   const profile = useQuery({ ...myProfileQuery, enabled: active && signedIn && event?.imported === true });
   const canEditImport = signedIn && event?.imported && profile.data?.isModerator && !hasEnded(event.endAt, new Date());
@@ -261,6 +287,26 @@ export default function EventDetailScreen() {
     }
   }
 
+  const actionsMenu = actionsOpen && event ? (
+    <ScrollView keyboardShouldPersistTaps="handled" style={styles.actionsScroll} contentContainerStyle={styles.actions}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t("eventDetail.share")} disabled={sharing || ownerShareToken.isFetching}
+        onPress={() => { setActionsEventId(undefined); void shareEvent(); }} style={styles.menuAction}>
+        <Text style={styles.menuActionText}>{t("eventDetail.share")}</Text>
+      </Pressable>
+      {event.isOwner || canEditImport ? (
+        <Pressable accessibilityRole="button" style={styles.menuAction}
+          onPress={() => {
+            setActionsEventId(undefined);
+            router.push({ pathname: "/events/create", params: { id: event.id } });
+          }}>
+          <Text style={styles.menuActionText}>{t("eventDetail.editEvent")}</Text>
+        </Pressable>
+      ) : null}
+      {event.isOwner ? null : <ReportAction hideWhenSignedOut variant="link" targetType="event"
+        targetId={event.id} shareToken={shareToken} signedIn={signedIn || isDemo} />}
+    </ScrollView>
+  ) : null;
+
   if (!active) return null;
   return (
     <MapPopup reserveTabSpace={false} dialog="detail">
@@ -272,7 +318,7 @@ export default function EventDetailScreen() {
           <GradientButton label={t("discover.retry")} onPress={() => void eventQuery.refetch()} />
         </View>
       ) : (
-        <ScrollView key={id} style={styles.screen} contentContainerStyle={styles.content}>
+        <ScrollView key={id} style={styles.screen} contentContainerStyle={[styles.content, paged && styles.pagedContent]}>
           {sheet ? null : (
             <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
               <Text style={styles.backText}>‹ {t("eventDetail.back")}</Text>
@@ -297,15 +343,16 @@ export default function EventDetailScreen() {
             <EventPhotoGallery key={`gallery:${event.id}`} event={event} signedIn={signedIn || isDemo}
               shareToken={shareToken} onExpired={() => void eventQuery.refetch()} />
           ) : (
-            <View style={[styles.cover, height < 680 && styles.compactCover]}>
+            <View {...placeGestures} style={[styles.cover, height < 680 && styles.compactCover, paged && styles.pagedCard]}>
               <EventCoverImage tag={event.tags[0]} />
               <EventWaves />
             </View>
           )}
           <EventPhotoUploader key={`uploader:${event.id}`} event={event} shareToken={shareToken} suspended={Boolean(suspension)} />
-          <View testID="event-detail-card" style={[styles.card, sheet && styles.cardSheet]}>
+          <View ref={detailCardRef} testID="event-detail-card" {...placeGestures}
+            style={[styles.card, sheet && styles.cardSheet, paged && styles.pagedCard]}>
             <Text testID="event-detail-title" style={styles.eventTitle}>{event.title}</Text>
-            <View style={styles.categoryRow}>
+            <View style={[styles.categoryRow, actionsOpen && styles.actionsRaised]}>
               <View testID="event-detail-chips" style={styles.chips}>
                 {live ? <Text style={styles.live}>{t("discover.happeningNow")}</Text> : null}
                 {event.tags.map((tag) => (
@@ -319,38 +366,18 @@ export default function EventDetailScreen() {
                 style={styles.iconButton}>
                 <Ionicons name="ellipsis-horizontal" size={20} color={theme.ink} />
               </Pressable>
+              {actionsMenu && (Platform.OS === "web" ? (
+                <View style={styles.anchoredActions}>{actionsMenu}</View>
+              ) : (
+                <Modal transparent visible onRequestClose={() => setActionsEventId(undefined)}>
+                  <View style={styles.actionModal}>
+                    <Pressable accessibilityRole="button" accessibilityLabel={t("popup.close")}
+                      style={StyleSheet.absoluteFill} onPress={() => setActionsEventId(undefined)} />
+                    <View style={styles.modalActions}>{actionsMenu}</View>
+                  </View>
+                </Modal>
+              ))}
             </View>
-            <View style={actionsOpen ? styles.actions : styles.hiddenActions}>
-              <Pressable accessibilityRole="button" accessibilityLabel={t("eventDetail.share")} disabled={sharing || ownerShareToken.isFetching}
-                onPress={() => { setActionsEventId(undefined); void shareEvent(); }} style={styles.menuAction}>
-                <Text style={styles.menuActionText}>{t("eventDetail.share")}</Text>
-              </Pressable>
-              {event.isOwner || canEditImport ? (
-                <Pressable accessibilityRole="button" style={styles.menuAction}
-                  onPress={() => {
-                    setActionsEventId(undefined);
-                    router.push({ pathname: "/events/create", params: { id: event.id } });
-                  }}>
-                  <Text style={styles.menuActionText}>{t("eventDetail.editEvent")}</Text>
-                </Pressable>
-              ) : null}
-              {event.isOwner ? null : <ReportAction hideWhenSignedOut variant="link" targetType="event"
-                targetId={event.id} shareToken={shareToken} signedIn={signedIn || isDemo} />}
-            </View>
-            {placeIndex >= 0 && placeIds.length > 1 ? (
-              <View testID="event-detail-place-navigation" style={styles.placeNavigation}>
-                <Pressable accessibilityRole="button" disabled={!previousPlaceId} style={styles.placeAction}
-                  onPress={() => previousPlaceId && openPlaceEvent(previousPlaceId)}>
-                  <Text style={previousPlaceId ? styles.link : styles.meta}>{t("eventDetail.previousAtPlace")}</Text>
-                </Pressable>
-                <Text accessibilityLabel={t("eventDetail.placePosition", { position: placeIndex + 1, total: placeIds.length })}
-                  style={styles.meta}>{placeIndex + 1} / {placeIds.length}</Text>
-                <Pressable accessibilityRole="button" disabled={!nextPlaceId} style={styles.placeAction}
-                  onPress={() => nextPlaceId && openPlaceEvent(nextPlaceId)}>
-                  <Text style={nextPlaceId ? styles.link : styles.meta}>{t("eventDetail.nextAtPlace")}</Text>
-                </Pressable>
-              </View>
-            ) : null}
             {event.isOwner && !event.cancelledAt ? (
               <Pressable accessibilityRole="button" disabled={cancelEventMutation.isPending} onPress={() => setCancelConfirmOpen(true)} style={styles.cancelEventButton}>
                 <Text style={styles.cancelEventText}>{t("eventDetail.cancelEvent")}</Text>
@@ -491,6 +518,8 @@ export default function EventDetailScreen() {
           </View>
         </ScrollView>
       )}
+      {paged ? <SamePlaceDots pages={placeIds.map((id) => ({ id }))} current={placeIndex}
+        onSelect={openPlacePage} testID="event-detail-place-navigation" /> : null}
       <Toast toast={toast} />
       {cancelConfirmOpen ? (
         <View accessibilityViewIsModal style={styles.modalScrim}>
@@ -526,8 +555,8 @@ function createStyles(theme: Palette) {
     eventTitle: { ...typography.heading, color: theme.ink, fontSize: 24, lineHeight: 28 },
     cover: { height: 180, borderRadius: 12, overflow: "hidden" },
     compactCover: { height: 144 },
-    placeNavigation: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 },
-    placeAction: { minHeight: 44, justifyContent: "center" },
+    pagedContent: { paddingBottom: 64 },
+    pagedCard: { ...(Platform.OS === "web" ? { touchAction: "pan-y" } : {}) },
     live: { color: theme.live, backgroundColor: theme.liveBg, overflow: "hidden", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4, fontSize: 14, lineHeight: 20, fontWeight: "700" },
     cancelledBanner: { backgroundColor: theme.dangerSubtle, borderRadius: 12, padding: 12 },
     cancelledBannerText: { color: theme.danger, fontWeight: "800" },
@@ -535,7 +564,11 @@ function createStyles(theme: Palette) {
     cancelEventText: { color: theme.danger, fontWeight: "800" },
     iconButton: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: theme.chip },
     actions: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, backgroundColor: theme.surfaceMuted },
-    hiddenActions: { display: "none" },
+    actionsRaised: { zIndex: 1 },
+    anchoredActions: { position: "absolute", right: 0, top: "100%", marginTop: 6, width: 220, maxWidth: "100%", borderRadius: 12, overflow: "hidden", backgroundColor: theme.surfaceMuted, ...theme.shadow },
+    actionsScroll: { maxHeight: 220, flexGrow: 0 },
+    actionModal: { flex: 1, justifyContent: "center", alignItems: "center", padding: 16, backgroundColor: theme.scrim },
+    modalActions: { width: 240, maxWidth: "100%", borderRadius: 12, overflow: "hidden", backgroundColor: theme.surfaceMuted },
     menuAction: { minHeight: 44, justifyContent: "center" },
     menuActionText: { color: theme.ink, fontWeight: "700" },
     chips: { flex: 1, minWidth: 0, flexDirection: "row", flexWrap: "wrap", gap: 6 },
