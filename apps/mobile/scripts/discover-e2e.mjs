@@ -402,6 +402,8 @@ async function assertSamePlaceEvents(browser) {
     assert(arrow && Math.abs(arrow.y + arrow.height - markerShape.y) < 4 &&
       Math.abs(arrow.x + arrow.width / 2 - before.x - before.width / 2) < 4, "The pointer should touch the visible pin.");
 
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const slidingContent = card.locator('[data-preview-swipe="true"]').first();
     const touch = await page.context().newCDPSession(page);
     const x = cardBox.x + 100;
     const startY = cardBox.y + 285;
@@ -409,10 +411,17 @@ async function assertSamePlaceEvents(browser) {
     for (const distance of [16, 40, 75]) {
       await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: startY - distance }] });
     }
+    assert(Number(await slidingContent.evaluate((node) => getComputedStyle(node).opacity)) < 1,
+      "The preview did not visibly follow the swipe.");
     await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await touch.detach();
     await list.waitFor({ state: "hidden" });
     await card.getByTestId("map-preview-title").getByText("Same place later", { exact: true }).waitFor();
+    await page.waitForFunction(() => {
+      const content = document.querySelector('[data-preview-swipe="true"]');
+      return content && getComputedStyle(content).opacity === "1";
+    });
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await dots.getByRole("button", { name: "Same place early, 1 of 2" }).tap();
     await list.getByRole("button", { name: /^Show Same place later,.*Family/ }).waitFor();
     assert(JSON.stringify(await pin.boundingBox()) === JSON.stringify(before), "Paging between events moved the map.");
@@ -427,7 +436,16 @@ async function assertSamePlaceEvents(browser) {
     await list.waitFor({ state: "hidden" });
     await page.keyboard.press("ArrowUp");
     await list.waitFor();
-    await card.getByRole("button", { name: "Close preview" }).click();
+    await card.getByRole("button", { name: "View Event", exact: true }).click();
+    const detailTitle = page.getByTestId("event-detail-title");
+    await detailTitle.getByText("Same place early", { exact: true }).waitFor();
+    const navigation = page.getByTestId("event-detail-place-navigation");
+    await navigation.getByRole("button", { name: "Next event", exact: true }).click();
+    await detailTitle.getByText("Same place later", { exact: true }).waitFor();
+    await navigation.getByRole("button", { name: "Previous event", exact: true }).click();
+    await detailTitle.getByText("Same place early", { exact: true }).waitFor();
+    await page.locator("[data-popup-placement]").getByRole("button", { name: "Close", exact: true }).click();
+    await detailTitle.waitFor({ state: "hidden" });
     await page.getByTestId("tour-filters").click();
     for (const tag of [/^Family/, /^Tech/]) await page.getByRole("checkbox", { name: tag }).click();
     await page.getByRole("button", { name: "Apply Filters" }).click();
@@ -1137,7 +1155,7 @@ async function assertPhotoFreeEventDetails(browser, appUrl, event) {
         await card.getByText(title, { exact: true }).waitFor();
         assert(await page.getByTestId("event-photo-gallery").count() === 0, "A photo gallery appeared without photos.");
         const cover = await waves.boundingBox();
-        assert(cover && cover.height === (height < 680 ? 56 : 100), "The no-photo cover has the wrong height.");
+        assert(cover && cover.height === (height < 680 ? 144 : 180), "The no-photo cover has the wrong height.");
         assert(await card.evaluate((node) => {
           const title = node.querySelector('[data-testid="event-detail-title"]');
           const chips = node.querySelector('[data-testid="event-detail-chips"]');

@@ -16,6 +16,7 @@ export type DiscoverMapSnapshot = {
   markers: MapMarker[];
   focus: MapFocus | null;
   selectedMarkerId: string | null;
+  detailPlaceEventIds: readonly string[];
   navigationInset: { bottom: number; right: number } | null;
   largeZoomControls: boolean;
   controlsHidden: boolean;
@@ -35,6 +36,7 @@ let snapshot: DiscoverMapSnapshot = {
   markers: [],
   focus: null,
   selectedMarkerId: null,
+  detailPlaceEventIds: [],
   navigationInset: null,
   largeZoomControls: false,
   controlsHidden: false,
