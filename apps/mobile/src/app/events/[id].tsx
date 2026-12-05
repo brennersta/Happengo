@@ -55,6 +55,8 @@ export default function EventDetailScreen() {
   const signedIn = useSignedIn().data === true;
   const { toast, showToast } = useToast();
   const [sharing, setSharing] = useState(false);
+  const [actionsEventId, setActionsEventId] = useState<string>();
+  const actionsOpen = actionsEventId === id;
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const isDemo = mocksEnabled() && demoRole() !== "signed-out";
   const eventQuery = useQuery({
@@ -302,22 +304,38 @@ export default function EventDetailScreen() {
           )}
           <EventPhotoUploader key={`uploader:${event.id}`} event={event} shareToken={shareToken} suspended={Boolean(suspension)} />
           <View testID="event-detail-card" style={[styles.card, sheet && styles.cardSheet]}>
-            <View style={styles.titleRow}>
-              <Text testID="event-detail-title" style={styles.eventTitle}>{event.title}</Text>
-              <View style={styles.titleActions}>
-                {live && !sheet ? <Text style={styles.live}>{t("discover.happeningNow")}</Text> : null}
-                <Pressable accessibilityRole="button" accessibilityLabel={t("eventDetail.share")} disabled={sharing || ownerShareToken.isFetching} onPress={() => void shareEvent()} style={styles.iconButton}>
-                  <Ionicons name="share-outline" size={18} color={theme.ink} />
-                </Pressable>
+            <Text testID="event-detail-title" style={styles.eventTitle}>{event.title}</Text>
+            <View style={styles.categoryRow}>
+              <View testID="event-detail-chips" style={styles.chips}>
+                {live ? <Text style={styles.live}>{t("discover.happeningNow")}</Text> : null}
+                {event.tags.map((tag) => (
+                  <View key={tag} testID="event-detail-tag" style={styles.chip}>
+                    <Text style={styles.chipText}>{t(`tags.${tag}`)}</Text>
+                  </View>
+                ))}
               </View>
+              <Pressable accessibilityRole="button" accessibilityLabel={t("eventDetail.moreActions")}
+                accessibilityState={{ expanded: actionsOpen }} onPress={() => setActionsEventId(actionsOpen ? undefined : id)}
+                style={styles.iconButton}>
+                <Ionicons name="ellipsis-horizontal" size={20} color={theme.ink} />
+              </Pressable>
             </View>
-            <View testID="event-detail-chips" style={styles.chips}>
-              {live && sheet ? <Text style={styles.live}>{t("discover.happeningNow")}</Text> : null}
-              {event.tags.map((tag) => (
-                <View key={tag} testID="event-detail-tag" style={styles.chip}>
-                  <Text style={styles.chipText}>{t(`tags.${tag}`)}</Text>
-                </View>
-              ))}
+            <View style={actionsOpen ? styles.actions : styles.hiddenActions}>
+              <Pressable accessibilityRole="button" accessibilityLabel={t("eventDetail.share")} disabled={sharing || ownerShareToken.isFetching}
+                onPress={() => { setActionsEventId(undefined); void shareEvent(); }} style={styles.menuAction}>
+                <Text style={styles.menuActionText}>{t("eventDetail.share")}</Text>
+              </Pressable>
+              {event.isOwner || canEditImport ? (
+                <Pressable accessibilityRole="button" style={styles.menuAction}
+                  onPress={() => {
+                    setActionsEventId(undefined);
+                    router.push({ pathname: "/events/create", params: { id: event.id } });
+                  }}>
+                  <Text style={styles.menuActionText}>{t("eventDetail.editEvent")}</Text>
+                </Pressable>
+              ) : null}
+              {event.isOwner ? null : <ReportAction hideWhenSignedOut variant="link" targetType="event"
+                targetId={event.id} shareToken={shareToken} signedIn={signedIn || isDemo} />}
             </View>
             {placeIndex >= 0 && placeIds.length > 1 ? (
               <View testID="event-detail-place-navigation" style={styles.placeNavigation}>
@@ -333,20 +351,11 @@ export default function EventDetailScreen() {
                 </Pressable>
               </View>
             ) : null}
-            {event.isOwner || canEditImport ? (
-              <View style={styles.ownerActions}>
-                <GradientButton
-                  label={t("eventDetail.editEvent")}
-                  onPress={() => router.push({ pathname: "/events/create", params: { id: event.id } })}
-                />
-                {event.isOwner && !event.cancelledAt ? (
-                  <Pressable accessibilityRole="button" disabled={cancelEventMutation.isPending} onPress={() => setCancelConfirmOpen(true)} style={styles.cancelEventButton}>
-                    <Text style={styles.cancelEventText}>{t("eventDetail.cancelEvent")}</Text>
-                  </Pressable>
-                ) : null}
-              </View>
+            {event.isOwner && !event.cancelledAt ? (
+              <Pressable accessibilityRole="button" disabled={cancelEventMutation.isPending} onPress={() => setCancelConfirmOpen(true)} style={styles.cancelEventButton}>
+                <Text style={styles.cancelEventText}>{t("eventDetail.cancelEvent")}</Text>
+              </Pressable>
             ) : null}
-            {event.isOwner ? null : <ReportAction hideWhenSignedOut variant="link" targetType="event" targetId={event.id} shareToken={shareToken} signedIn={signedIn || isDemo} />}
             {event.imported && event.organiserName ? <Text style={styles.meta}>{event.organiserName}</Text> : null}
             {event.description ? <Text style={styles.description}>{event.description}</Text> : null}
             {!event.imported ? <EventExternalLink externalUrl={event.externalUrl} /> : null}
@@ -510,22 +519,24 @@ function createStyles(theme: Palette) {
     backText: { color: theme.primaryText, fontWeight: "700", fontSize: 15 },
     card: { backgroundColor: theme.surface, borderRadius: 18, padding: 24, gap: 12, ...theme.shadow },
     cardSheet: { paddingHorizontal: 16, paddingTop: 16, gap: 10 },
-    titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+    categoryRow: { flexDirection: "row", alignItems: "center", gap: 8 },
     title: { flex: 1, minWidth: 0, color: theme.ink, fontSize: 24, fontWeight: "800" },
-    eventTitle: { ...typography.heading, flex: 1, minWidth: 0, color: theme.ink, fontSize: 24, lineHeight: 28 },
+    eventTitle: { ...typography.heading, color: theme.ink, fontSize: 24, lineHeight: 28 },
     cover: { height: 180, borderRadius: 12, overflow: "hidden" },
     compactCover: { height: 144 },
     placeNavigation: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 },
     placeAction: { minHeight: 44, justifyContent: "center" },
-    titleActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end", gap: 8 },
     live: { color: theme.live, backgroundColor: theme.liveBg, overflow: "hidden", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4, fontSize: 14, lineHeight: 20, fontWeight: "700" },
     cancelledBanner: { backgroundColor: theme.dangerSubtle, borderRadius: 12, padding: 12 },
     cancelledBannerText: { color: theme.danger, fontWeight: "800" },
-    ownerActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 12 },
     cancelEventButton: { minHeight: 44, justifyContent: "center", paddingHorizontal: 8 },
     cancelEventText: { color: theme.danger, fontWeight: "800" },
-    iconButton: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: theme.chip },
-    chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+    iconButton: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: theme.chip },
+    actions: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12, backgroundColor: theme.surfaceMuted },
+    hiddenActions: { display: "none" },
+    menuAction: { minHeight: 44, justifyContent: "center" },
+    menuActionText: { color: theme.ink, fontWeight: "700" },
+    chips: { flex: 1, minWidth: 0, flexDirection: "row", flexWrap: "wrap", gap: 6 },
     chip: { maxWidth: "100%", backgroundColor: theme.chip, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 3 },
     chipText: { color: theme.muted, fontSize: 14, lineHeight: 18, fontWeight: "600" },
     description: { color: theme.muted, fontSize: 14, lineHeight: 20 },

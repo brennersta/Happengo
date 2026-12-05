@@ -49,6 +49,7 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
     return () => animation.stop();
   }, [animateEntry, entry]);
   const [contentHeight, setContentHeight] = useState(0);
+  const [pageViewportHeight, setPageViewportHeight] = useState(0);
   const reduceMotion = useReduceMotion();
   const lastPan = useRef("");
   const pageAnimation = useRef<Animated.CompositeAnimation | null>(null);
@@ -110,7 +111,7 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
   }
 
   function canPage(distance: number) {
-    const maximum = Math.max(0, contentHeight - height);
+    const maximum = Math.max(0, contentHeight - pageViewportHeight);
     const offset = Math.min(maximum, scrollOffset.current);
     const forward = distance > 0;
     const remaining = forward ? maximum - offset : offset;
@@ -118,7 +119,7 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
   }
 
   function scrollOrPage(distance: number) {
-    const maximum = Math.max(0, contentHeight - height);
+    const maximum = Math.max(0, contentHeight - pageViewportHeight);
     const offset = Math.min(maximum, scrollOffset.current);
     if (canPage(distance)) return selectPage(page + (distance > 0 ? 1 : -1));
     const y = Math.max(0, Math.min(maximum, offset + distance));
@@ -220,6 +221,7 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
         <ScrollView ref={scrollRef} style={[styles.scroll, pages && styles.pageScroll]} scrollEnabled={!grouped}
           onScroll={grouped ? ({ nativeEvent }) => { scrollOffset.current = nativeEvent.contentOffset.y; } : undefined}
           scrollEventThrottle={32}
+          onLayout={grouped ? ({ nativeEvent }) => setPageViewportHeight(nativeEvent.layout.height) : undefined}
           onContentSizeChange={(_, measuredHeight) => setContentHeight(Math.ceil(measuredHeight) + 2)}
           contentContainerStyle={[styles.content, pages && styles.pagedContent]}>
           {isEvent ? <View testID="event-preview-cover"
@@ -268,11 +270,12 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
               <Text style={styles.meta}>{t("incidents.reportedAgo", { time: relativeTime(item.value.createdAt, i18n.language) })}</Text>
             </>
           )}
-          <View style={pages ? styles.pageAction : undefined}>
-            <GradientButton label={t(isEvent ? "discover.viewEvent" : "incidents.viewIncident")} onPress={onOpen} />
-          </View>
+          {pages ? null : <GradientButton label={t(isEvent ? "discover.viewEvent" : "incidents.viewIncident")} onPress={onOpen} />}
         </ScrollView>
         </Animated.View>
+        {pages ? <View style={styles.pageFooter}>
+          <GradientButton label={t("discover.viewEvent")} onPress={() => { if (!changingPage.current) onOpen(); }} />
+        </View> : null}
         {pages ? <View testID="same-place-dots" pointerEvents="box-none" style={styles.dots}>
           {samePlaceDotWindow(pages.length, page).map(({ index, small }) => (
             <Pressable key={pages[index]!.id} accessibilityRole="button"
@@ -323,10 +326,10 @@ function createStyles(theme: Palette) {
     card: { position: "absolute", overflow: "hidden", backgroundColor: theme.surfaceRaised, borderRadius: 16, borderWidth: 1, borderColor: theme.line, ...theme.shadow },
     scroll: { flexGrow: 0, flexShrink: 1 },
     singleContent: { flexShrink: 1 },
-    pageContent: { flex: 1 },
+    pageContent: { flex: 1, minHeight: 0, overflow: "hidden" },
     pageScroll: { flexGrow: 1 },
     pagedContent: { paddingRight: 44, flexGrow: 1 },
-    pageAction: { marginTop: "auto" },
+    pageFooter: { flexShrink: 0, paddingHorizontal: 14, paddingBottom: 14, paddingTop: 6 },
     pagedCover: { marginRight: -44 },
     dots: { position: "absolute", right: 0, top: 0, bottom: 0, justifyContent: "center" },
     dotButton: { width: 44, height: 24, alignItems: "center", justifyContent: "center" },

@@ -80,6 +80,7 @@ test.each([
 ])("shares the current unlisted URL when owner is %s", async (owned, routeToken, expected, reveals) => {
   await renderDetail(owned, routeToken);
   for (let tap = 0; tap < 2; tap += 1) {
+    await act(async () => renderer.root.findAllByProps({ accessibilityLabel: "More event actions" })[0].props.onPress());
     await act(async () => renderer.root.findAllByProps({ accessibilityLabel: "Share" })[0]?.props.onPress());
   }
   expect(Share.share).toHaveBeenCalledTimes(2);
