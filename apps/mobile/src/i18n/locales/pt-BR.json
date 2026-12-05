@@ -486,6 +486,9 @@
     }
   },
   "eventDetail": {
+    "previousAtPlace": "Evento anterior",
+    "nextAtPlace": "Próximo evento",
+    "placePosition": "Evento {position} de {total} neste local",
     "moderation": {
       "under_review": "Este evento está oculto enquanto a moderação analisa as denúncias",
       "hidden": "Este evento foi ocultado pela moderação"

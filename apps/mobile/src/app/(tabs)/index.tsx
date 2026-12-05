@@ -248,6 +248,7 @@ export default function DiscoverScreen() {
   const selectedPlace = !tourActive && discoverKind !== "incidents"
     ? places.find(({ anchor }) => anchor.id === selectedMarkerId) : undefined;
   const selectedEvent = selectedPlace?.events.find((event) => event.id === previewEventId) ?? selectedPlace?.first;
+  const placePages = selectedPlace && samePlacePages(selectedPlace.events, selectedPlace.first);
   const selectedItem: DiscoverItem | null = selectedEvent ? { kind: "event", value: selectedEvent }
     : selectedMarkerId ? items.find((item) => item.kind === "incident" && `incident:${item.value.id}` === selectedMarkerId) ?? null : null;
   const markerPlaces = tourActive
@@ -691,10 +692,14 @@ export default function DiscoverScreen() {
             {initialView ? null : <View style={styles.mapLoading}><ActivityIndicator /></View>}
             {tour?.previewOpen && pinPoint ? <TourMarkerPreview pin={pinPoint} mapSize={mapSize}
               topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={locateControlBottom + insets.bottom} /> : null}
-            {!tour && selectedItem && selectedMarkerPosition ? <MapMarkerPreview key={selectedMarkerId} item={selectedItem} placeEvents={selectedPlace && samePlacePages(selectedPlace.events, selectedPlace.first)} onPan={panPreview} onSelectEvent={setPreviewEventId} now={now} onExpired={() => void activeQuery.refetch()} position={selectedMarkerPosition} mapSize={mapSize} topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={8 + insets.bottom} onClose={clearSelectedMarker} onOpen={() => {
+            {!tour && selectedItem && selectedMarkerPosition ? <MapMarkerPreview key={selectedMarkerId} item={selectedItem} placeEvents={placePages} onPan={panPreview} onSelectEvent={setPreviewEventId} now={now} onExpired={() => void activeQuery.refetch()} position={selectedMarkerPosition} mapSize={mapSize} topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={8 + insets.bottom} onClose={clearSelectedMarker} onOpen={() => {
               clearSelectedMarker();
               if (selectedItem.kind === "incident") router.push({ pathname: "/incidents/[id]" as never, params: { id: selectedItem.value.id } });
-              else router.push({ pathname: "/events/[id]", params: { id: selectedItem.value.id } });
+              else {
+                const fromPlace = placePages && placePages.length > 1;
+                if (fromPlace) discoverMapStore.set({ detailPlaceEventIds: placePages.map(({ id }) => id) });
+                router.push({ pathname: "/events/[id]", params: { id: selectedItem.value.id, ...(fromPlace ? { fromPlace: "1" } : {}) } });
+              }
             }} /> : null}
             {showMap && !hideFloatingControls && !createOptionsOpen && !searchFocused && emptyState === "invite" && !emptyInviteDismissed ? (
               <View pointerEvents="box-none" testID="map-empty-hint" style={[styles.mapEmptyHint, {

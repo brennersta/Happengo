@@ -1,3 +1,4 @@
+import { discoverMapStore } from "@/map/discoverMapStore";
 import { myProfileQuery } from "@/auth/myProfileQuery";
 import { EventCoverImage } from "@/events/EventCoverImage";
 import { EventWaves } from "@/events/EventWaves";
@@ -50,7 +51,7 @@ export default function EventDetailScreen() {
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { id, coverError, shareToken } = useLocalSearchParams<{ id: string; coverError?: string; shareToken?: string }>();
+  const { id, coverError, shareToken, fromPlace } = useLocalSearchParams<{ id: string; coverError?: string; shareToken?: string; fromPlace?: string }>();
   const signedIn = useSignedIn().data === true;
   const { toast, showToast } = useToast();
   const [sharing, setSharing] = useState(false);
@@ -70,6 +71,12 @@ export default function EventDetailScreen() {
     },
   });
   const event = eventQuery.data;
+  const placeIds = fromPlace === "1" ? discoverMapStore.getSnapshot().detailPlaceEventIds : [];
+  const placeIndex = placeIds.indexOf(id);
+  const previousPlaceId = placeIndex > 0 ? placeIds[placeIndex - 1] : undefined;
+  const nextPlaceId = placeIndex >= 0 ? placeIds[placeIndex + 1] : undefined;
+  const openPlaceEvent = (nextId: string) => router.replace({ pathname: "/events/[id]", params: { id: nextId, fromPlace: "1" } });
+
   const profile = useQuery({ ...myProfileQuery, enabled: active && signedIn && event?.imported === true });
   const canEditImport = signedIn && event?.imported && profile.data?.isModerator && !hasEnded(event.endAt, new Date());
   const webShareAvailable = Platform.OS === "web" && typeof navigator !== "undefined" && typeof navigator.share === "function";
@@ -263,7 +270,7 @@ export default function EventDetailScreen() {
           <GradientButton label={t("discover.retry")} onPress={() => void eventQuery.refetch()} />
         </View>
       ) : (
-        <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+        <ScrollView key={id} style={styles.screen} contentContainerStyle={styles.content}>
           {sheet ? null : (
             <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
               <Text style={styles.backText}>‹ {t("eventDetail.back")}</Text>
@@ -312,6 +319,20 @@ export default function EventDetailScreen() {
                 </View>
               ))}
             </View>
+            {placeIndex >= 0 && placeIds.length > 1 ? (
+              <View testID="event-detail-place-navigation" style={styles.placeNavigation}>
+                <Pressable accessibilityRole="button" disabled={!previousPlaceId} style={styles.placeAction}
+                  onPress={() => previousPlaceId && openPlaceEvent(previousPlaceId)}>
+                  <Text style={previousPlaceId ? styles.link : styles.meta}>{t("eventDetail.previousAtPlace")}</Text>
+                </Pressable>
+                <Text accessibilityLabel={t("eventDetail.placePosition", { position: placeIndex + 1, total: placeIds.length })}
+                  style={styles.meta}>{placeIndex + 1} / {placeIds.length}</Text>
+                <Pressable accessibilityRole="button" disabled={!nextPlaceId} style={styles.placeAction}
+                  onPress={() => nextPlaceId && openPlaceEvent(nextPlaceId)}>
+                  <Text style={nextPlaceId ? styles.link : styles.meta}>{t("eventDetail.nextAtPlace")}</Text>
+                </Pressable>
+              </View>
+            ) : null}
             {event.isOwner || canEditImport ? (
               <View style={styles.ownerActions}>
                 <GradientButton
@@ -492,8 +513,10 @@ function createStyles(theme: Palette) {
     titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
     title: { flex: 1, minWidth: 0, color: theme.ink, fontSize: 24, fontWeight: "800" },
     eventTitle: { ...typography.heading, flex: 1, minWidth: 0, color: theme.ink, fontSize: 24, lineHeight: 28 },
-    cover: { height: 100, borderRadius: 12, overflow: "hidden" },
-    compactCover: { height: 56 },
+    cover: { height: 180, borderRadius: 12, overflow: "hidden" },
+    compactCover: { height: 144 },
+    placeNavigation: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 },
+    placeAction: { minHeight: 44, justifyContent: "center" },
     titleActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end", gap: 8 },
     live: { color: theme.live, backgroundColor: theme.liveBg, overflow: "hidden", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4, fontSize: 14, lineHeight: 20, fontWeight: "700" },
     cancelledBanner: { backgroundColor: theme.dangerSubtle, borderRadius: 12, padding: 12 },

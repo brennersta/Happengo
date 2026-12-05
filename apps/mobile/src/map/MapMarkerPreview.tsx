@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { VerificationBadge } from "@/profiles/ProfileIdentity";
-import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useEffect, useEffectEvent, useRef, useState, type ComponentRef, type ComponentProps } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useTranslation } from "react-i18next";
@@ -76,34 +76,51 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
     onPan(panY);
   }, [layoutKey, onPan, panY]);
   const scrollOffset = useRef(0);
+  const changingPage = useRef(false);
+  const travel = Math.min(160, height / 3);
   const wheelGesture = useRef({ lastAt: 0, distance: 0, paged: false, direction: 0 });
+
+  function animateSlide(toValue: number, duration: number, easing: (value: number) => number, onEnd?: () => void) {
+    pageAnimation.current?.stop();
+    pageAnimation.current = Animated.timing(slide, { toValue, duration, easing, useNativeDriver: Platform.OS !== "web" });
+    pageAnimation.current.start(({ finished }) => { if (finished) onEnd?.(); });
+  }
 
   function selectPage(index: number) {
     const target = pages?.[index];
-    if (!target || index === page || !onSelectEvent) return;
-    onSelectEvent(target.id);
-    scrollOffset.current = 0;
-    scrollRef.current?.scrollTo({ y: 0, animated: false });
-    pageAnimation.current?.stop();
-    slide.setValue(reduceMotion ? 0 : index > page ? 32 : -32);
-    if (!reduceMotion) {
-      pageAnimation.current = Animated.timing(slide, { toValue: 0, duration: 180, useNativeDriver: Platform.OS !== "web" });
-      pageAnimation.current.start();
+    if (!target || index === page || !onSelectEvent || changingPage.current) return false;
+    const show = () => {
+      onSelectEvent(target.id);
+      scrollOffset.current = 0;
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+    };
+    if (reduceMotion) {
+      slide.setValue(0);
+      show();
+      return true;
     }
+    const direction = index > page ? 1 : -1;
+    changingPage.current = true;
+    animateSlide(-direction * travel, 115, Easing.in(Easing.quad), () => {
+      slide.setValue(direction * travel);
+      show();
+      animateSlide(0, 225, Easing.out(Easing.cubic), () => { changingPage.current = false; });
+    });
+    return true;
+  }
+
+  function canPage(distance: number) {
+    const maximum = Math.max(0, contentHeight - height);
+    const offset = Math.min(maximum, scrollOffset.current);
+    const forward = distance > 0;
+    const remaining = forward ? maximum - offset : offset;
+    return Boolean(pages?.[page + (forward ? 1 : -1)]) && remaining <= 32;
   }
 
   function scrollOrPage(distance: number) {
     const maximum = Math.max(0, contentHeight - height);
     const offset = Math.min(maximum, scrollOffset.current);
-    const forward = distance > 0;
-    const target = page + (forward ? 1 : -1);
-    const hasPage = Boolean(pages?.[target]);
-    const remaining = forward ? maximum - offset : offset;
-    // Small overflows should not turn a clear swipe into a short scroll.
-    if (hasPage && remaining <= Math.min(32, Math.abs(distance))) {
-      selectPage(target);
-      return true;
-    }
+    if (canPage(distance)) return selectPage(page + (distance > 0 ? 1 : -1));
     const y = Math.max(0, Math.min(maximum, offset + distance));
     if (y !== offset) {
       scrollOffset.current = y;
@@ -154,14 +171,25 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
     return start && touch ? { x: touch.pageX - start.x, y: touch.pageY - start.y } : null;
   }
 
-  const swipe: Pick<ComponentProps<typeof View>, "onTouchStart" | "onTouchEnd" | "onTouchCancel"> = {
+  const swipe: Pick<ComponentProps<typeof View>, "onTouchStart" | "onTouchMove" | "onTouchEnd" | "onTouchCancel"> = {
     onTouchStart: trackTouch,
+    onTouchMove: ({ nativeEvent }) => {
+      const start = touchStart.current;
+      const touch = nativeEvent.touches.length === 1 ? nativeEvent.touches[0] : undefined;
+      if (reduceMotion || changingPage.current || !start || !touch) return;
+      const y = touch.pageY - start.y;
+      if (Math.abs(y) > Math.abs(touch.pageX - start.x) && canPage(-y))
+        slide.setValue(Math.max(-travel, Math.min(travel, y * 0.6)));
+    },
     onTouchEnd: (event) => {
       const movement = touchMovement(event);
-      if (movement && Math.abs(movement.y) >= 38 && Math.abs(movement.y) > Math.abs(movement.x))
-        scrollOrPage(-movement.y);
+      if (movement && Math.abs(movement.y) >= 38 && Math.abs(movement.y) > Math.abs(movement.x) && scrollOrPage(-movement.y)) return;
+      if (!reduceMotion && !changingPage.current) animateSlide(0, 130, Easing.out(Easing.quad));
     },
-    onTouchCancel: () => { touchStart.current = null; },
+    onTouchCancel: () => {
+      touchStart.current = null;
+      if (!reduceMotion && !changingPage.current) animateSlide(0, 130, Easing.out(Easing.quad));
+    },
   };
   const swipeTarget = Platform.OS === "web" ? { ...swipe, dataSet: { previewSwipe: "true" } } : swipe;
   const keyboard: Pick<ComponentProps<typeof View>, "tabIndex" | "onKeyDown"> = pages && Platform.OS === "web" ? {
@@ -186,7 +214,9 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
         style={[styles.card, !isEvent && styles.incidentCard, placement, pages && { height }]}>
         <Animated.View {...(pages ? swipeTarget : {})}
           style={[pages ? styles.pageContent : styles.singleContent,
-            { transform: [{ translateY: pages ? slide : entry }] }]}>
+            { transform: [{ translateY: pages ? slide : entry }],
+              ...(pages ? { opacity: slide.interpolate({ inputRange: [-travel, 0, travel], outputRange: [0, 1, 0], extrapolate: "clamp" }) } : {}),
+            }]}>
         <ScrollView ref={scrollRef} style={[styles.scroll, pages && styles.pageScroll]} scrollEnabled={!grouped}
           onScroll={grouped ? ({ nativeEvent }) => { scrollOffset.current = nativeEvent.contentOffset.y; } : undefined}
           scrollEventThrottle={32}

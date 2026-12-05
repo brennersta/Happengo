@@ -486,6 +486,9 @@
     }
   },
   "eventDetail": {
+    "previousAtPlace": "Eelmine sündmus",
+    "nextAtPlace": "Järgmine sündmus",
+    "placePosition": "Sündmus {position}/{total} selles kohas",
     "moderation": {
       "under_review": "Üritus on peidetud, kuni moderaatorid teavitusi läbi vaatavad",
       "hidden": "Moderaatorid peitsid selle ürituse"
