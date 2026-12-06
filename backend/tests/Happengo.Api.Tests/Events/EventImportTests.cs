@@ -164,8 +164,23 @@ public sealed class EventImportTests(ApiFactory factory) : IntegrationTest
         Assert.False(item.IsOwner);
         Assert.Equal("Portal cultural", item.SourceName);
         Assert.Equal(item.SourceUrl, item.ExternalUrl);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.SendAsync(ApiJson.Post($"/v1/events/{published}/attendance",
-            new { }, "reader"))).StatusCode);
+        using var interest = await client.SendAsync(new HttpRequestMessage(HttpMethod.Put, $"/v1/events/{published}/interest")
+        {
+            Headers = { { "X-Test-User", "reader" } },
+        });
+        Assert.Equal(HttpStatusCode.NoContent, interest.StatusCode);
+        using var interested = await client.SendAsync(ApiJson.Get($"/v1/events/{published}", "reader"));
+        Assert.True((await interested.Content.Read<EventResponse>())!.IsInterested);
+        using var attending = await client.SendAsync(ApiJson.Post($"/v1/events/{published}/attendance", new { }, "reader"));
+        Assert.Equal(HttpStatusCode.OK, attending.StatusCode);
+        using var participation = await client.SendAsync(ApiJson.Get($"/v1/events/{published}", "reader"));
+        var updated = (await participation.Content.Read<EventResponse>())!;
+        Assert.Equal(1, updated.AttendingCount);
+        Assert.Equal(0, updated.InterestedCount);
+        using var cancelled = await client.SendAsync(ApiJson.Delete($"/v1/events/{published}/attendance", "reader"));
+        Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
+        using var replanned = await client.SendAsync(ApiJson.Post($"/v1/events/{published}/attendance", new { }, "reader"));
+        Assert.Equal(HttpStatusCode.OK, replanned.StatusCode);
         using var filed = await client.SendAsync(ApiJson.Post("/v1/reports",
             new { targetType = "event", targetId = published, reason = "spam_scam" }, "reader"));
         Assert.Equal(HttpStatusCode.Created, filed.StatusCode);

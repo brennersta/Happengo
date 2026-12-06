@@ -127,7 +127,7 @@ internal static class AttendanceRoutes
         var next = context.ApprovalMode == ApprovalMode.Open
             ? AttendanceStatus.Attending
             : AttendanceStatus.Requested;
-        var mutation = await AttendanceAccess.RequestAsync(db, eventId, userId, next, now, cancellationToken);
+        var mutation = await AttendanceAccess.RequestAsync(db, eventId, userId, next, now, cancellationToken, allowCancelled: context.OwnerId is null);
         if (!mutation.Succeeded || mutation.Status is null)
         {
             return Problems.InvalidAttendance("A rejected or cancelled request cannot be reopened under the current attendance policy.");

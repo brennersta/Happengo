@@ -412,6 +412,7 @@
     "Education": "Educação"
   },
   "createEvent": {
+    "requiredNote": "* Obrigatório",
     "advancedOptions": "Opções avançadas",
     "title": "Criar evento",
     "heading": "Criar novo evento",
@@ -504,6 +505,14 @@
     }
   },
   "eventDetail": {
+    "planningCount": "{count, plural, one {# pessoa pretende ir} other {# pessoas pretendem ir}}",
+    "participation": "Participação",
+    "cancelPlan": "Remover intenção de ir",
+    "planToGo": "Pretendo ir",
+    "planningToGo": "Você pretende ir",
+    "externalParticipation": "Acesse o link da fonte para ingressos ou inscrição.",
+    "signInParticipation": "Entre para marcar seu interesse ou dizer que pretende ir.",
+    "detailsHeading": "Detalhes do evento",
     "previousAtPlace": "Evento anterior",
     "nextAtPlace": "Próximo evento",
     "placePosition": "Evento {position} de {total} neste local",
@@ -670,6 +679,10 @@
     "hiddenFromOthers": "Os comentários estão ocultos para outras pessoas."
   },
   "photos": {
+    "setCover": "Usar como capa",
+    "organizerPhotos": "Fotos do organizador",
+    "organizerPhoto": "Foto do organizador",
+    "attendeePhoto": "Foto de participante",
     "title": "Fotos",
     "number": "{current} de {total}",
     "alt": "{title}, foto {current} de {total}",

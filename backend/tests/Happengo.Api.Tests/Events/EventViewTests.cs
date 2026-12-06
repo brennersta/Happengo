@@ -102,6 +102,9 @@ public sealed class EventViewTests(ApiFactory factory) : IntegrationTest
         await factory.WithDb(db => db.Set<EventView>().Where(row => row.EventId == late)
             .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.CreatedAt, TestData.Now - Duration.FromDays(8))));
         Assert.Equal(new[] { early, late }, await List("&sort=popular"));
+        using var interested = await client.SendAsync(ApiJson.Put($"/v1/events/{late}/interest", new { }, "interested-user"));
+        Assert.Equal(HttpStatusCode.NoContent, interested.StatusCode);
+        Assert.Equal(new[] { late, early }, await List("&sort=popular"));
         await Join(client, late, "first-attendee");
         await Join(client, late, "second-attendee");
         Assert.Equal(new[] { late, early }, await List("&sort=popular"));

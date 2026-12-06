@@ -500,6 +500,7 @@ async function assertSamePlaceEvents(browser) {
     await page.locator("[data-popup-placement]").getByRole("button", { name: "Close", exact: true }).click();
     await detailTitle.waitFor({ state: "hidden" });
     await page.getByTestId("tour-filters").click();
+    await page.getByRole("button", { name: /Filter by event language/ }).click();
     await page.getByRole("checkbox", { name: /^Русский, \d+$/ }).click();
     await page.getByRole("button", { name: "Apply Filters" }).click();
     const single = page.locator('.maplibregl-marker[aria-label^="Same place early"]');

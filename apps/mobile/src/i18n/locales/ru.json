@@ -412,6 +412,7 @@
     "Education": "Образование"
   },
   "createEvent": {
+    "requiredNote": "* Обязательное поле",
     "advancedOptions": "Расширенные параметры",
     "title": "Создать мероприятие",
     "heading": "Создать новое событие",
@@ -504,6 +505,14 @@
     }
   },
   "eventDetail": {
+    "planningCount": "{count, plural, one {# человек планирует пойти} few {# человека планируют пойти} many {# человек планируют пойти} other {# человека планируют пойти}}",
+    "participation": "Участие",
+    "cancelPlan": "Убрать из планов",
+    "planToGo": "Планирую пойти",
+    "planningToGo": "Вы планируете пойти",
+    "externalParticipation": "Билеты и регистрация доступны по ссылке на источник.",
+    "signInParticipation": "Войдите, чтобы отметить интерес или планы.",
+    "detailsHeading": "Подробности события",
     "previousAtPlace": "Предыдущее событие",
     "nextAtPlace": "Следующее событие",
     "placePosition": "Событие {position} из {total} в этом месте",
@@ -670,6 +679,10 @@
     "hiddenFromOthers": "Комментарии скрыты от других."
   },
   "photos": {
+    "setCover": "Сделать обложкой",
+    "organizerPhotos": "Фото организатора",
+    "organizerPhoto": "Фото организатора",
+    "attendeePhoto": "Фото участника",
     "title": "Фотографии",
     "number": "{current} или {total}",
     "alt": "{title}, фото {current} из {total}",

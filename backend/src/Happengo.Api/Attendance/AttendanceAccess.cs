@@ -38,20 +38,22 @@ public static class AttendanceAccess
         Guid userId,
         AttendanceStatus requestedStatus,
         Instant now,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool allowCancelled = false)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await EventAccess.LockForUpdateAsync(db, eventId, cancellationToken);
         var existing = await db.Attendances
             .FirstOrDefaultAsync(row => row.EventId == eventId && row.UserId == userId, cancellationToken);
-        if (existing is not null)
+        if (existing is not null && !(allowCancelled && existing.Status == AttendanceStatus.Cancelled))
         {
             return existing.Status is AttendanceStatus.Requested or AttendanceStatus.Attending
                 ? new AttendanceMutationResult(true, existing.Status)
                 : new AttendanceMutationResult(false, existing.Status);
         }
 
-        Add(db, eventId, userId, requestedStatus, now);
+        if (existing is null) Add(db, eventId, userId, requestedStatus, now);
+        else existing.Status = requestedStatus;
         if (requestedStatus == AttendanceStatus.Attending)
         {
             await InterestAccess.RemoveAsync(db, eventId, userId, cancellationToken);

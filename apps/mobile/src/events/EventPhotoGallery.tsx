@@ -92,7 +92,10 @@ export function EventPhotoGallery({ event, shareToken, signedIn, onExpired }: {
     if (event.photosEnabled === false) return null;
     return <View style={styles.hero}><EventCoverImage uri={event.coverPhotoUrl} tag={event.tags[0]} onExpired={onExpired} /></View>;
   }
+  const photoRole = photo.thumbUrl === event.coverPhotoUrl ? "photos.cover"
+    : photo.uploadedByUserId === event.hostUserId ? "photos.organizerPhoto" : "photos.attendeePhoto";
   return <View style={styles.gallery} testID="event-photo-gallery">
+    <Text accessibilityRole="header" style={styles.copy}>{t(photoRole)}</Text>
     <View style={styles.hero} onLayout={measure}>
       {wide ? <Pressable accessibilityRole="button" accessibilityLabel={t("photos.open")} onPress={() => open(index)} style={styles.image}>
         <EventCoverImage uri={photo.url} tag={event.tags[0]} onExpired={onExpired} />
@@ -124,6 +127,7 @@ export function EventPhotoGallery({ event, shareToken, signedIn, onExpired }: {
             <EventCoverImage uri={photo.url} tag={event.tags[0]} onExpired={onExpired} resizeMode="contain" />
           </View>
           {thumbnails(true)}
+          <Text style={styles.copy}>{t(photoRole)}</Text>
           <ProfileAvatar name={photo.uploadedByDisplayName} url={photo.uploaderAvatarUrl} />
           {photo.uploadedByDisplayName ? (signedIn && event.photosEnabled !== false
             && (!photo.canDelete || (event.isOwner && photo.uploadedByUserId !== event.hostUserId))

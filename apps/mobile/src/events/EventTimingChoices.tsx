@@ -8,19 +8,20 @@ import { DURATION_PRESETS, type DurationPreset } from "./whenPreset";
 
 type Choice = "now" | "later";
 
-export function EventTimingChoices({ choice, duration, onChoice, onDuration, children }: {
+export function EventTimingChoices({ choice, duration, onChoice, onDuration, children, required = false }: {
   choice: Choice;
   duration: number | null;
   onChoice?: (choice: Choice) => void;
   onDuration?: (duration: number) => void;
   children?: ReactNode;
+  required?: boolean;
 }) {
   const { t } = useTranslation();
   const styles = useThemedStyles(createStyles);
 
   return (
     <View style={styles.section}>
-      <Text style={styles.label}>{t("createEvent.when")}</Text>
+      <Text style={styles.label}>{t("createEvent.when")}{required ? <Text style={styles.required}> *</Text> : null}</Text>
       <View accessibilityRole="radiogroup" style={styles.modeRow} testID="create-when">
         {(["now", "later"] as const).map((option) => (
           <Pressable key={option} accessibilityRole="radio"
@@ -60,6 +61,7 @@ function durationLabel(t: (key: string) => string, minutes: DurationPreset): str
 function createStyles(theme: Palette) {
   return StyleSheet.create({
     section: { gap: 8 },
+    required: { color: theme.danger },
     label: { color: theme.ink, fontSize: 14, lineHeight: 20, fontWeight: "700" },
     modeRow: { flexDirection: "row", gap: 8 },
     mode: { flex: 1, minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: theme.line, backgroundColor: theme.surface, alignItems: "center", justifyContent: "center", paddingHorizontal: 8, paddingVertical: 8 },

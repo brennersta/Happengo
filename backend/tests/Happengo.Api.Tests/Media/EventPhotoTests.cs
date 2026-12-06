@@ -49,6 +49,30 @@ public sealed class EventPhotoTests(ApiFactory factory) : IntegrationTest
     }
 
     [Fact]
+    public async Task Organizer_can_choose_the_cover_used_by_the_map()
+    {
+        await factory.ResetAsync();
+        using var client = factory.CreateClient();
+        var id = await CreateEvent(client);
+        var jpeg = Image(SKEncodedImageFormat.Jpeg);
+        using var first = await client.SendAsync(Upload(id, jpeg, "owner"));
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+        using var second = await client.SendAsync(Upload(id, jpeg, "owner"));
+        Assert.Equal(HttpStatusCode.Created, second.StatusCode);
+        var photos = (await second.Content.Read<EventResponse>())!.Photos;
+        var path = $"/v1/events/{id}/photos/{photos[1].Id}/cover";
+        using var denied = await client.SendAsync(ApiJson.Put(path, new { }, "stranger"));
+        Assert.Equal(HttpStatusCode.NotFound, denied.StatusCode);
+        using var chosen = await client.SendAsync(ApiJson.Put(path, new { }, "owner"));
+        Assert.Equal(HttpStatusCode.OK, chosen.StatusCode);
+        Assert.Equal(photos[1].Id, (await chosen.Content.Read<EventResponse>())!.Photos[0].Id);
+        using var map = await client.SendAsync(ApiJson.Get($"/v1/events?bbox={TestData.Bbox}"));
+        var result = Assert.Single((await map.Content.Read<EventMapResponse>())!.Items);
+        Assert.Equal(photos[1].Id, Assert.Single(result.Photos).Id);
+        Assert.Equal(2, result.PhotoCount);
+    }
+
+    [Fact]
     public async Task Map_signs_only_the_first_visible_photo_per_event_and_keeps_the_visible_count()
     {
         await factory.ResetAsync();

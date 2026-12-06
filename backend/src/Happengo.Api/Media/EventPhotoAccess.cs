@@ -52,6 +52,9 @@ public static class EventPhotoAccess
         var candidates = photos.Select(row => new
         {
             Photo = row,
+            OwnerPhoto = db.Events.Any(item => item.Id == row.EventId && item.OwnerId == row.UploadedBy),
+            ChosenCover = db.Events.Any(item => item.Id == row.EventId && item.OwnerId == row.UploadedBy &&
+                item.CoverBlobName == row.BlobName),
             Suspended = suspended.Contains(row.UploadedBy),
             Visible = privilegedEvents.Contains(row.EventId) || row.UploadedBy == viewerId
                 || (row.HiddenAt == null && !suspended.Contains(row.UploadedBy)),
@@ -64,7 +67,8 @@ public static class EventPhotoAccess
                 EventId = group.Key,
                 Total = group.Count(),
                 Visible = group.Count(row => row.Visible),
-                FirstPosition = group.Min(row => row.Visible ? (short?)row.Photo.Position : null),
+                FirstPosition = group.Min(row => row.Visible && row.ChosenCover ? (short?)row.Photo.Position : null)
+                    ?? group.Min(row => row.Visible && row.OwnerPhoto ? (short?)row.Photo.Position : null),
             });
             var firstRows = await (
                 from count in counts
@@ -87,7 +91,7 @@ public static class EventPhotoAccess
             return firstGalleries.ToDictionary(item => item.EventId, item => item.Gallery);
         }
 
-        var rows = await candidates.OrderBy(row => row.Photo.Position).ToListAsync(ct);
+        var rows = await candidates.OrderByDescending(row => row.ChosenCover).ThenByDescending(row => row.OwnerPhoto).ThenBy(row => row.Photo.Position).ToListAsync(ct);
         var uploaders = await AvatarAccess.ForUsersAsync(db, rows.Where(row => row.Visible).Select(row => row.Photo.UploadedBy)
             .Distinct().ToArray(), viewerId, now, storage, logger, ct);
         var galleries = await Task.WhenAll(rows.GroupBy(row => row.Photo.EventId).Select(async group =>
