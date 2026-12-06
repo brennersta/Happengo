@@ -15,7 +15,8 @@ using NodaTime;
 namespace Happengo.Api.Admin;
 
 public sealed record AdminStatsResponse(DateTimeOffset GeneratedAt, UserStats Users, UserActivityStats ActiveUsers,
-    AdminEventStats Events, EngagementStats Engagement, IncidentStats Incidents, ReportStats Reports);
+    AdminEventStats Events, EngagementStats Engagement, IncidentStats Incidents, ReportStats Reports,
+    IReadOnlyList<ImportedEventCoverage> ImportedCoverage);
 public sealed record AdminEventStats(int Total, int ActiveNow, int Cancelled, int Hidden, IReadOnlyList<EventDayCount> CreatedPerDay,
     IReadOnlyList<EventTagCount> ByTag, VisibilityStats ByVisibility, DurationStats Duration, int WithPhotos, int PhotosTotal,
     int PhotosHidden, int PhotosByAttendees, int PhotosDisabled, int CommentsDisabled);
@@ -47,12 +48,13 @@ internal static class AdminRoutes
         var comments = await CommentAccess.CountAsync(db, ct);
         var incidents = await IncidentAccess.StatsAsync(db, now, ct);
         var reports = await ReportAccess.StatsAsync(db, now, ct);
+        var importedCoverage = await ImportedEventStatistics.ReadAsync(db, ct);
         return TypedResults.Ok(new AdminStatsResponse(now.ToDateTimeOffset(), users.Users, users.Activity,
             new AdminEventStats(events.Total, events.ActiveNow, events.Cancelled, events.Hidden, events.CreatedPerDay,
                 events.ByTag, events.ByVisibility, events.Duration, photos.WithPhotos, photos.Total,
                 photos.Hidden, photos.ByAttendees, events.PhotosDisabled, events.CommentsDisabled),
             new EngagementStats(attending, interested, comments, Average(attending, events.Total), Average(interested, events.Total)),
-            incidents, reports));
+            incidents, reports, importedCoverage));
     }
 
     private static decimal Average(int count, int events) => events == 0 ? 0 : decimal.Round((decimal)count / events, 2);

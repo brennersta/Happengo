@@ -730,6 +730,11 @@
     "photosHidden": "As fotos estão ocultas para outras pessoas."
   },
   "adminStats": {
+    "coverage": "Alcance dos eventos importados",
+    "source": "Fonte",
+    "organiser": "Organizador",
+    "allCoverage": "Todos os eventos importados",
+    "noCoverage": "Ainda não há eventos importados publicados.",
     "title": "Estatísticas administrativas",
     "error": "Não foi possível carregar as estatísticas.",
     "refresh": "Atualizar",
@@ -749,6 +754,8 @@
     "byTarget": "Denúncias em aberto por tipo",
     "noEvents": "Ainda não há eventos.",
     "metric": {
+      "previewOpens": "Aberturas da prévia",
+      "pageViews": "Visualizações da página do evento",
       "totalUsers": "Total de usuários",
       "online": "Online agora",
       "active24h": "Ativos nas últimas 24 h",

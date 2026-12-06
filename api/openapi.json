@@ -4689,7 +4689,8 @@
           "events",
           "engagement",
           "incidents",
-          "reports"
+          "reports",
+          "importedCoverage"
         ],
         "type": "object",
         "properties": {
@@ -4714,6 +4715,12 @@
           },
           "reports": {
             "$ref": "#/components/schemas/ReportStats"
+          },
+          "importedCoverage": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportedEventCoverage"
+            }
           }
         }
       },
@@ -5820,6 +5827,49 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "ImportedEventCoverage": {
+        "required": [
+          "source",
+          "organiser",
+          "events",
+          "previewOpens",
+          "pageViews",
+          "attendances",
+          "interests"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "organiser": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "events": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "previewOpens": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageViews": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "attendances": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "interests": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },

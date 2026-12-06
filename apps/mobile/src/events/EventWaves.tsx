@@ -22,8 +22,6 @@ export function EventWaves({ testID = "event-detail-waves" }: { testID?: string 
           fill="none" stroke={`url(#${gradient})`} strokeWidth={1} opacity={0.39} />
         <Path d="M-16 112 C42 70 82 54 125 87 S190 118 234 90 S305 42 356 83 S437 101 496 56"
           fill="none" stroke={`url(#${gradient})`} strokeWidth={0.9} opacity={0.24} />
-        <Path d="M84 23v6m8-11v14m8-23v24m8-19v19m8-12v9m8-5v4 M330 24v4m8-11v14m8-20v23m8-29v32m8-23v22m8-14v11m8-7v4"
-          fill="none" stroke="#FFF1E2" strokeWidth={2} strokeLinecap="round" opacity={0.22} />
       </Svg>
     </View>
   );

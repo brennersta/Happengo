@@ -730,6 +730,11 @@
     "photosHidden": "Photos are hidden from others."
   },
   "adminStats": {
+    "coverage": "Imported event coverage",
+    "source": "Source",
+    "organiser": "Organiser",
+    "allCoverage": "All imported events",
+    "noCoverage": "No published imports yet.",
     "title": "Admin stats",
     "error": "Stats could not be loaded.",
     "refresh": "Refresh",
@@ -749,6 +754,8 @@
     "byTarget": "Open reports by target type",
     "noEvents": "No events yet.",
     "metric": {
+      "previewOpens": "Preview opens",
+      "pageViews": "Event page views",
       "totalUsers": "Total users",
       "online": "Online now",
       "active24h": "Active in the last 24h",

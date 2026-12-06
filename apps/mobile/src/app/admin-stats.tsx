@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
@@ -7,7 +8,7 @@ import { MapPopup, usePopupSheet } from "@/navigation/MapPopup";
 import { fetchClient } from "@/api/client";
 import { myProfileQuery } from "@/auth/myProfileQuery";
 import { useThemedStyles } from "@/theme/ThemeProvider";
-import { GradientButton } from "@/theme/ui";
+import { Chip, GradientButton } from "@/theme/ui";
 import type { Palette } from "@/theme/theme";
 import { relativeBar, durationLabels } from "@/events/adminStats";
 
@@ -18,6 +19,9 @@ export default function AdminStatsScreen() {
   const sheet = usePopupSheet();
   const styles = useThemedStyles(createStyles);
   const { width } = useWindowDimensions();
+  const [coverageFilter, setCoverageFilter] = useState<"source" | "organiser">("source");
+  const [coverageName, setCoverageName] = useState<string | null>(null);
+  const [coverageOptionsOpen, setCoverageOptionsOpen] = useState(false);
   const profile = useQuery({ ...myProfileQuery, enabled: active });
   const allowed = profile.data?.isModerator === true;
   const stats = useQuery({
@@ -36,6 +40,19 @@ export default function AdminStatsScreen() {
   const day = new Intl.DateTimeFormat(i18n.language, { day: "numeric", month: "short", timeZone: "Europe/Tallinn" });
   const dateLabel = (date: string) => day.format(new Date(`${date}T12:00:00Z`));
   const data = stats.data;
+  const coverage = data?.importedCoverage ?? [];
+  const coverageNames = [...new Set(coverage.map((row) => row[coverageFilter])
+    .filter((name): name is string => Boolean(name)))].sort((a, b) => a.localeCompare(b, i18n.language));
+  const selectedCoverageName = coverageName && coverageNames.includes(coverageName) ? coverageName : null;
+  const coverageTotals = coverage
+    .filter((row) => !selectedCoverageName || row[coverageFilter] === selectedCoverageName)
+    .reduce((totals, row) => ({
+      totalEvents: totals.totalEvents + row.events,
+      previewOpens: totals.previewOpens + row.previewOpens,
+      pageViews: totals.pageViews + row.pageViews,
+      attendances: totals.attendances + row.attendances,
+      interests: totals.interests + row.interests,
+    }), { totalEvents: 0, previewOpens: 0, pageViews: 0, attendances: 0, interests: 0 });
   const counters = (items: { key: string; value: number }[]) => <View style={styles.group}>
     {items.map(({ key, value }) => <View key={key} style={styles.row}>
       <Text style={styles.text}>{t(`adminStats.metric.${key}`)}</Text><Text style={styles.number}>{number.format(value)}</Text>
@@ -116,6 +133,37 @@ export default function AdminStatsScreen() {
           <Text accessibilityRole="header" style={styles.heading}>{t("adminStats.engagement")}</Text>
           {counters(Object.entries(data.engagement).map(([key, value]) => ({ key, value })))}
         </View>
+        <View style={styles.card}>
+          <Text accessibilityRole="header" style={styles.heading}>{t("adminStats.coverage")}</Text>
+          {coverage.length ? <>
+            <View style={styles.filters}>
+              {(["source", "organiser"] as const).map((filter) => (
+                <Chip key={filter} label={t(`adminStats.${filter}`)} selected={filter === coverageFilter}
+                  onPress={() => {
+                    if (filter === coverageFilter) return;
+                    setCoverageFilter(filter);
+                    setCoverageName(null);
+                    setCoverageOptionsOpen(false);
+                  }} />
+              ))}
+            </View>
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: coverageOptionsOpen }}
+              onPress={() => setCoverageOptionsOpen((open) => !open)} style={styles.coverageChoice}>
+              <Text style={styles.text}>{selectedCoverageName ?? t("adminStats.allCoverage")}</Text>
+              <Text style={styles.text}>{coverageOptionsOpen ? "▴" : "▾"}</Text>
+            </Pressable>
+            {coverageOptionsOpen ? <View style={styles.filters}>
+              {[null, ...coverageNames].map((name) => (
+                <Chip key={name === null ? "all" : `name:${name}`} label={name ?? t("adminStats.allCoverage")}
+                  selected={name === selectedCoverageName} onPress={() => {
+                    setCoverageName(name);
+                    setCoverageOptionsOpen(false);
+                  }} />
+              ))}
+            </View> : null}
+            {counters(Object.entries(coverageTotals).map(([key, value]) => ({ key, value })))}
+          </> : <Text style={styles.text}>{t("adminStats.noCoverage")}</Text>}
+        </View>
         {chart(t("adminStats.incidents"), data.incidents.byCategory.map(({ category, count }) => ({ label: t(`incidents.categories.${category}`), value: count })))}
         {counters([{ key: "incidentsTotal", value: data.incidents.total }, { key: "incidentsActive", value: data.incidents.activeNow }])}
         <View style={styles.card}>
@@ -150,6 +198,9 @@ function createStyles(theme: Palette) {
     text: { color: theme.ink, fontSize: 14, lineHeight: 20, flexShrink: 1 },
     number: { color: theme.primaryText, fontSize: 14, fontWeight: "700" },
     group: { gap: 5 },
+    filters: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    coverageChoice: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8,
+      minHeight: 44, paddingHorizontal: 12, borderWidth: 1, borderColor: theme.line, borderRadius: 12 },
     track: { height: 8, backgroundColor: theme.surfaceMuted, overflow: "hidden", borderRadius: 4 },
     fill: { backgroundColor: theme.primary, height: "100%" },
     columns: { flexDirection: "row", alignItems: "flex-end", gap: 2, height: 100 },
