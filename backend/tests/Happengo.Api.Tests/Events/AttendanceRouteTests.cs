@@ -1,3 +1,4 @@
+using Happengo.Api.Events.Reactions;
 using System.Net;
 using System.Text.Json;
 using Happengo.Api.Attendance;
@@ -210,6 +211,33 @@ public sealed class AttendanceRouteTests(ApiFactory factory) : IntegrationTest
         var decisionByStranger = await client.SendAsync(ApiJson.Post(
             $"/v1/events/{created.Id}/attendance/requests/{guestId}/approve", new { }, "stranger"));
         Assert.Equal(HttpStatusCode.NotFound, decisionByStranger.StatusCode);
+    }
+
+    [Fact]
+    public async Task Reactions_require_a_completed_event_and_confirmed_attendance()
+    {
+        await factory.ResetAsync();
+        var created = await CreateAsync("owner", ApprovalMode.Open);
+        using var client = factory.CreateClient();
+        var path = $"/v1/events/{created.Id}/reactions";
+        using var join = await client.SendAsync(ApiJson.Post($"/v1/events/{created.Id}/attendance", new { }, "guest"));
+        Assert.Equal(HttpStatusCode.OK, join.StatusCode);
+        using var earlyRead = await client.SendAsync(ApiJson.Get(path, "guest"));
+        Assert.Equal(HttpStatusCode.NotFound, earlyRead.StatusCode);
+        using var early = await client.SendAsync(ApiJson.Put(path, new { reaction = "fun" }, "guest"));
+        Assert.Equal(HttpStatusCode.NotFound, early.StatusCode);
+
+        factory.Clock.Set(Instant.FromDateTimeOffset(created.EndAt));
+        using var stranger = await client.SendAsync(ApiJson.Get(path, "stranger"));
+        Assert.Equal(HttpStatusCode.NotFound, stranger.StatusCode);
+        using var invalid = await client.SendAsync(ApiJson.Put(path, new { reaction = "invalid" }, "guest"));
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        using var first = await client.SendAsync(ApiJson.Put(path, new { reaction = "fun" }, "guest"));
+        Assert.Equal(new EventReactionsResponse("fun", 0, 1, 0), await first.Content.Read<EventReactionsResponse>());
+        using var changed = await client.SendAsync(ApiJson.Put(path, new { reaction = "lovedIt" }, "guest"));
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        using var persisted = await client.SendAsync(ApiJson.Get(path, "guest"));
+        Assert.Equal(new EventReactionsResponse("lovedIt", 1, 0, 0), await persisted.Content.Read<EventReactionsResponse>());
     }
 
     private async Task<EventResponse> CreateAsync(

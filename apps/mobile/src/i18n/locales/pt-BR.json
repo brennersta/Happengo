@@ -674,7 +674,16 @@
     "disabled": "A organização desativou os comentários.",
     "hiddenFromOthers": "Os comentários estão ocultos para outras pessoas."
   },
+  "eventReactions": {
+    "title": "Como foi?",
+    "lovedIt": "Adorei",
+    "fun": "Divertido",
+    "wouldGoAgain": "Iria de novo",
+    "error": "Não foi possível salvar sua reação. Tente novamente."
+  },
   "photos": {
+    "album": "Álbum de fotos ({count, number})",
+    "albumEmpty": "Ainda não há fotos.",
     "setCover": "Usar como capa",
     "organizerPhotos": "Fotos do organizador",
     "organizerPhoto": "Foto do organizador",

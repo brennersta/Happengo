@@ -3802,6 +3802,150 @@
         }
       }
     },
+    "/v1/events/{eventId}/reactions": {
+      "get": {
+        "tags": [
+          "Events"
+        ],
+        "operationId": "GetEventReactions",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "shareToken",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventReactionsResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Events"
+        ],
+        "operationId": "SetEventReaction",
+        "parameters": [
+          {
+            "name": "eventId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "shareToken",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetEventReactionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventReactionsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/events/{eventId}/comments": {
       "get": {
         "tags": [
@@ -5250,6 +5394,35 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "EventReactionsResponse": {
+        "required": [
+          "selected",
+          "lovedIt",
+          "fun",
+          "wouldGoAgain"
+        ],
+        "type": "object",
+        "properties": {
+          "selected": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lovedIt": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fun": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "wouldGoAgain": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -7210,6 +7383,17 @@
             "format": "uuid"
           },
           "shareToken": {
+            "type": "string"
+          }
+        }
+      },
+      "SetEventReactionRequest": {
+        "required": [
+          "reaction"
+        ],
+        "type": "object",
+        "properties": {
+          "reaction": {
             "type": "string"
           }
         }

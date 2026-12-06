@@ -674,7 +674,16 @@
     "disabled": "The host turned off comments.",
     "hiddenFromOthers": "Comments are hidden from others."
   },
+  "eventReactions": {
+    "title": "How was it?",
+    "lovedIt": "Loved it",
+    "fun": "Fun",
+    "wouldGoAgain": "Would go again",
+    "error": "Could not save your reaction. Try again."
+  },
   "photos": {
+    "album": "Photo album ({count, number})",
+    "albumEmpty": "No photos yet.",
     "setCover": "Set as cover",
     "organizerPhotos": "Organizer photos",
     "organizerPhoto": "Organizer photo",

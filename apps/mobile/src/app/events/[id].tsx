@@ -1,3 +1,4 @@
+import { EventReactions } from "@/events/EventReactions";
 import { SamePlaceDots } from "@/map/SamePlaceDots";
 import { useSamePlaceWheel } from "@/map/useSamePlaceWheel";
 import { discoverMapStore } from "@/map/discoverMapStore";
@@ -75,6 +76,7 @@ export default function EventDetailScreen() {
     },
   });
   const event = eventQuery.data;
+  const coverPhoto = event?.photos?.find((photo) => photo.thumbUrl === event.coverPhotoUrl)?.url ?? event?.coverPhotoUrl;
   const placeIds = fromPlace === "1" ? discoverMapStore.getSnapshot().detailPlaceEventIds : [];
   const placeIndex = placeIds.indexOf(id);
   const paged = placeIndex >= 0 && placeIds.length > 1;
@@ -339,16 +341,10 @@ export default function EventDetailScreen() {
               <Text style={styles.cancelledBannerText}>{t("photos.batchFailed", { count: Number(coverError) })}</Text>
             </View>
           ) : null}
-          {event.photos?.length || event.coverPhotoUrl || event.photoCount ? (
-            <EventPhotoGallery key={`gallery:${event.id}`} event={event} signedIn={signedIn || isDemo}
-              shareToken={shareToken} onExpired={() => void eventQuery.refetch()} />
-          ) : (
-            <View {...placeGestures} style={[styles.cover, height < 680 && styles.compactCover, paged && styles.pagedCard]}>
-              <EventCoverImage tag={event.tags[0]} />
-              <EventWaves />
-            </View>
-          )}
-          <EventPhotoUploader key={`uploader:${event.id}`} event={event} shareToken={shareToken} suspended={Boolean(suspension)} />
+          <View {...placeGestures} style={[styles.cover, height < 680 && styles.compactCover, paged && styles.pagedCard]}>
+            <EventCoverImage uri={coverPhoto} tag={event.tags[0]} onExpired={() => void eventQuery.refetch()} />
+            {!coverPhoto ? <EventWaves /> : null}
+          </View>
           <View ref={detailCardRef} testID="event-detail-card" {...placeGestures}
             style={[styles.card, sheet && styles.cardSheet, paged && styles.pagedCard]}>
             <Text testID="event-detail-title" style={styles.eventTitle}>{event.title}</Text>
@@ -517,6 +513,20 @@ export default function EventDetailScreen() {
               signedIn={signedIn || isDemo} participating={event.isOwner || attendanceQuery.data?.status === "attending"}
               cancelled={Boolean(event.cancelledAt)} enabled={event.commentsEnabled !== false} isHost={event.isOwner} suspended={Boolean(suspension)} />
           </View>
+          {(signedIn || isDemo) && !event.cancelledAt
+            && (event.isOwner || (attendanceQuery.data?.status ?? event.myAttendanceStatus) === "attending") ? (
+              <EventReactions key={event.id} eventId={event.id} endAt={event.endAt} shareToken={shareToken}
+                disabled={Boolean(suspension)} />
+          ) : null}
+          {event.photosEnabled !== false || Boolean(event.photos?.length) ? (
+            <View style={styles.album} testID="event-photo-album">
+              <Text accessibilityRole="header" style={styles.sectionTitle}>{t("photos.album", { count: event.photoCount ?? 0 })}</Text>
+              {event.photos?.length ? <EventPhotoGallery key={`gallery:${event.id}`} event={event}
+                signedIn={signedIn || isDemo} shareToken={shareToken} onExpired={() => void eventQuery.refetch()} />
+                : <Text style={styles.meta}>{t("photos.albumEmpty")}</Text>}
+              <EventPhotoUploader key={`uploader:${event.id}`} event={event} shareToken={shareToken} suspended={Boolean(suspension)} />
+            </View>
+          ) : null}
         </ScrollView>
       )}
       {paged ? <SamePlaceDots pages={placeIds.map((id) => ({ id }))} current={placeIndex}
@@ -555,6 +565,7 @@ function createStyles(theme: Palette) {
     title: { flex: 1, minWidth: 0, color: theme.ink, fontSize: 24, fontWeight: "800" },
     eventTitle: { ...typography.heading, color: theme.ink, fontSize: 24, lineHeight: 28 },
     cover: { height: 180, borderRadius: 12, overflow: "hidden" },
+    album: { borderRadius: 16, padding: 14, gap: 10, backgroundColor: theme.surface },
     compactCover: { height: 144 },
     pagedContent: { paddingBottom: 64 },
     pagedCard: { ...(Platform.OS === "web" ? { touchAction: "pan-y" } : {}) },

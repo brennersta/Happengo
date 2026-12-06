@@ -4,7 +4,7 @@ import { demoPendingRequests, demoVerificationResponse } from "./verificationReq
 import { fileDemoReport } from "./demoReports";
 import { demoRole, demoWriteProblem } from "./demoRole";
 import { demoAdminStats } from "./adminStats";
-import { addDemoPhoto, changeDemoSettings, removeDemoPhoto, setDemoCover } from "./contract";
+import { addDemoPhoto, changeDemoSettings, eventDemoReactions, removeDemoPhoto, setDemoCover } from "./contract";
 import { demoModerationAction, demoModerationQueue, demoModerationSummary, demoSuspendedUsers } from "./moderation";
 import { http, HttpResponse } from "msw";
 import { changeDemoVerification, getDemoProfile, saveDemoProfileInfo, setDemoAvatar, updateDemoAttendanceSharing, updateDemoDisplayName, type DemoProfileInfo } from "./profile";
@@ -173,6 +173,15 @@ export const handlers = [
   http.delete("/v1/events/:id/interest", ({ params, request }) => {
     const token = new URL(request.url).searchParams.get("shareToken");
     return new HttpResponse(null, { status: setDemoInterest(String(params.id), false, token) });
+  }),
+  http.get("/v1/events/:id/reactions", ({ params, request }) => {
+    const result = eventDemoReactions(String(params.id), new URL(request.url).searchParams.get("shareToken"));
+    return HttpResponse.json(result.data ?? {}, { status: result.status });
+  }),
+  http.put("/v1/events/:id/reactions", async ({ params, request }) => {
+    const body = await request.json() as { reaction?: unknown };
+    const result = eventDemoReactions(String(params.id), new URL(request.url).searchParams.get("shareToken"), body.reaction ?? null);
+    return HttpResponse.json(result.data ?? {}, { status: result.status });
   }),
   http.get("/v1/events/:id/attendance/me", ({ params, request }) => {
     const response = getDemoAttendance(String(params.id), new URL(request.url).searchParams.get("shareToken"));
