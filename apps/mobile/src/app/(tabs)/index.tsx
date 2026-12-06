@@ -1134,7 +1134,7 @@ function createStyles(theme: Palette) {
   quickTimePhone: { alignSelf: "center" },
   quickTimeOption: { minHeight: 44, justifyContent: "center", borderRadius: 20, paddingHorizontal: 10 },
   quickTimeOn: { backgroundColor: theme.primary },
-  quickTimeLabel: { color: theme.ink, fontSize: 13, fontWeight: "700" },
+  quickTimeLabel: { color: theme.ink, fontSize: 14, fontWeight: "700" },
   quickTimeLabelOn: { color: theme.onPrimary },
   phoneTopFloat: { position: "absolute", top: 0, left: 0, right: 0 },
   phoneTopInline: { position: "relative" },
