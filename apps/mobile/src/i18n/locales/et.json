@@ -730,6 +730,11 @@
     "photosHidden": "Pildid on teiste eest peidetud."
   },
   "adminStats": {
+    "coverage": "Imporditud sündmuste nähtavus",
+    "source": "Allikas",
+    "organiser": "Korraldaja",
+    "allCoverage": "Kõik imporditud sündmused",
+    "noCoverage": "Avaldatud imporditud sündmusi veel pole.",
     "title": "Haldusstatistika",
     "error": "Statistikat ei õnnestunud laadida.",
     "refresh": "Värskenda",
@@ -749,6 +754,8 @@
     "byTarget": "Avatud teavitused sisu liigi järgi",
     "noEvents": "Üritusi veel pole.",
     "metric": {
+      "previewOpens": "Eelvaate avamised",
+      "pageViews": "Sündmuse lehe vaatamised",
       "totalUsers": "Kasutajaid kokku",
       "online": "Praegu võrgus",
       "active24h": "Aktiivsed viimase 24 tunni jooksul",

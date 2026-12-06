@@ -182,6 +182,15 @@ public sealed class EventImportTests(ApiFactory factory) : IntegrationTest
         using var rejoin = await client.SendAsync(ApiJson.Post($"/v1/events/{published}/attendance", new { }, "reader"));
         Assert.Equal(HttpStatusCode.OK, rejoin.StatusCode);
         Assert.Equal(1, (await rejoin.Content.Read<Happengo.Api.Attendance.AttendanceResponse>())!.AttendingCount);
+        foreach (var kind in new[] { "preview", "page" })
+        {
+            using var view = await client.SendAsync(ApiJson.Post($"/v1/events/{published}/views",
+                new { kind, viewerKey = Guid.NewGuid() }));
+            Assert.Equal(HttpStatusCode.NoContent, view.StatusCode);
+        }
+        using var coverageResponse = await client.SendAsync(ApiJson.Get("/v1/admin/stats", "moderator"));
+        var coverage = Assert.Single((await coverageResponse.Content.Read<AdminStatsResponse>())!.ImportedCoverage);
+        Assert.Equal(new ImportedEventCoverage("Portal cultural", "Centro cultural", 1, 1, 1, 1, 0), coverage);
         using var filed = await client.SendAsync(ApiJson.Post("/v1/reports",
             new { targetType = "event", targetId = published, reason = "spam_scam" }, "reader"));
         Assert.Equal(HttpStatusCode.Created, filed.StatusCode);

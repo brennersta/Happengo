@@ -19,6 +19,9 @@ export function demoAdminStats(): components["schemas"]["AdminStatsResponse"] {
       duration: { buckets: Object.keys(durationLabels).map((key, index) => ({ key, count: index + 1 })), medianMinutes: 120 },
       withPhotos: 15, photosTotal: 39, photosHidden: 2, photosByAttendees: 13, photosDisabled: 3, commentsDisabled: 5,
     },
+    importedCoverage: [
+      { source: "Fienta", organiser: "Eesti Kontsert", events: 3, previewOpens: 48, pageViews: 23, attendances: 8, interests: 12 },
+    ],
     engagement: { attendances: 157, interests: 55, comments: 38, avgAttendancePerEvent: 3.41, avgInterestPerEvent: 1.2 },
     incidents: { total: 8, activeNow: 3, byCategory: [
       { category: "fire", count: 3 }, { category: "traffic_collision", count: 2 }, { category: "other", count: 3 },

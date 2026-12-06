@@ -1164,6 +1164,7 @@ export interface components {
             engagement: components["schemas"]["EngagementStats"];
             incidents: components["schemas"]["IncidentStats"];
             reports: components["schemas"]["ReportStats"];
+            importedCoverage: components["schemas"]["ImportedEventCoverage"][];
         };
         /** @enum {string} */
         ApprovalMode: "open" | "approval";
@@ -1428,6 +1429,20 @@ export interface components {
             /** Format: int32 */
             count: number;
             names: string[];
+        };
+        ImportedEventCoverage: {
+            source: string;
+            organiser: null | string;
+            /** Format: int32 */
+            events: number;
+            /** Format: int32 */
+            previewOpens: number;
+            /** Format: int32 */
+            pageViews: number;
+            /** Format: int32 */
+            attendances: number;
+            /** Format: int32 */
+            interests: number;
         };
         ImportedEventReview: {
             /** Format: uuid */

@@ -12,7 +12,7 @@ import { useEventView } from "@/events/useEventView";
 import { ProfileAvatar, VerificationBadge } from "@/profiles/ProfileIdentity";
 import { demoRole } from "@/mocks/demoRole";
 import { useRef, useState, type ComponentProps, type ComponentRef } from "react";
-import { ActivityIndicator, Linking, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Linking, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useScreenActive } from "@/navigation/useScreenActive";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -32,7 +32,7 @@ import { formatRelativeRequestTime } from "@/events/relativeRequestTime";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
 import { typography, type Palette } from "@/theme/theme";
 import { MapPopup, usePopupSheet } from "@/navigation/MapPopup";
-import { GradientButton } from "@/theme/ui";
+import { CoverPlaceholder, GradientButton } from "@/theme/ui";
 import { EventPhotoGallery } from "@/events/EventPhotoGallery";
 import { EventPhotoUploader } from "@/events/EventPhotoUploader";
 import { EventContentSwitches, type ContentSettings } from "@/events/EventContentSwitches";
@@ -342,8 +342,10 @@ export default function EventDetailScreen() {
             </View>
           ) : null}
           <View {...placeGestures} style={[styles.cover, height < 680 && styles.compactCover, paged && styles.pagedCard]}>
-            <EventCoverImage uri={coverPhoto} tag={event.tags[0]} onExpired={() => void eventQuery.refetch()} />
-            {!coverPhoto ? <EventWaves /> : null}
+            <EventCoverImage uri={coverPhoto} onExpired={() => void eventQuery.refetch()} placeholder={<>
+              <CoverPlaceholder tag={event.tags[0]} />
+              <EventWaves />
+            </>} />
           </View>
           <View ref={detailCardRef} testID="event-detail-card" {...placeGestures}
             style={[styles.card, sheet && styles.cardSheet, paged && styles.pagedCard]}>
@@ -389,8 +391,8 @@ export default function EventDetailScreen() {
                   {attendanceQuery.data?.status === "attending" ? (
                     <>
                       <View style={styles.attending}><Text style={styles.attendingText}>{t("eventDetail.attendingCheck")}</Text></View>
-                      <Pressable accessibilityRole="button" disabled={attendanceMutation.isPending} onPress={() => attendanceMutation.mutate({ type: "cancel" })}>
-                        <Text style={styles.link}>{t("eventDetail.cancelAttendance")}</Text>
+                      <Pressable accessibilityRole="button" disabled={attendanceMutation.isPending} onPress={() => attendanceMutation.mutate({ type: "cancel" })} style={styles.cancelAttendance}>
+                        <Text style={styles.cancelAttendanceText}>{t("eventDetail.cancelAttendance")}</Text>
                       </Pressable>
                     </>
                   ) : attendanceQuery.data?.status === "requested" ? (
@@ -568,7 +570,7 @@ function createStyles(theme: Palette) {
     album: { borderRadius: 16, padding: 14, gap: 10, backgroundColor: theme.surface },
     compactCover: { height: 144 },
     pagedContent: { paddingBottom: 64 },
-    pagedCard: { ...(Platform.OS === "web" ? { touchAction: "pan-y" } : {}) },
+    pagedCard: (Platform.OS === "web" ? { touchAction: "pan-y" } : {}) as ViewStyle & { touchAction?: "pan-y" },
     live: { color: theme.live, backgroundColor: theme.liveBg, overflow: "hidden", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4, fontSize: 14, lineHeight: 20, fontWeight: "700" },
     cancelledBanner: { backgroundColor: theme.dangerSubtle, borderRadius: 12, padding: 12 },
     cancelledBannerText: { color: theme.danger, fontWeight: "800" },
@@ -596,8 +598,10 @@ function createStyles(theme: Palette) {
     participationActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 },
     interestAction: { minHeight: 44, justifyContent: "center", borderWidth: 1, borderColor: theme.line, borderRadius: 12, paddingHorizontal: 12 },
     interestSelected: { backgroundColor: theme.primarySubtle, borderColor: theme.primary },
-    attending: { backgroundColor: theme.successSubtle, borderRadius: 12, minHeight: 48, alignItems: "center", justifyContent: "center" },
-    attendingText: { color: theme.live, fontWeight: "800", fontSize: 16 },
+    attending: { backgroundColor: theme.surfaceMuted, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
+    attendingText: { color: theme.ink, fontWeight: "600", fontSize: 14 },
+    cancelAttendance: { minHeight: 44, justifyContent: "center", paddingHorizontal: 8 },
+    cancelAttendanceText: { color: theme.primaryText, fontWeight: "600", fontSize: 14 },
     requests: { gap: 10, marginTop: 8 },
     sectionTitle: { color: theme.ink, fontSize: 16, fontWeight: "700" },
     requestRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
