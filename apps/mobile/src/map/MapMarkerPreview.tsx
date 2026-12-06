@@ -88,14 +88,12 @@ export function MapMarkerPreview({ item, placeEvents, onSelectEvent, onPan, now,
 
   function selectPage(index: number) {
     const target = pages?.[index];
-    if (!target || index === page || !onSelectEvent || (changingPage.current && !reduceMotion)) return false;
+    if (!target || index === page || !onSelectEvent || changingPage.current) return false;
     const show = () => {
       onSelectEvent(target.id);
       scrollRef.current?.scrollTo({ y: 0, animated: false });
     };
     if (reduceMotion) {
-      pageAnimation.current?.stop();
-      changingPage.current = false;
       slide.setValue(0);
       show();
       return true;
