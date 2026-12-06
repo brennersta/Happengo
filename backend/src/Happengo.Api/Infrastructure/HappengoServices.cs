@@ -326,6 +326,7 @@ public static class HappengoServices
         CreateEvent.Map(v1);
         AttendanceRoutes.Map(v1);
         InterestRoutes.Map(v1);
+        Events.Reactions.EventReactions.Map(v1);
         CommentRoutes.Map(v1);
         GetSharedEvent.Map(v1);
         GetEvent.Map(v1);

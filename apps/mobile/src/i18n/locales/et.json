@@ -674,7 +674,16 @@
     "disabled": "Korraldaja lülitas kommentaarid välja.",
     "hiddenFromOthers": "Kommentaarid on teiste eest peidetud."
   },
+  "eventReactions": {
+    "title": "Kuidas läks?",
+    "lovedIt": "Väga meeldis",
+    "fun": "Lõbus",
+    "wouldGoAgain": "Läheks uuesti",
+    "error": "Reaktsiooni ei saanud salvestada. Proovi uuesti."
+  },
   "photos": {
+    "album": "Fotoalbum ({count, number})",
+    "albumEmpty": "Fotosid veel pole.",
     "setCover": "Määra kaanefotoks",
     "organizerPhotos": "Korraldaja fotod",
     "organizerPhoto": "Korraldaja foto",

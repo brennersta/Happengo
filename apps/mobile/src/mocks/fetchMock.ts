@@ -4,7 +4,7 @@ import { demoPendingRequests, demoVerificationResponse } from "./verificationReq
 import { fileDemoReport } from "./demoReports";
 import { demoRole, demoWriteProblem } from "./demoRole";
 import { demoAdminStats } from "./adminStats";
-import { addDemoPhoto, changeDemoSettings, removeDemoPhoto } from "./contract";
+import { addDemoPhoto, changeDemoSettings, eventDemoReactions, removeDemoPhoto } from "./contract";
 import { demoModerationAction, demoModerationQueue, demoModerationSummary, demoSuspendedUsers } from "./moderation";
 import {
   acceptDemoInvite,
@@ -204,6 +204,12 @@ export async function enableFetchMocks(): Promise<void> {
         ? await request.json() as { shareToken?: string } : undefined;
       const status = setDemoInterest(interest[1], request.method === "PUT", body?.shareToken ?? url.searchParams.get("shareToken"));
       return status === 204 ? new Response(null, { status }) : problem(status);
+    }
+    const reactions = path.match(/\/v1\/events\/([^/]+)\/reactions$/);
+    if ((request.method === "GET" || request.method === "PUT") && reactions?.[1]) {
+      const body = request.method === "PUT" ? await request.json() as { reaction?: unknown } : undefined;
+      const result = eventDemoReactions(reactions[1], url.searchParams.get("shareToken"), body ? body.reaction ?? null : undefined);
+      return Response.json(result.data ?? {}, { status: result.status });
     }
     const me = path.match(/\/v1\/events\/([^/]+)\/attendance\/me$/);
     if (request.method === "GET" && me?.[1]) {

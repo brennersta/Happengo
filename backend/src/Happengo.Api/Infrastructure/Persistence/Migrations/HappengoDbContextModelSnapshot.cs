@@ -405,6 +405,34 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Happengo.Api.Events.Reactions.EventReaction", b =>
+                {
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("event_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<string>("Reaction")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("reaction");
+
+                    b.HasKey("EventId", "UserId")
+                        .HasName("pk_event_reactions");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_event_reactions_user_id");
+
+                    b.ToTable("event_reactions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_event_reactions_kind", "reaction IN ('lovedIt', 'fun', 'wouldGoAgain')");
+                        });
+                });
+
             modelBuilder.Entity("Happengo.Api.Events.Views.EventView", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1242,6 +1270,23 @@ namespace Happengo.Api.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_event_invited_friend_tags_events_event_id");
+                });
+
+            modelBuilder.Entity("Happengo.Api.Events.Reactions.EventReaction", b =>
+                {
+                    b.HasOne("Happengo.Api.Events.Event", null)
+                        .WithMany()
+                        .HasForeignKey("EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_event_reactions_events_event_id");
+
+                    b.HasOne("Happengo.Api.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_event_reactions_users_user_id");
                 });
 
             modelBuilder.Entity("Happengo.Api.Events.Views.EventView", b =>

@@ -262,8 +262,31 @@ export function createDemoEvent(request: CreateEventRequest, now = new Date()): 
   return publish(event, now);
 }
 
+const demoReactions = new Map<string, Map<string, string>>();
+
+export function eventDemoReactions(eventId: string, token: string | null, reaction?: unknown) {
+  const event = readableDemoEvent(eventId, token);
+  if (!event || demoRole() === "signed-out" || !participates(event) || event.cancelledAt || !hasEnded(event.endAt, new Date()))
+    return { status: 404 };
+  const key = demoRole() || "demo-user";
+  const values = demoReactions.get(eventId) ?? new Map<string, string>();
+  if (reaction !== undefined) {
+    if (reaction !== "lovedIt" && reaction !== "fun" && reaction !== "wouldGoAgain") return { status: 400 };
+    values.set(key, reaction);
+    demoReactions.set(eventId, values);
+  }
+  const all = [...values.values()];
+  return { status: 200, data: {
+    selected: values.get(key) ?? null,
+    lovedIt: all.filter((value) => value === "lovedIt").length,
+    fun: all.filter((value) => value === "fun").length,
+    wouldGoAgain: all.filter((value) => value === "wouldGoAgain").length,
+  } };
+}
+
 export function resetDemoEvents(): void {
   demoViews.clear();
+  demoReactions.clear();
   demoEvents.length = 0;
   attendance.clear();
   pendingUsers.clear();
