@@ -526,6 +526,33 @@ export default function DiscoverScreen() {
     }
   }
 
+  const quickTimeFilters = [
+    { label: "discover.whenNow", when: "now", happeningNow: false },
+    { label: "discover.now", when: "now", happeningNow: true },
+    { label: "discover.whenToday", when: "today", happeningNow: false },
+    { label: "discover.whenWeek", when: "next7days", happeningNow: false },
+  ] as const;
+  const showQuickTime = !tourActive && discoverKind !== "incidents";
+  const quickTime = showQuickTime ? (
+    <View testID="discover-quick-time" accessibilityRole="radiogroup" accessibilityLabel={t("discover.when")} style={[styles.quickTime, phone && styles.quickTimePhone]}>
+      {quickTimeFilters.map(({ label, when, happeningNow }) => {
+        const checked = applied.when === when && applied.happeningNow === happeningNow;
+        return (
+          <Pressable key={label} accessibilityRole="radio" accessibilityState={{ checked }}
+            style={[styles.quickTimeOption, checked && styles.quickTimeOn]}
+            onPress={() => {
+              if (checked) return;
+              clearSelectedMarker();
+              setApplied((current) => ({ ...current, when, happeningNow }));
+              setDraft((current) => ({ ...current, when, happeningNow }));
+            }}>
+            <Text style={[styles.quickTimeLabel, checked && styles.quickTimeLabelOn]}>{t(label)}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  ) : null;
+
   const toolbar = (
       <View style={[styles.toolbar, hideWideToolbar && { display: "none" }, showMap && [styles.toolbarFloat, { top: frame.toolbarTop, left: frame.toolbarLeft, right: frame.toolbarRight }], !showMap && styles.toolbarInline]} pointerEvents="box-none" {...discoverChromeProps()}>
         <View style={[styles.bar, wide && styles.barWide]}>
@@ -560,6 +587,7 @@ export default function DiscoverScreen() {
           </View>
         </View>
         {!wide && showSearchField ? <View style={styles.compactSearch}><AddressSearch {...eventSearchProps} {...tourSearchProps} fill autoFocus={collapseSearch && searchOpen} center={center} onSelect={choosePlace} tourAnchor="search" /></View> : null}
+        {showSearchField ? quickTime : null}
         {createOptionsOpen ? (
           <View style={styles.createMenu}>
             <Text style={styles.createMenuTitle}>{t("createEvent.chooseKind")}</Text>
@@ -608,34 +636,37 @@ export default function DiscoverScreen() {
         showMap ? chromeMotionStyle : null,
       ]}
     >
-      <View style={styles.phoneMark}>
-        <Image accessibilityLabel="Happengo" accessible alt="Happengo" resizeMode="contain" source={require("../../../assets/images/splash-icon.png")} style={styles.phoneMarkImage} />
+      <View pointerEvents="box-none" style={styles.phoneSearchRow}>
+        <View style={styles.phoneMark}>
+          <Image accessibilityLabel="Happengo" accessible alt="Happengo" resizeMode="contain" source={require("../../../assets/images/splash-icon.png")} style={styles.phoneMarkImage} />
+        </View>
+        <AddressSearch
+          {...eventSearchProps}
+          {...tourSearchProps}
+          pill
+          fill
+          tourAnchor="search"
+          center={center}
+          hint={t(eventSearchProps.events ? "discover.searchPlacesAndEvents" : "discover.searchCompact")}
+          countLabel={countReady || tour ? t("discover.searchCount", { count: items.length }) : undefined}
+          busy={activeQuery.isFetching || incidentsQuery.isFetching}
+          onFocusChange={setSearchFocused}
+          onSelect={choosePlace}
+        />
+        <Pressable
+          ref={filtersAnchor}
+          testID="tour-filters"
+          accessibilityRole="button"
+          accessibilityLabel={activeCount ? t("discover.filtersCount", { count: activeCount }) : filterBadge ? t("discover.filtersActive") : t("discover.filters")}
+          accessibilityState={{ expanded: filtersOpen }}
+          onPress={openFilters}
+          style={styles.phoneIcon}
+        >
+          <Ionicons name="options-outline" size={22} color={theme.ink} />
+          {activeCount ? <View style={styles.badge}><Text style={styles.badgeText}>{activeCount}</Text></View> : filterBadge ? <View style={styles.dot} /> : null}
+        </Pressable>
       </View>
-      <AddressSearch
-        {...eventSearchProps}
-        {...tourSearchProps}
-        pill
-        fill
-        tourAnchor="search"
-        center={center}
-        hint={t(eventSearchProps.events ? "discover.searchPlacesAndEvents" : "discover.searchCompact")}
-        countLabel={countReady || tour ? t("discover.searchCount", { count: items.length }) : undefined}
-        busy={activeQuery.isFetching || incidentsQuery.isFetching}
-        onFocusChange={setSearchFocused}
-        onSelect={choosePlace}
-      />
-      <Pressable
-        ref={filtersAnchor}
-        testID="tour-filters"
-        accessibilityRole="button"
-        accessibilityLabel={activeCount ? t("discover.filtersCount", { count: activeCount }) : filterBadge ? t("discover.filtersActive") : t("discover.filters")}
-        accessibilityState={{ expanded: filtersOpen }}
-        onPress={openFilters}
-        style={styles.phoneIcon}
-      >
-        <Ionicons name="options-outline" size={22} color={theme.ink} />
-        {activeCount ? <View style={styles.badge}><Text style={styles.badgeText}>{activeCount}</Text></View> : filterBadge ? <View style={styles.dot} /> : null}
-      </Pressable>
+      {quickTime}
     </Animated.View>
   ) : null;
   const phoneControls = phone && !hideFloatingControls ? (
@@ -712,7 +743,7 @@ export default function DiscoverScreen() {
             {initialView ? null : <View style={styles.mapLoading}><ActivityIndicator /></View>}
             {tour?.previewOpen && pinPoint ? <TourMarkerPreview pin={pinPoint} mapSize={mapSize}
               topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={locateControlBottom + insets.bottom} /> : null}
-            {!tour && selectedItem && selectedMarkerPosition ? <MapMarkerPreview key={selectedMarkerId} item={selectedItem} placeEvents={placePages} onPan={panPreview} onSelectEvent={setPreviewEventId} now={now} onExpired={() => void activeQuery.refetch()} position={selectedMarkerPosition} mapSize={mapSize} topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={8 + insets.bottom} onClose={clearSelectedMarker} onOpen={() => {
+            {!tour && selectedItem && selectedMarkerPosition ? <MapMarkerPreview key={selectedMarkerId} item={selectedItem} placeEvents={placePages} onPan={panPreview} onSelectEvent={setPreviewEventId} now={now} onExpired={() => void activeQuery.refetch()} position={selectedMarkerPosition} mapSize={mapSize} topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top + (showQuickTime && showSearchField ? 52 : 0)} bottomInset={8 + insets.bottom} onClose={clearSelectedMarker} onOpen={() => {
               clearSelectedMarker();
               if (selectedItem.kind === "incident") router.push({ pathname: "/incidents/[id]" as never, params: { id: selectedItem.value.id } });
               else {
@@ -1097,7 +1128,14 @@ function createStyles(theme: Palette) {
   switchThumbOn: { marginLeft: 18 },
   clearButton: { alignItems: "center", paddingVertical: 8 },
   clearText: { color: theme.primaryText, fontWeight: "700" },
-  phoneTop: { flexDirection: "row", alignItems: "center", gap: 6, zIndex: 6 },
+  phoneTop: { alignItems: "center", gap: 6, zIndex: 6 },
+  phoneSearchRow: { alignSelf: "stretch", flexDirection: "row", alignItems: "center", gap: 6, zIndex: 1 },
+  quickTime: { alignSelf: "flex-start", flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 2, paddingHorizontal: 3, borderRadius: 22, backgroundColor: theme.surface, ...theme.shadow },
+  quickTimePhone: { alignSelf: "center" },
+  quickTimeOption: { minHeight: 44, justifyContent: "center", borderRadius: 20, paddingHorizontal: 10 },
+  quickTimeOn: { backgroundColor: theme.primary },
+  quickTimeLabel: { color: theme.ink, fontSize: 13, fontWeight: "700" },
+  quickTimeLabelOn: { color: theme.onPrimary },
   phoneTopFloat: { position: "absolute", top: 0, left: 0, right: 0 },
   phoneTopInline: { position: "relative" },
   phoneMark: { width: 44, height: 44, borderRadius: 22, backgroundColor: theme.surface, alignItems: "center", justifyContent: "center", ...theme.shadow },
