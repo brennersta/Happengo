@@ -99,8 +99,11 @@ test("toggles interest with the route token and announces both results", async (
   const options = { params: { path: { eventId: event.id }, query: { shareToken: "viewer-token" } } };
   expect(fetchClient.PUT).toHaveBeenCalledWith("/v1/events/{eventId}/interest", options);
   expect(renderer.root.findAllByProps({ children: "Marked as interested" }).length).toBeGreaterThan(0);
-  await act(async () => button("Remove interest").props.onPress());
+  expect(button("Interested").props.accessibilityState.selected).toBe(true);
+  expect(button("Interested").props.accessibilityHint).toBe("Remove interest");
+  await act(async () => button("Interested").props.onPress());
   await flushQueries();
+  expect(button("Interested").props.accessibilityState.selected).toBe(false);
   expect(fetchClient.DELETE).toHaveBeenCalledWith("/v1/events/{eventId}/interest", options);
   expect(renderer.root.findAllByProps({ children: "Interest removed" }).length).toBeGreaterThan(0);
 });

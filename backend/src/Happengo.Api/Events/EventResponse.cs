@@ -201,22 +201,25 @@ internal static class EventMapping
         var moderator = eventIds.Length > 0 && viewerId is { } userId && await UserDirectory.IsModeratorAsync(db, userId, cancellationToken);
         var totals = await EventPopularity.TotalsAsync(db,
             moderator ? eventIds : ownedIds, cancellationToken);
-        return events.Select(e =>
+        return await Task.WhenAll(events.Select(async e =>
         {
             var gallery = galleries.GetValueOrDefault(e.Id);
+            var coverUrl = e.Imported
+                ? await ImportedCoverStorage.ReadUrlAsync(storage, e.CoverBlobName, now, logger, cancellationToken)
+                : gallery?.Photos.FirstOrDefault(photo => photo.UploadedByUserId == e.OwnerId)?.ThumbUrl;
             return e.ToResponse(
                 viewerId,
                 now,
                 counts.GetValueOrDefault(e.Id),
                 viewerId == e.OwnerId ? labels.GetValueOrDefault(e.Id) ?? [] : null,
                 viewerId is null ? null : friendsGoing.GetValueOrDefault(e.Id) ?? new FriendsGoingResponse(0, []),
-                gallery?.Photos.FirstOrDefault(photo => photo.UploadedByUserId == e.OwnerId)?.ThumbUrl,
+                coverUrl,
                 interestedCounts.GetValueOrDefault(e.Id),
                 marked.Contains(e.Id),
                 gallery,
                 statuses.TryGetValue(e.Id, out var status) ? status : null,
                 e.OwnerId is { } hostId ? hosts.GetValueOrDefault(hostId) : null,
                 viewerSuspended, firstPhotoOnly, moderator || e.OwnerId == viewerId ? totals.GetValueOrDefault(e.Id) : null);
-        }).ToArray();
+        }));
     }
 }

@@ -5890,7 +5890,8 @@
           "sourceLicense",
           "organiserName",
           "state",
-          "languages"
+          "languages",
+          "coverPhotoUrl"
         ],
         "type": "object",
         "properties": {
@@ -5961,6 +5962,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "coverPhotoUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -6100,6 +6107,12 @@
             "items": {
               "type": "string"
             }
+          },
+          "coverPhotoUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

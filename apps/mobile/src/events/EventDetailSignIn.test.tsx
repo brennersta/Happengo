@@ -4,7 +4,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import EventDetailScreen from "@/app/events/[id]";
 import { SignInButton } from "@/auth/SignInButton";
 import { fetchClient } from "@/api/client";
-import { GradientButton } from "@/theme/ui";
 
 const mockNavigate = jest.fn();
 jest.mock("expo-router", () => ({
@@ -40,13 +39,14 @@ test.each([false, true])(
       renderer = create(<QueryClientProvider client={client}><EventDetailScreen /></QueryClientProvider>);
     });
     expect(renderer.root.findAllByType(SignInButton)).toHaveLength(1);
-    expect(renderer.root.findAllByType(GradientButton).some((button) => button.props.label === "Join event")).toBe(false);
+    expect(renderer.root.findAllByProps({ accessibilityLabel: "Join event" }).length > 0).toBe(false);
     await act(async () => {
       renderer.root.findByType(SignInButton).props.onSignedIn();
       jest.advanceTimersByTime(0);
     });
+    await act(async () => { jest.advanceTimersByTime(0); });
     expect(renderer.root.findAllByType(SignInButton)).toHaveLength(0);
-    expect(renderer.root.findAllByType(GradientButton).some((button) => button.props.label === "Join event")).toBe(true);
+    expect(renderer.root.findAllByProps({ accessibilityLabel: "Join event" }).length > 0).toBe(true);
     expect(mockNavigate).not.toHaveBeenCalled();
   } finally {
     await act(async () => renderer?.unmount());
