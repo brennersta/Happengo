@@ -26,7 +26,7 @@ import { popupPresence } from "@/navigation/popupPresence";
 import { MapMarkerPreview } from "@/map/MapMarkerPreview";
 import { discoverMapHandlers, discoverMapStore } from "@/map/discoverMapStore";
 import { groupSamePlaceEvents } from "@/map/samePlaceEvents";
-import { markerSignature } from "@/map/clusterMarkers";
+import { clusterMaxZoom, markerSignature } from "@/map/clusterMarkers";
 import { MapPopup } from "@/navigation/MapPopup";
 import { mapPopupPanelWidth } from "@/navigation/mapPopupLayout";
 import { TALLINN } from "@/map/config";
@@ -73,6 +73,7 @@ export default function DiscoverScreen() {
   const [locationDenied, setLocationDenied] = useState(false);
   const [bounds, setBounds] = useState(initialBounds);
   const [focus, setFocus] = useState<MapFocus | null>(null);
+  const [searchTarget, setSearchTarget] = useState<LngLat | null>(null);
   const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null);
   const [previewEventId, setPreviewEventId] = useState<string | null>(null);
   const [selectedMarkerPosition, setSelectedMarkerPosition] = useState<MapPoint | null>(null);
@@ -131,6 +132,7 @@ export default function DiscoverScreen() {
   const onUserMove = useCallback((active: boolean) => {
     if (tourSession.isActive()) return;
     if (active) {
+      setSearchTarget(null);
       gestureRef.current = "moving";
       setGesture("moving");
       return;
@@ -143,6 +145,12 @@ export default function DiscoverScreen() {
   const onMapIdle = useCallback((next: MapBounds, zoom: number, camera: MapCamera) => {
     if (tourSession.isActive()) return;
     setBounds(next);
+    if (zoom >= clusterMaxZoom - 0.01) {
+      setSearchTarget((target) => target && (
+        Math.abs(target.longitude - camera.longitude) > 0.0001 ||
+        Math.abs(target.latitude - camera.latitude) > 0.0001
+      ) ? target : null);
+    }
     const view = {
       center: {
         longitude: camera.longitude,
@@ -292,7 +300,7 @@ export default function DiscoverScreen() {
     tour ? tour.detailsOpen : popupOpen && showMap,
   );
   const shownDrawer = !tourActive && filtersOpen;
-  const previewOpen = !tour && showMap && Boolean(selectedItem && selectedMarkerPosition);
+  const previewOpen = !searchTarget && !tour && showMap && Boolean(selectedItem && selectedMarkerPosition);
   useEventView(discoverVisible && previewOpen && selectedItem?.kind === "event" && !selectedItem.value.isOwner
     ? selectedItem.value.id : undefined, "preview");
   const hideFloatingControls = Boolean(previewOpen || shownDrawer);
@@ -416,6 +424,7 @@ export default function DiscoverScreen() {
     setFocus({ panBy: { x: 0, y }, duration: 200, key: Date.now() });
   }, []);
   const clearSelectedMarker = useCallback(() => {
+    setSearchTarget(null);
     setSelectedMarkerId(null);
     setPreviewEventId(null);
     setSelectedMarkerPosition(null);
@@ -430,6 +439,7 @@ export default function DiscoverScreen() {
   }
   const selectMarker = useCallback((id: string, point: MapPoint) => {
     if (tourSession.isActive()) return;
+    setSearchTarget(null);
     setSelectedMarkerId(id);
     setPreviewEventId(null);
     setSelectedMarkerPosition(point);
@@ -486,6 +496,7 @@ export default function DiscoverScreen() {
   }, [chromeHidden, chromeOpacity, reduceMotion]);
 
   function choosePlace(place: GeocodePlace) {
+    clearSelectedMarker();
     setFocus({ longitude: place.longitude, latitude: place.latitude, key: Date.now() });
     if (!wide) setMode("map");
   }
@@ -500,7 +511,9 @@ export default function DiscoverScreen() {
     setSelectedMarkerPosition(null);
     setSelectedMarkerId(place.anchor.id);
     setPreviewEventId(id);
-    setFocus({ longitude: place.anchor.longitude, latitude: place.anchor.latitude, zoom: 18, key: Date.now() });
+    const target = { longitude: place.anchor.longitude, latitude: place.anchor.latitude };
+    setSearchTarget(target);
+    setFocus({ ...target, zoom: clusterMaxZoom, key: Date.now() });
   }
 
   const eventSearchProps = !tourActive && discoverKind !== "incidents" ? {
@@ -518,6 +531,7 @@ export default function DiscoverScreen() {
         setLocationDenied(true);
         return;
       }
+      clearSelectedMarker();
       setFocus({ ...location, key: Date.now() });
     } catch {
       setLocationDenied(true);
@@ -743,7 +757,7 @@ export default function DiscoverScreen() {
             {initialView ? null : <View style={styles.mapLoading}><ActivityIndicator /></View>}
             {tour?.previewOpen && pinPoint ? <TourMarkerPreview pin={pinPoint} mapSize={mapSize}
               topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top} bottomInset={locateControlBottom + insets.bottom} /> : null}
-            {!tour && selectedItem && selectedMarkerPosition ? <MapMarkerPreview key={selectedMarkerId} item={selectedItem} placeEvents={placePages} onPan={panPreview} onSelectEvent={setPreviewEventId} now={now} onExpired={() => void activeQuery.refetch()} position={selectedMarkerPosition} mapSize={mapSize} topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top + (showQuickTime && showSearchField ? 52 : 0)} bottomInset={8 + insets.bottom} onClose={clearSelectedMarker} onOpen={() => {
+            {previewOpen && selectedItem && selectedMarkerPosition ? <MapMarkerPreview key={selectedMarkerId} item={selectedItem} placeEvents={placePages} onPan={panPreview} onSelectEvent={setPreviewEventId} now={now} onExpired={() => void activeQuery.refetch()} position={selectedMarkerPosition} mapSize={mapSize} topInset={phone ? phoneHeaderHeight + 8 : 62 + insets.top + (showQuickTime && showSearchField ? 52 : 0)} bottomInset={8 + insets.bottom} onClose={clearSelectedMarker} onOpen={() => {
               clearSelectedMarker();
               if (selectedItem.kind === "incident") router.push({ pathname: "/incidents/[id]" as never, params: { id: selectedItem.value.id } });
               else {

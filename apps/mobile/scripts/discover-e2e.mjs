@@ -507,6 +507,7 @@ async function assertSamePlaceEvents(browser) {
     await single.waitFor();
     await page.locator('.maplibregl-marker[aria-label^="Elsewhere event"]').waitFor({ state: "hidden" });
     assert(await single.locator("[data-place-count]").count() === 0, "A single filtered event kept its place badge.");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     const titleSearch = page.getByRole("combobox", { name: "Search places or events" });
     await titleSearch.fill("SAME PLACE");
     await page.getByRole("button", { name: /^Same place early, Event$/ }).waitFor();
@@ -514,6 +515,8 @@ async function assertSamePlaceEvents(browser) {
       "Title search included an event excluded by the language filter.");
     await page.getByRole("button", { name: /^Same place early, Event$/ }).click();
     await previewTitle.getByText("Same place early", { exact: true }).waitFor();
+    const searchZoom = await page.evaluate(() => JSON.parse(localStorage.getItem("happengo.last-map-view") ?? "{}").zoom);
+    assert(searchZoom >= 17.99, "Opening the search result preview interrupted the map zoom.");
     assert(await dots.count() === 0, "A single filtered event kept its page dots.");
   } finally {
     await page.close();
