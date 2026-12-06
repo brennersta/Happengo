@@ -6,11 +6,7 @@ namespace Happengo.Api.Events.Imports;
 
 internal static class FientaCover
 {
-    private static readonly HttpClient Client = new(new SocketsHttpHandler
-    {
-        AllowAutoRedirect = false,
-        UseCookies = false,
-    });
+    internal const string ClientName = "FientaCover";
 
     internal static bool TryGetUrl(string? sourceUrl, string? coverUrl, out Uri? cover)
     {
@@ -41,9 +37,9 @@ internal static class FientaCover
         return false;
     }
 
-    internal static async Task<bool> SaveAsync(Guid eventId, Uri cover, IServiceScopeFactory scopes, ILogger logger, CancellationToken ct)
+    internal static async Task<bool> SaveAsync(Guid eventId, Uri cover, bool published, HttpClient client, IServiceScopeFactory scopes, ILogger logger, CancellationToken ct)
     {
-        var name = $"imported-covers/{eventId:D}.jpg";
+        var name = $"imported-covers/{eventId:D}/{Guid.NewGuid():N}.jpg";
         var uploaded = false;
         var attached = false;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -53,7 +49,7 @@ internal static class FientaCover
         var storage = scope.ServiceProvider.GetRequiredService<IEventPhotoStorage>();
         try
         {
-            using var response = await Client.GetAsync(cover, HttpCompletionOption.ResponseHeadersRead, token);
+            using var response = await client.GetAsync(cover, HttpCompletionOption.ResponseHeadersRead, token);
             if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > ImportedCoverStorage.MaxBytes) return false;
             await using var source = await response.Content.ReadAsStreamAsync(token);
             using var bytes = new MemoryStream();
@@ -68,7 +64,7 @@ internal static class FientaCover
             if (!uploaded) return false;
             var db = scope.ServiceProvider.GetRequiredService<HappengoDbContext>();
             attached = await db.Events.IgnoreQueryFilters()
-                .Where(row => row.Id == eventId && row.Imported && row.PublishState == "pending" && row.CoverBlobName == null)
+                .Where(row => row.Id == eventId && row.Imported && row.PublishState == (published ? "published" : "pending") && row.CoverBlobName == null)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(row => row.CoverBlobName, name), token) == 1;
             return attached;
         }

@@ -52,10 +52,17 @@ export default function EventImportsScreen() {
       if (!data) throw new Error("import");
       return data;
     },
-    onSuccess: async () => {
+    onSuccess: async (result) => {
       setInput("");
       setFileName(undefined);
-      await queryClient.invalidateQueries({ queryKey: queueKey });
+      const refreshed = [queryClient.invalidateQueries({ queryKey: queueKey })];
+      if (result.updated?.length) {
+        refreshed.push(queryClient.invalidateQueries({ queryKey: ["discover-events"] }));
+        for (const { id } of result.updated) {
+          if (id) refreshed.push(queryClient.invalidateQueries({ queryKey: ["event", id] }));
+        }
+      }
+      await Promise.all(refreshed);
     },
   });
   const review = useMutation({
@@ -136,9 +143,9 @@ export default function EventImportsScreen() {
           onPress={() => importFile.mutate()} />
         {importFile.data ? <View accessibilityLiveRegion="polite" style={styles.card}>
           <Text style={styles.heading}>{t("eventImport.result")}</Text>
-          {(["created", "skipped", "invalid"] as const).map((kind) => <View key={kind}>
-            <Text style={styles.meta}>{t(`eventImport.${kind}`)} · {importFile.data[kind].length}</Text>
-            {importFile.data[kind].map((item) => <Text style={styles.meta} key={item.index}>
+          {(["created", "updated", "skipped", "invalid"] as const).map((kind) => <View key={kind}>
+            <Text style={styles.meta}>{t(`eventImport.${kind}`)} · {(importFile.data[kind]?.length ?? 0)}</Text>
+            {importFile.data[kind]?.map((item) => <Text style={styles.meta} key={item.index}>
               {item.index + 1} · {item.reason ?? item.id}
             </Text>)}
           </View>)}

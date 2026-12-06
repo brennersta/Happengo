@@ -38,7 +38,7 @@ Replace the example date, coordinates and link with verified values. Use ISO 860
 
 For a Fienta listing, optionally include `coverPhotoUrl` with the image URL from the listing metadata or Fienta API. Use the Fienta image URL with an organisation file path, such as `https://fienta.com/cf/img/?width=1070&format=jpeg&gcs=true&file=/org/1234/cover.jpg`. Include only artwork the organiser or source permits Happengo to reuse.
 
-Happengo copies supported images up to 5 MB into its own storage. The cover appears in the review queue, then on the event after publication. If the image cannot be downloaded or decoded, the row is still created and its import result reports that the cover was omitted. Existing published imports keep their duplicate protection.
+Happengo copies supported images up to 5 MB into its own storage. The cover appears in the review queue, then on the event after publication. If the image cannot be downloaded or decoded, the row is still created and its import result reports that the cover was omitted. Re-importing the exact Fienta source URL in the app adds a cover to an existing event if its cover is empty. The result lists it under **Covers added**, and all other event fields are preserved. Service imports can add missing covers to pending events. Already published events require a signed-in import administrator.
 
 ## Attribution checklist
 

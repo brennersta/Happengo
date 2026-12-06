@@ -6,6 +6,9 @@ using Happengo.Api.Identity.Profile;
 using Happengo.Api.Tests.Support;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using SkiaSharp;
 using NodaTime;
 
 namespace Happengo.Api.Tests.Events;
@@ -388,6 +391,58 @@ public sealed class EventImportTests(ApiFactory factory) : IntegrationTest
             Assert.Equal("published", stored.PublishState);
             Assert.NotNull(stored.OwnerId);
         });
+    }
+
+    [Fact]
+    public async Task Reimport_fills_only_the_missing_cover_of_an_exact_published_listing()
+    {
+        await factory.ResetAsync();
+        const string listing = "https://fienta.com/concert";
+        const string coverUrl = "https://fienta.com/cf/img/?file=/org/825/cover.jpg";
+        using var root = AdminHost();
+        using var host = root.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddHttpClient(FientaCover.ClientName)
+                .ConfigurePrimaryHttpMessageHandler(() => new CoverResponseHandler())));
+        using var client = host.CreateClient();
+        var original = Valid(listing);
+        var created = Assert.Single((await Import(client, new[] { original })).Created);
+        var id = created.Id!.Value;
+        using var published = await client.SendAsync(ApiJson.Post($"/v1/admin/imports/{id}/publish", new { }, "importer"));
+        Assert.Equal(HttpStatusCode.NoContent, published.StatusCode);
+
+        var mismatch = await Import(client, new[] { original with { SourceUrl = listing + "-other", CoverPhotoUrl = coverUrl } });
+        Assert.Empty(mismatch.Updated);
+        Assert.Single(mismatch.Skipped);
+
+        // A cover-only reimport can also address listings that are already over.
+        factory.Clock.Set(Instant.FromDateTimeOffset(original.EndAt!.Value) + Duration.FromMinutes(1));
+        var update = new { sourceUrl = listing, coverPhotoUrl = coverUrl, title = "Changed title" };
+        var report = await Import(client, new[] { update, update });
+        Assert.Empty(report.Created);
+        Assert.Equal(id, Assert.Single(report.Updated).Id);
+        Assert.Single(report.Skipped);
+        var retry = await Import(client, new[] { update });
+        Assert.Empty(retry.Updated);
+        Assert.Single(retry.Skipped);
+        await factory.WithDb(async db =>
+        {
+            var stored = await db.Events.SingleAsync(item => item.Id == id);
+            Assert.Equal(original.Title, stored.Title);
+            Assert.Equal(original.Description, stored.Description);
+            Assert.StartsWith($"imported-covers/{id:D}/", stored.CoverBlobName);
+        });
+    }
+
+    private sealed class CoverResponseHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Assert.Equal("fienta.com", request.RequestUri!.Host);
+            using var bitmap = new SKBitmap(8, 8);
+            bitmap.Erase(SKColors.Coral);
+            using var data = bitmap.Encode(SKEncodedImageFormat.Jpeg, 90);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(data.ToArray()) });
+        }
     }
 
     private Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> AdminHost() =>
