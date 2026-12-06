@@ -2,7 +2,7 @@ import { demoHostProfile, getDemoProfile } from "./profile";
 import { demoRole, demoPhotoNow, demoSuspended } from "./demoRole";
 import type { components } from "@happengo/api-client";
 import { hasEnded, isHappeningNow } from "../events/liveState";
-import { discoverDateWindow } from "../events/discoverFilters";
+import { discoverDateWindow, isCalendarDate, type WhenFilter } from "../events/discoverFilters";
 
 export { hasEnded, isHappeningNow };
 
@@ -560,13 +560,13 @@ export type DemoListFilters = {
   tags?: readonly string[];
   languages?: readonly string[];
   happeningNow?: boolean;
-  when?: "now" | "today" | "weekend" | "next7days";
+  when?: WhenFilter;
   timeZoneId?: string;
   sort?: "time" | "popular";
 };
 
 export function isValidListDateFilter(when: string, timeZoneId: string): boolean {
-  if (!["now", "today", "weekend", "next7days"].includes(when)) return false;
+  if (!["now", "today", "weekend", "next7days"].includes(when) && !isCalendarDate(when)) return false;
   try {
     new Intl.DateTimeFormat("en", { timeZone: timeZoneId });
     return true;

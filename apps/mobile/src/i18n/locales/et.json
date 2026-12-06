@@ -305,6 +305,8 @@
     "when": "Millal",
     "whenNow": "Igal ajal",
     "whenToday": "Täna",
+    "whenCustom": "Valitud kuupäev",
+    "whenDate": "Vali kuupäev",
     "whenWeekend": "Sel nädalavahetusel",
     "whenWeek": "Nädal",
     "whenNext7days": "Järgmised 7 päeva",
@@ -636,6 +638,7 @@
     "createPlus": "Kas tahad mõnda plaani jagada? Ürituse loomiseks puuduta nuppu +. Korralda näiteks jalgpallimäng, grilliõhtu või kohtumine sõpradega!"
   },
   "coverPhoto": {
+    "upload": "Laadi kaanefoto üles",
     "label": "Kaanefoto (valikuline)",
     "choose": "Vali foto",
     "replace": "Asenda foto",

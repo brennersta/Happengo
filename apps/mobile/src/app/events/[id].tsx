@@ -385,8 +385,9 @@ export default function EventDetailScreen() {
             ) : null}
             {!event.isOwner && !event.cancelledAt && !hasEnded(event.endAt, new Date()) ? ((signedIn || isDemo) ? (
               <View style={styles.attendance}>
-                <Text accessibilityRole="header" style={styles.sectionTitle}>{t("eventDetail.participation")}</Text>
                 {attendanceQuery.isLoading ? <ActivityIndicator /> : null}
+                {attendanceQuery.isError ? <GradientButton variant="tonal" label={t("discover.retry")}
+                  disabled={attendanceQuery.isFetching} onPress={() => void attendanceQuery.refetch()} /> : null}
                 {attendanceQuery.isError || attendanceMutation.isError || interestMutation.isError ? <Text accessibilityRole="alert" style={styles.error}>{t(problemMessageKey(attendanceMutation.error?.message ?? interestMutation.error?.message, "eventDetail.actionError"))}</Text> : null}
                 <View style={styles.participationActions}>
                   {attendanceQuery.data?.status === "attending" ? (
@@ -401,12 +402,12 @@ export default function EventDetailScreen() {
                   ) : attendanceQuery.data?.status === "rejected" || attendanceQuery.data?.status === "cancelled" ? (
                     <Text style={styles.meta}>{t(`eventDetail.attendance.${attendanceQuery.data.status}`)}</Text>
                   ) : (
-                    <GradientButton label={t(event.approvalMode === "open" ? "eventDetail.join" : "eventDetail.requestToJoin")} onPress={() => attendanceMutation.mutate({ type: "join" })} disabled={attendanceMutation.isPending || interestMutation.isPending || Boolean(suspension)} />
+                    <GradientButton label={t(event.approvalMode === "open" ? "eventDetail.join" : "eventDetail.requestToJoin")} onPress={() => attendanceMutation.mutate({ type: "join" })} disabled={!attendanceQuery.isSuccess || attendanceMutation.isPending || interestMutation.isPending || Boolean(suspension)} />
                   )}
                   {!event.isOwner && !hasEnded(event.endAt, new Date()) && attendanceQuery.isSuccess
                     && attendanceQuery.data.status !== "attending" ? (
                     <Pressable accessibilityRole="button" accessibilityLabel={t(event.isInterested ? "eventDetail.unmarkInterest" : "eventDetail.markInterest")}
-                      accessibilityState={{ selected: event.isInterested }} style={styles.interestAction}
+                      accessibilityState={{ selected: event.isInterested }} style={[styles.interestAction, event.isInterested && styles.interestSelected]}
                       disabled={interestMutation.isPending || attendanceMutation.isPending || Boolean(suspension && !event.isInterested)}
                       onPress={() => interestMutation.mutate(!event.isInterested)}>
                       <Text style={styles.link}>{t(event.isInterested ? "eventDetail.unmarkInterest" : "eventDetail.markInterest")}</Text>
@@ -580,9 +581,10 @@ function createStyles(theme: Palette) {
     friendsGoingText: { color: theme.primaryText, fontSize: 14, fontWeight: "700" },
     meta: { color: theme.muted, fontSize: 14 },
     link: { color: theme.primaryText, fontWeight: "700" },
-    attendance: { gap: 10, borderRadius: 12, backgroundColor: theme.surfaceMuted, padding: 12 },
+    attendance: { gap: 8 },
     participationActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 },
-    interestAction: { minHeight: 44, justifyContent: "center" },
+    interestAction: { minHeight: 44, justifyContent: "center", borderWidth: 1, borderColor: theme.line, borderRadius: 12, paddingHorizontal: 12 },
+    interestSelected: { backgroundColor: theme.primarySubtle, borderColor: theme.primary },
     attending: { backgroundColor: theme.successSubtle, borderRadius: 12, minHeight: 48, alignItems: "center", justifyContent: "center" },
     attendingText: { color: theme.live, fontWeight: "800", fontSize: 16 },
     requests: { gap: 10, marginTop: 8 },

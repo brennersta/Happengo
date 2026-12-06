@@ -178,6 +178,23 @@ public sealed class EventReadTests(ApiFactory factory) : IntegrationTest
     }
 
     [Fact]
+    public async Task Custom_date_returns_events_overlapping_the_selected_local_day()
+    {
+        await factory.ResetAsync();
+        var zone = DateTimeZoneProviders.Tzdb["Europe/Tallinn"];
+        var start = new LocalDate(2026, 11, 20).AtStartOfDayInZone(zone).ToInstant();
+        var stop = start + Duration.FromDays(1);
+        var overlap = await SeedAsync("custom-overlap", start: start - Duration.FromHours(1), end: start + Duration.FromHours(1));
+        await SeedAsync("custom-ends-at-start", start: start - Duration.FromHours(2), end: start);
+        await SeedAsync("custom-starts-at-end", start: stop, end: stop + Duration.FromHours(1));
+        var page = await GetMapForWhenAsync("2026-11-20");
+        Assert.Equal(overlap, Assert.Single(page.Items).Id);
+        using var client = factory.CreateClient();
+        using var invalid = await client.SendAsync(ApiJson.Get($"/v1/events?bbox={TestData.Bbox}&when=2026-02-29"));
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+    }
+
+    [Fact]
     public async Task Weekend_window_is_the_current_local_weekend_on_sunday()
     {
         await factory.ResetAsync();

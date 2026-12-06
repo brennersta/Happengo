@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
+using NodaTime.Text;
 
 namespace Happengo.Api.Events.GetEventsInBounds;
 
@@ -53,7 +54,7 @@ internal static class GetEventsInBounds
                 + "tags keeps events that have any of the named tags. "
                 + "languages keeps events with any of the selected languages. "
                 + "happeningNow keeps only events with start_at <= now < end_at. "
-                + "when is now (default), today, weekend, or next7days. "
+                + "when is now (default), today, weekend, next7days, or a date in YYYY-MM-DD format. "
                 + "timeZoneId is an IANA time zone used for local date boundaries (default Europe/Tallinn). "
                 + "sort is time (default) or popular.")
             .Produces<EventMapResponse>()
@@ -171,8 +172,16 @@ internal static class GetEventsInBounds
                 window = (now, localNow.PlusDays(7).InZoneLeniently(zone).ToInstant());
                 break;
             default:
-                detail = "when must be one of: now, today, weekend, next7days.";
-                return false;
+                var parsed = LocalDatePattern.Iso.Parse(when!);
+                if (!parsed.Success || parsed.Value.Year < 1 || parsed.Value == new LocalDate(9999, 12, 31))
+                {
+                    detail = "when must be now, today, weekend, next7days, or a date in YYYY-MM-DD format.";
+                    return false;
+                }
+                var selectedDay = parsed.Value;
+                window = (selectedDay.AtMidnight().InZoneLeniently(zone).ToInstant(),
+                    selectedDay.PlusDays(1).AtMidnight().InZoneLeniently(zone).ToInstant());
+                break;
         }
 
         detail = "";

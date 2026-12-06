@@ -305,6 +305,8 @@
     "when": "Quando",
     "whenNow": "Qualquer hora",
     "whenToday": "Hoje",
+    "whenCustom": "Data personalizada",
+    "whenDate": "Escolher data",
     "whenWeekend": "Neste fim de semana",
     "whenWeek": "Semana",
     "whenNext7days": "Próximos 7 dias",
@@ -636,6 +638,7 @@
     "createPlus": "Tem um programa para compartilhar? Toque em + para começar a criar um evento. Pode ser uma partida de futebol, um churrasco ou um encontro com a galera!"
   },
   "coverPhoto": {
+    "upload": "Enviar foto de capa",
     "label": "Foto de capa (opcional)",
     "choose": "Escolher foto",
     "replace": "Trocar foto",

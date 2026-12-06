@@ -305,6 +305,8 @@
     "when": "When",
     "whenNow": "Anytime",
     "whenToday": "Today",
+    "whenCustom": "Custom date",
+    "whenDate": "Choose date",
     "whenWeekend": "This weekend",
     "whenWeek": "Week",
     "whenNext7days": "Next 7 days",
@@ -636,6 +638,7 @@
     "createPlus": "Got plans to share? Tap + to start creating an event. It could be a soccer game, a barbecue, or a get-together with friends!"
   },
   "coverPhoto": {
+    "upload": "Upload cover photo",
     "label": "Cover photo (optional)",
     "choose": "Choose a photo",
     "replace": "Replace photo",
