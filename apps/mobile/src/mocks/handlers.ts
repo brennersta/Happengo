@@ -3,7 +3,7 @@ import { demoPendingRequests, demoVerificationResponse } from "./verificationReq
 import { fileDemoReport } from "./demoReports";
 import { demoRole, demoWriteProblem } from "./demoRole";
 import { demoAdminStats } from "./adminStats";
-import { addDemoPhoto, changeDemoSettings, removeDemoPhoto } from "./contract";
+import { addDemoPhoto, changeDemoSettings, removeDemoPhoto, setDemoCover } from "./contract";
 import { demoModerationAction, demoModerationQueue, demoModerationSummary, demoSuspendedUsers } from "./moderation";
 import { http, HttpResponse } from "msw";
 import { changeDemoVerification, getDemoProfile, saveDemoProfileInfo, setDemoAvatar, updateDemoAttendanceSharing, updateDemoDisplayName, type DemoProfileInfo } from "./profile";
@@ -212,8 +212,13 @@ export const handlers = [
   http.get("/v1/moderation/suspended-users", () => HttpResponse.json(demoSuspendedUsers())),
   http.post("/v1/events/:id/photos", async ({ params, request }) => {
     const file = (await request.formData() as unknown as { get(name: string): unknown }).get("file");
-    const result = addDemoPhoto(String(params.id), file instanceof Blob ? file : null, new URL(request.url).searchParams.get("shareToken") ?? undefined);
+    const query = new URL(request.url).searchParams;
+    const result = addDemoPhoto(String(params.id), file instanceof Blob ? file : null, query.get("shareToken") ?? undefined, query.get("asCover") === "true");
     return HttpResponse.json(result.data ?? { code: result.code }, { status: result.status });
+  }),
+  http.put("/v1/events/:id/photos/:photoId/cover", ({ params }) => {
+    const event = setDemoCover(String(params.id), String(params.photoId));
+    return event ? HttpResponse.json(event) : HttpResponse.json({}, { status: 404 });
   }),
   http.delete("/v1/events/:id/photos/:photoId", ({ params }) => {
     const event = removeDemoPhoto(String(params.id), String(params.photoId));

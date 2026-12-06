@@ -58,8 +58,6 @@ internal static class InterestRoutes
             return Problems.NotFoundEvent();
         }
 
-        if (item.OwnerId is null) return Problems.EventConflict("Imported events are for display only.");
-
         if (item.EndAt <= now || item.CancelledAt is not null)
         {
             return Problems.EventConflict("Interest cannot be changed for an ended or cancelled event.");

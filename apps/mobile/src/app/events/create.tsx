@@ -157,6 +157,8 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
   const uploads = useEventPhotoUploads(undefined, eventId ?? null);
   const suspension = useSuspension();
   const [settings, setSettings] = useState({ photosEnabled: event?.photosEnabled ?? true, commentsEnabled: event?.commentsEnabled ?? true });
+  const [chosenCover, setChosenCover] = useState<string | number>();
+  const [languagesOpen, setLanguagesOpen] = useState(false);
   const [removedPhotos, setRemovedPhotos] = useState<Set<string>>(new Set());
   const [apiError, setApiError] = useState<string>();
   const isDemo = mocksEnabled();
@@ -299,7 +301,11 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
         };
         // At capacity, free only the slots needed for staged replacements first.
         await removePhotos(toRemove.slice(0, replacements));
-        photoFailures += await uploads.upload(data.id);
+        photoFailures += await uploads.upload(data.id, undefined, typeof chosenCover === "number" ? chosenCover : undefined);
+        if (typeof chosenCover === "string" && !removedPhotos.has(chosenCover)) {
+          try { await uploads.setCover(data.id, chosenCover); }
+          catch { photoFailures++; }
+        }
         // Let the navigation guard observe that the batch finished before replacing the form.
         if (uploads.photos.length) await new Promise<void>((complete) => requestAnimationFrame(() => complete()));
         await removePhotos(toRemove.slice(replacements));
@@ -351,15 +357,16 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
         {isDemo ? <Text style={styles.demoNotice}>{t("createEvent.demoNotice")}</Text> : null}
         <View style={[styles.columns, wide && styles.columnsWide]}>
           <View testID="event-create-fields" style={[styles.card, wide && styles.cardSide]}>
-            <Field label={t("createEvent.titleLabel")} value={title} onChangeText={setTitle} maxLength={200}
+            <Text style={styles.label}>{t("createEvent.requiredNote")}</Text>
+            <Field required label={t("createEvent.titleLabel")} value={title} onChangeText={setTitle} maxLength={200}
               placeholder={t("createEvent.titleExample", { example: t(`createEvent.titleExamples.${titleExample}`) })}
               onFocus={() => setTitleFocused(true)} onBlur={() => setTitleFocused(false)} />
             <SuspendedBanner suspension={suspension} />
-            {wide ? <Text style={styles.label}>{t("createEvent.tags")}</Text> : (
+            {wide ? <Text style={styles.label}>{t("createEvent.tags")} <Text style={styles.error}>*</Text></Text> : (
               <Pressable testID="event-create-tags" accessibilityRole="button"
                 accessibilityLabel={t("createEvent.tags")} accessibilityState={{ expanded: tagsOpen }} aria-expanded={tagsOpen}
                 onPress={() => setTagsOpen((open) => !open)} style={styles.disclosure}>
-                <Text style={[styles.label, styles.disclosureCopy]}>{t("createEvent.tags")}</Text>
+                <Text style={[styles.label, styles.disclosureCopy]}>{t("createEvent.tags")} <Text style={styles.error}>*</Text></Text>
                 <Ionicons name={tagsOpen ? "chevron-up" : "chevron-down"} size={20} color={theme.ink} />
               </Pressable>
             )}
@@ -378,9 +385,13 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
               })}
             </View> : null}
             {validationError === "tags" ? <Text accessibilityRole="alert" style={styles.error}>{t("createEvent.errors.tags")}</Text> : null}
-            <Text style={styles.label}>{t("eventLanguage.label")}</Text>
-            <EventLanguageChoices value={languages} onChange={setLanguages} />
-            <EventTimingChoices
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: languagesOpen }}
+              onPress={() => setLanguagesOpen((open) => !open)} style={styles.disclosure}>
+              <Text style={[styles.label, styles.disclosureCopy]}>{t("eventLanguage.label")}{languages.length ? ` · ${languages.map((language) => t(`profile.languages.${language}`)).join(", ")}` : ""}</Text>
+              <Ionicons name={languagesOpen ? "chevron-up" : "chevron-down"} size={20} color={theme.ink} />
+            </Pressable>
+            {languagesOpen ? <EventLanguageChoices value={languages} onChange={setLanguages} /> : null}
+            <EventTimingChoices required
               choice={whenDraft.choice}
               duration={whenDraft.duration}
               onChoice={(choice) => setWhenDraft((current) => choice === "now" ? selectStartNow(current) : selectScheduleLater(freshStartNow(current)))}
@@ -393,7 +404,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
           </View>
           <View testID="event-create-location" style={[styles.card, wide && styles.cardSide]}>
             <GradientHeader>
-              <Text style={styles.locationTitle}>{t("createEvent.locationTitle")}</Text>
+              <Text style={styles.locationTitle}>{t("createEvent.locationTitle")} <Text style={styles.error}>*</Text></Text>
               <Text style={styles.locationHelp}>{t("createEvent.locationTap")}</Text>
             </GradientHeader>
             <View style={styles.locationBody}>
@@ -458,7 +469,8 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
                 }
                 setSettings(next);
               }} confirm={editing} disabled={submitting || uploads.picking || Boolean(suspension)} />
-              {settings.photosEnabled ? <EventPhotoPicker remote={event?.photos ?? []} removed={removedPhotos}
+              {settings.photosEnabled ? <EventPhotoPicker occupied={event?.photos?.filter((photo) => photo.uploadedByUserId !== event.hostUserId).length ?? 0} remote={event?.photos?.filter((photo) => photo.uploadedByUserId === event.hostUserId) ?? []} removed={removedPhotos}
+                cover={chosenCover ?? event?.photos?.find((photo) => photo.thumbUrl === event.coverPhotoUrl)?.id} onCover={setChosenCover}
                 onRemove={(id) => setRemovedPhotos((ids) => new Set([...ids, id]))}
                 uploads={uploads} disabled={submitting || Boolean(suspension)} /> : null}
             </> : null}
@@ -528,14 +540,15 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
   );
 }
 
-function Field(props: { label: string; value: string; onChangeText: (value: string) => void; multiline?: boolean; maxLength?: number; url?: boolean; placeholder?: string; onFocus?: () => void; onBlur?: () => void }) {
+function Field(props: { required?: boolean; label: string; value: string; onChangeText: (value: string) => void; multiline?: boolean; maxLength?: number; url?: boolean; placeholder?: string; onFocus?: () => void; onBlur?: () => void }) {
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>{props.label}</Text>
+      <Text style={styles.label}>{props.label}{props.required ? <Text style={styles.error}> *</Text> : null}</Text>
       <TextInput
         accessibilityLabel={props.label}
+        {...(Platform.OS === "web" && props.required ? { "aria-required": true } : {})}
         value={props.value}
         onChangeText={props.onChangeText}
         multiline={props.multiline}

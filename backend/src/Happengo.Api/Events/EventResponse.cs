@@ -210,7 +210,7 @@ internal static class EventMapping
                 counts.GetValueOrDefault(e.Id),
                 viewerId == e.OwnerId ? labels.GetValueOrDefault(e.Id) ?? [] : null,
                 viewerId is null ? null : friendsGoing.GetValueOrDefault(e.Id) ?? new FriendsGoingResponse(0, []),
-                gallery?.Photos.FirstOrDefault()?.ThumbUrl,
+                gallery?.Photos.FirstOrDefault(photo => photo.UploadedByUserId == e.OwnerId)?.ThumbUrl,
                 interestedCounts.GetValueOrDefault(e.Id),
                 marked.Contains(e.Id),
                 gallery,

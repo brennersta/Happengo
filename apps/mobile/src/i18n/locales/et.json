@@ -412,6 +412,7 @@
     "Education": "Haridus"
   },
   "createEvent": {
+    "requiredNote": "* Kohustuslik",
     "advancedOptions": "Lisavalikud",
     "title": "Loo üritus",
     "heading": "Loo uus üritus",
@@ -504,6 +505,14 @@
     }
   },
   "eventDetail": {
+    "planningCount": "{count, plural, one {# inimene plaanib minna} other {# inimest plaanib minna}}",
+    "participation": "Osalemine",
+    "cancelPlan": "Eemalda plaan",
+    "planToGo": "Plaanin minna",
+    "planningToGo": "Plaanid minna",
+    "externalParticipation": "Piletite või registreerimise jaoks ava allika link.",
+    "signInParticipation": "Huvi või osalemisplaani märkimiseks logi sisse.",
+    "detailsHeading": "Sündmuse üksikasjad",
     "previousAtPlace": "Eelmine sündmus",
     "nextAtPlace": "Järgmine sündmus",
     "placePosition": "Sündmus {position}/{total} selles kohas",
@@ -670,6 +679,10 @@
     "hiddenFromOthers": "Kommentaarid on teiste eest peidetud."
   },
   "photos": {
+    "setCover": "Määra kaanefotoks",
+    "organizerPhotos": "Korraldaja fotod",
+    "organizerPhoto": "Korraldaja foto",
+    "attendeePhoto": "Osaleja foto",
     "title": "Pildid",
     "number": "{current}/{total}",
     "alt": "{title}, pilt {current}/{total}",

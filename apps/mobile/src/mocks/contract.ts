@@ -443,13 +443,13 @@ export function changeDemoSettings(id: string, value: { photosEnabled: boolean; 
   return publish(event, new Date());
 }
 
-export function addDemoPhoto(id: string, file: Blob | null, shareToken?: string) {
+export function addDemoPhoto(id: string, file: Blob | null, shareToken?: string, asCover = false) {
   const event = storedEvent(id);
   const now = new Date();
   const fail = (status: number, code: string) => ({ status, code, data: null } as const);
   if (demoRole() === "signed-out") return fail(401, "unauthorized");
   if (!event || !(getEvent(id) || (shareToken && getSharedDemoEvent(shareToken)?.id === id))) return fail(404, "not_found");
-  if (!participates(event)) return fail(403, "not_participant");
+  if (!participates(event) || (asCover && !viewerOwns(event))) return fail(403, "not_participant");
   if (demoSuspended()) return fail(403, "account_suspended");
   if (!event.photosEnabled) return fail(409, "photos_disabled");
   if (event.cancelledAt) return fail(409, "event_cancelled");
@@ -463,7 +463,17 @@ export function addDemoPhoto(id: string, file: Blob | null, shareToken?: string)
     uploadedByDisplayName: demoRole() === "attending" ? "Demo Attendee" : "Demo User",
     uploadedAt: now.toISOString(), canDelete: true,
   }];
+  if (asCover) event.coverPhotoUrl = url;
   return { status: 201, code: null, data: publish(event, now) };
+}
+
+export function setDemoCover(id: string, photoId: string) {
+  const event = storedEvent(id);
+  const photo = event?.photos.find((item) => item.id === photoId && item.uploadedByUserId === (event.hostUserId ?? "demo-user")
+    && item.moderationState === "none");
+  if (!event || !photo || !viewerOwns(event) || !event.photosEnabled || event.cancelledAt || demoSuspended()) return null;
+  event.coverPhotoUrl = photo.thumbUrl;
+  return publish(event, new Date());
 }
 
 export function removeDemoPhoto(id: string, photoId: string) {
@@ -513,6 +523,10 @@ function publish(event: EventResponse, now: Date, firstOnly = false): EventRespo
   const photos = event.photosEnabled || isOwner ? event.photos
     .filter((photo) => isOwner || photo.uploadedByUserId === user || photo.moderationState === "none")
     .map((photo) => ({ ...photo, canDelete: isOwner || photo.uploadedByUserId === user })) : [];
+  const hostId = event.hostUserId ?? (event.isOwner ? "demo-user" : "demo-host");
+  const cover = photos.find((photo) => photo.uploadedByUserId === hostId && photo.thumbUrl === event.coverPhotoUrl)
+    ?? photos.find((photo) => photo.uploadedByUserId === hostId);
+  const arrangedPhotos = cover ? [cover, ...photos.filter((photo) => photo.id !== cover.id)] : photos;
   const closesAt = event.cancelledAt ? null : new Date(Date.parse(event.endAt) + 24 * 3_600_000).toISOString();
   return {
     ...rest,
@@ -527,9 +541,9 @@ function publish(event: EventResponse, now: Date, firstOnly = false): EventRespo
     hostAvatarUrl: firstOnly ? null : event.isOwner ? getDemoProfile().avatarUrl : demoHostProfile.avatarUrl,
     happeningNow: isHappeningNow(event.startAt, event.endAt, now),
     invitedFriendTags: isOwner ? invitedFriendTags ?? [] : null,
-    photos: firstOnly ? photos.slice(0, 1) : photos,
+    photos: firstOnly ? (cover ? [cover] : []) : arrangedPhotos,
     photoCount: photos.length,
-    coverPhotoUrl: photos[0]?.thumbUrl ?? null,
+    coverPhotoUrl: cover?.thumbUrl ?? null,
     canUploadPhotos: participates(event) && event.photosEnabled && closesAt !== null
       && demoPhotoNow(now).getTime() <= Date.parse(closesAt) && event.photos.length < 10 && !demoSuspended(),
     photoUploadsClosesAt: closesAt,
@@ -592,7 +606,7 @@ export function listEvents(bbox: string | null, now = new Date(), filters: DemoL
       keys.add(row.viewer);
       viewers.set(row.eventId, keys);
     }
-    const score = (item: EventResponse) => item.attendingCount + (viewers.get(item.id)?.size ?? 0);
+    const score = (item: EventResponse) => item.attendingCount * (item.imported ? 2 : 3) + item.interestedCount * 2 + (viewers.get(item.id)?.size ?? 0);
     items.sort((a, b) => score(b) - score(a) || Date.parse(a.startAt) - Date.parse(b.startAt) || a.id.localeCompare(b.id));
   }
   return { items: items.slice(0, mapResultLimit), limit: mapResultLimit, truncated: items.length > mapResultLimit };

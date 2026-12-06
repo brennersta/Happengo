@@ -9,7 +9,7 @@ namespace Happengo.Api.Events;
 
 /// <summary>Public contracts used by other features to inspect events and attendance rules.</summary>
 public sealed record EventAttendanceContext(
-    Guid OwnerId,
+    Guid? OwnerId,
     EventVisibility Visibility,
     ApprovalMode ApprovalMode,
     Instant EndAt,
@@ -153,9 +153,9 @@ public static class EventAccess
         var compareHash = tokenHash is not null;
         var hash = tokenHash ?? [];
         return db.Events.AsNoTracking().WithVisibleModeration(db, new Viewer(userId), now)
-            .Where(e => e.Id == eventId && e.OwnerId != null)
+            .Where(e => e.Id == eventId)
             .Select(e => new EventAttendanceContext(
-                e.OwnerId!.Value,
+                e.OwnerId,
                 e.Visibility,
                 e.ApprovalMode,
                 e.EndAt,

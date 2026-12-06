@@ -958,6 +958,8 @@ function FilterDrawer({
   const { t } = useTranslation();
   const theme = useTheme();
   const styles = useThemedStyles(createStyles);
+  const [tagsOpen, setTagsOpen] = useState(true);
+  const [languagesOpen, setLanguagesOpen] = useState(draft.languages.length > 0);
   const sheet = presentation === "sheet";
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -1016,8 +1018,12 @@ function FilterDrawer({
               />;
             })}
           </View>
-          <Text style={styles.section}>{t("discover.filterByTags")}</Text>
-          <View style={styles.chips}>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: tagsOpen }}
+            onPress={() => setTagsOpen(!tagsOpen)} style={styles.filterDisclosure}>
+            <Text style={styles.section}>{t("discover.filterByTags")}{draft.tags.length ? ` · ${draft.tags.length}` : ""}</Text>
+            <Ionicons name={tagsOpen ? "chevron-up" : "chevron-down"} size={18} color={theme.ink} />
+          </Pressable>
+          {tagsOpen ? <View style={styles.chips}>
             {EVENT_TAGS.map((tag) => {
               const selected = draft.tags.includes(tag);
               const count = events.filter((event) => event.tags.includes(tag)).length;
@@ -1034,10 +1040,14 @@ function FilterDrawer({
                 />
               );
             })}
-          </View>
-          <Text style={styles.section}>{t("eventLanguage.filter")}</Text>
-          <EventLanguageChoices value={draft.languages} onChange={(languages) => onChange({ ...draft, languages })}
-            countForLanguage={(language) => events.filter((event) => event.languages?.includes(language)).length} />
+          </View> : null}
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: languagesOpen }}
+            onPress={() => setLanguagesOpen(!languagesOpen)} style={styles.filterDisclosure}>
+            <Text style={styles.section}>{t("eventLanguage.filter")}{draft.languages.length ? ` · ${draft.languages.length}` : ""}</Text>
+            <Ionicons name={languagesOpen ? "chevron-up" : "chevron-down"} size={18} color={theme.ink} />
+          </Pressable>
+          {languagesOpen ? <EventLanguageChoices value={draft.languages} onChange={(languages) => onChange({ ...draft, languages })}
+            countForLanguage={(language) => events.filter((event) => event.languages?.includes(language)).length} /> : null}
         </ScrollView>
         <View style={styles.drawerFooter}>
           <View collapsable={false} testID="tour-apply">
@@ -1130,6 +1140,7 @@ function createStyles(theme: Palette) {
   closeButton: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
   drawerScroll: { flexShrink: 1, minHeight: 0 },
   drawerFooter: { flexShrink: 0, gap: 8, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.line, backgroundColor: theme.surface, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 12 },
+  filterDisclosure: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 44, borderTopWidth: 1, borderTopColor: theme.line },
   drawerBody: { padding: 16, gap: 14, paddingBottom: 16 },
   section: { color: theme.ink, fontSize: 16, fontWeight: "700" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

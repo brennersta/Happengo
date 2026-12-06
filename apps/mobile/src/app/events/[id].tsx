@@ -126,7 +126,7 @@ export default function EventDetailScreen() {
   const suspension = useSuspension();
   const attendanceQuery = useQuery({
     queryKey: ["event-attendance", id, shareToken],
-    enabled: Boolean(event && !event.imported && !event.isOwner && (signedIn || isDemo)),
+    enabled: Boolean(event && !event.isOwner && (signedIn || isDemo)),
     queryFn: async () => {
       const { data, error, response } = await fetchClient.GET("/v1/events/{eventId}/attendance/me", {
         params: { path: { eventId: id }, query: { shareToken } },
@@ -197,7 +197,7 @@ export default function EventDetailScreen() {
       return data;
     },
     onSuccess: async (result, action) => {
-      if (action.type === "join" && result.status === "attending") showToast(t("eventDetail.attendanceConfirmed"));
+      if (action.type === "join" && result.status === "attending") showToast(t(event?.imported ? "eventDetail.planningToGo" : "eventDetail.attendanceConfirmed"));
       if (action.type === "cancel") showToast(t("eventDetail.attendanceCancelled"));
       await Promise.all([
         refreshParticipation(),
@@ -383,10 +383,48 @@ export default function EventDetailScreen() {
                 <Text style={styles.cancelEventText}>{t("eventDetail.cancelEvent")}</Text>
               </Pressable>
             ) : null}
+            {!event.isOwner && !event.cancelledAt && !hasEnded(event.endAt, new Date()) ? ((signedIn || isDemo) ? (
+              <View style={styles.attendance}>
+                <Text accessibilityRole="header" style={styles.sectionTitle}>{t("eventDetail.participation")}</Text>
+                {event.imported ? <Text style={styles.meta}>{t("eventDetail.externalParticipation")}</Text> : null}
+                {attendanceQuery.isLoading ? <ActivityIndicator /> : null}
+                {attendanceQuery.isError || attendanceMutation.isError || interestMutation.isError ? <Text accessibilityRole="alert" style={styles.error}>{t(problemMessageKey(attendanceMutation.error?.message ?? interestMutation.error?.message, "eventDetail.actionError"))}</Text> : null}
+                <View style={styles.participationActions}>
+                  {attendanceQuery.data?.status === "attending" ? (
+                    <>
+                      <View style={styles.attending}><Text style={styles.attendingText}>{t(event.imported ? "eventDetail.planningToGo" : "eventDetail.attendingCheck")}</Text></View>
+                      <Pressable accessibilityRole="button" disabled={attendanceMutation.isPending} onPress={() => attendanceMutation.mutate({ type: "cancel" })}>
+                        <Text style={styles.link}>{t(event.imported ? "eventDetail.cancelPlan" : "eventDetail.cancelAttendance")}</Text>
+                      </Pressable>
+                    </>
+                  ) : attendanceQuery.data?.status === "requested" ? (
+                    <Text style={styles.meta}>{t("eventDetail.requested")}</Text>
+                  ) : attendanceQuery.data?.status === "rejected" || (!event.imported && attendanceQuery.data?.status === "cancelled") ? (
+                    <Text style={styles.meta}>{t(`eventDetail.attendance.${attendanceQuery.data.status}`)}</Text>
+                  ) : (
+                    <GradientButton label={t(event.imported ? "eventDetail.planToGo" : event.approvalMode === "open" ? "eventDetail.join" : "eventDetail.requestToJoin")} onPress={() => attendanceMutation.mutate({ type: "join" })} disabled={attendanceMutation.isPending || interestMutation.isPending || Boolean(suspension)} />
+                  )}
+                  {!event.isOwner && !hasEnded(event.endAt, new Date()) && attendanceQuery.isSuccess
+                    && attendanceQuery.data.status !== "attending" ? (
+                    <Pressable accessibilityRole="button" accessibilityLabel={t(event.isInterested ? "eventDetail.unmarkInterest" : "eventDetail.markInterest")}
+                      accessibilityState={{ selected: event.isInterested }} style={styles.interestAction}
+                      disabled={interestMutation.isPending || attendanceMutation.isPending || Boolean(suspension && !event.isInterested)}
+                      onPress={() => interestMutation.mutate(!event.isInterested)}>
+                      <Text style={styles.link}>{t(event.isInterested ? "eventDetail.unmarkInterest" : "eventDetail.markInterest")}</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </View>
+            ) : (
+              <InlineSignIn message={t(event.imported ? "eventDetail.signInParticipation" : "auth.joinAndComment")} queryKeys={[["event", id], ["event-attendance", id], ["event-attendance-requests", id], ["event-comments", id]]} />
+            )) : null}
+            {event.imported ? <EventExternalLink externalUrl={event.externalUrl}
+              label={event.sourceName ? t("eventImport.source", { name: event.sourceName }) : undefined} /> : null}
             {event.imported && event.organiserName ? <Text style={styles.meta}>{event.organiserName}</Text> : null}
             {event.description ? <Text style={styles.description}>{event.description}</Text> : null}
             {!event.imported ? <EventExternalLink externalUrl={event.externalUrl} /> : null}
             <View testID="event-detail-facts" style={styles.facts}>
+              <Text accessibilityRole="header" style={styles.sectionTitle}>{t("eventDetail.detailsHeading")}</Text>
               {event.languages?.length ? <EventFactRow icon="globe-outline" label={t("eventLanguage.label")}
                 value={event.languages.map((language) => t(`profile.languages.${language}`)).join(" · ")} /> : null}
               {detailFacts(event).map((fact) => {
@@ -470,48 +508,12 @@ export default function EventDetailScreen() {
                   </View>
                 )) : <Text style={styles.meta}>{t("eventDetail.noRequests")}</Text>}
               </View>
-            ) : event.cancelledAt || event.imported ? null : (signedIn || isDemo) ? (
-              <View style={styles.attendance}>
-                {attendanceQuery.isLoading ? <ActivityIndicator /> : null}
-                {attendanceQuery.isError || attendanceMutation.isError || interestMutation.isError ? <Text accessibilityRole="alert" style={styles.error}>{t(problemMessageKey(attendanceMutation.error?.message ?? interestMutation.error?.message, "eventDetail.actionError"))}</Text> : null}
-                <View style={styles.participationActions}>
-                  {attendanceQuery.data?.status === "attending" ? (
-                    <>
-                      <View style={styles.attending}><Text style={styles.attendingText}>{t("eventDetail.attendingCheck")}</Text></View>
-                      <Pressable accessibilityRole="button" disabled={attendanceMutation.isPending} onPress={() => attendanceMutation.mutate({ type: "cancel" })}>
-                        <Text style={styles.link}>{t("eventDetail.cancelAttendance")}</Text>
-                      </Pressable>
-                    </>
-                  ) : attendanceQuery.data?.status === "requested" ? (
-                    <Text style={styles.meta}>{t("eventDetail.requested")}</Text>
-                  ) : attendanceQuery.data?.status === "rejected" || attendanceQuery.data?.status === "cancelled" ? (
-                    <Text style={styles.meta}>{t(`eventDetail.attendance.${attendanceQuery.data.status}`)}</Text>
-                  ) : (
-                    <GradientButton label={t(event.approvalMode === "open" ? "eventDetail.join" : "eventDetail.requestToJoin")} onPress={() => attendanceMutation.mutate({ type: "join" })} disabled={attendanceMutation.isPending || interestMutation.isPending || Boolean(suspension)} />
-                  )}
-                  {!event.isOwner && !hasEnded(event.endAt, new Date()) && attendanceQuery.isSuccess
-                    && attendanceQuery.data.status !== "attending" ? (
-                    <Pressable accessibilityRole="button" accessibilityLabel={t(event.isInterested ? "eventDetail.unmarkInterest" : "eventDetail.markInterest")}
-                      accessibilityState={{ selected: event.isInterested }} style={styles.interestAction}
-                      disabled={interestMutation.isPending || attendanceMutation.isPending || Boolean(suspension && !event.isInterested)}
-                      onPress={() => interestMutation.mutate(!event.isInterested)}>
-                      <Text style={styles.link}>{t(event.isInterested ? "eventDetail.unmarkInterest" : "eventDetail.markInterest")}</Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-              </View>
-            ) : (
-              <InlineSignIn message={t("auth.joinAndComment")} queryKeys={[["event", id], ["event-attendance", id], ["event-attendance-requests", id], ["event-comments", id]]} />
-            )}
-            {event.imported ? <>
-              <EventExternalLink externalUrl={event.externalUrl}
-                label={event.sourceName ? t("eventImport.source", { name: event.sourceName }) : undefined} />
-              {sourceLicense && licensePreview ? (
+            ) : null}
+            {event.imported && sourceLicense && licensePreview ? (
                 <Text accessibilityLabel={sourceLicense} numberOfLines={1} ellipsizeMode="tail" style={styles.meta}>
                   {licensePreview}
                 </Text>
-              ) : null}
-            </> : null}
+            ) : null}
             {!event.imported ? <EventComments key={event.id} eventId={event.id} shareToken={shareToken}
               signedIn={signedIn || isDemo} participating={event.isOwner || attendanceQuery.data?.status === "attending"}
               cancelled={Boolean(event.cancelledAt)} enabled={event.commentsEnabled !== false} isHost={event.isOwner} suspended={Boolean(suspension)} /> : null}
@@ -575,12 +577,12 @@ function createStyles(theme: Palette) {
     chip: { maxWidth: "100%", backgroundColor: theme.primarySubtle, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 3 },
     chipText: { color: theme.primaryText, fontSize: 14, lineHeight: 18, fontWeight: "600" },
     description: { color: theme.muted, fontSize: 14, lineHeight: 20 },
-    facts: { gap: 6 },
+    facts: { gap: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: theme.line },
     friendsGoing: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, backgroundColor: theme.primarySubtle, paddingHorizontal: 12, paddingVertical: 10 },
     friendsGoingText: { color: theme.primaryText, fontSize: 14, fontWeight: "700" },
     meta: { color: theme.muted, fontSize: 14 },
     link: { color: theme.primaryText, fontWeight: "700" },
-    attendance: { gap: 10, marginTop: 6 },
+    attendance: { gap: 10, borderRadius: 12, backgroundColor: theme.surfaceMuted, padding: 12 },
     participationActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 },
     interestAction: { minHeight: 44, justifyContent: "center" },
     attending: { backgroundColor: theme.successSubtle, borderRadius: 12, minHeight: 48, alignItems: "center", justifyContent: "center" },

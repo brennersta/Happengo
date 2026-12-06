@@ -67,7 +67,7 @@ export function useEventPhotoUploads(shareToken?: string, editingEventId?: strin
     updateSavedEventLists(client, data);
   }
 
-  async function upload(eventId: string, selected = photos.filter((photo) => photo.state !== "done")) {
+  async function upload(eventId: string, selected = photos.filter((photo) => photo.state !== "done"), coverKey?: number) {
     if (running.current) return 0;
     if (!selected.length) {
       if (editingEventId !== undefined) editRetries.delete(eventId);
@@ -84,7 +84,7 @@ export function useEventPhotoUploads(shareToken?: string, editingEventId?: strin
         setProgress({ current: index + 1, total: selected.length });
         setPhotos((items) => items.map((photo) => photo.key === item.key ? { ...photo, state: "uploading" } : photo));
         try {
-          const updated = await uploadOne(eventId, item, shareToken, () => cancelled.current);
+          const updated = await uploadOne(eventId, item, shareToken, () => cancelled.current, item.key === coverKey);
           store(updated);
           succeeded++;
           retry.delete(item);
@@ -113,7 +113,13 @@ export function useEventPhotoUploads(shareToken?: string, editingEventId?: strin
     else if (!result.response.ok) throw new Error(problemCode(result.error, "remove"));
   }
 
-  return { photos, progress, error, picking, pick, upload, remove,
+  async function setCover(eventId: string, photoId: string) {
+    const result = await fetchClient.PUT("/v1/events/{eventId}/photos/{photoId}/cover", { params: { path: { eventId, photoId } } });
+    if (!result.data) throw new Error(problemCode(result.error, "upload"));
+    store(result.data);
+  }
+
+  return { photos, progress, error, picking, pick, upload, remove, setCover,
     drop: (key: number) => {
       const dropped = photos.find((item) => item.key === key);
       if (editingEventId && dropped) {
@@ -127,13 +133,13 @@ export function useEventPhotoUploads(shareToken?: string, editingEventId?: strin
   };
 }
 
-async function uploadOne(eventId: string, photo: PreparedPhoto, shareToken: string | undefined, cancelled: () => boolean) {
+async function uploadOne(eventId: string, photo: PreparedPhoto, shareToken: string | undefined, cancelled: () => boolean, asCover: boolean) {
   const form = new FormData();
   if (Platform.OS === "web") form.append("file", new Blob([photo.bytes], { type: "image/jpeg" }), "photo.jpg");
   else form.append("file", { uri: photo.uri, type: "image/jpeg", name: "photo.jpg" } as unknown as Blob);
 
   const request = () => fetchClient.POST("/v1/events/{eventId}/photos", {
-    params: { path: { eventId }, query: { shareToken } },
+    params: { path: { eventId }, query: { shareToken, asCover: asCover || undefined } },
     body: { file: "photo.jpg" },
     bodySerializer: () => form,
   });

@@ -28,12 +28,16 @@ internal static class MediaModule
             .AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Uploads)
             .WithName("DeleteEventPhoto").WithTags("Media").Produces<EventResponse>()
             .Produces(204).ProducesProblem(401).ProducesProblem(404);
+        group.MapPut("/events/{eventId:guid}/photos/{photoId:guid}/cover", SetCover)
+            .AllowAnonymous().RequireRateLimiting(RateLimitPolicies.Writes)
+            .WithName("SetEventCover").WithTags("Media").Produces<EventResponse>()
+            .ProducesProblem(401).ProducesProblem(404);
         group.MapPost("/moderation/events/{eventId:guid}/photos/{photoId:guid}/remove", RemoveByModerator)
             .RequireRateLimiting(RateLimitPolicies.Writes).WithName("ModerateRemoveEventPhoto").WithTags("Moderation")
             .Produces<ModerationActionResponse>().ProducesProblem(400).ProducesProblem(401).ProducesProblem(404);
     }
 
-    private static async Task<IResult> Upload(Guid eventId, string? shareToken, HttpContext http, ViewerContext viewer,
+    private static async Task<IResult> Upload(Guid eventId, string? shareToken, bool? asCover, HttpContext http, ViewerContext viewer,
         HappengoDbContext db, IClock clock, IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken ct)
     {
         if (viewer.Viewer.UserId is not Guid userId) return Problems.Unauthorized("Sign in to upload a photo.");
@@ -80,6 +84,11 @@ internal static class MediaModule
                 UploadedBy = userId,
                 CreatedAt = now,
             });
+            if (asCover == true)
+            {
+                var item = await db.Events.SingleAsync(row => row.Id == eventId, ct);
+                item.CoverBlobName = name;
+            }
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         }
@@ -94,6 +103,8 @@ internal static class MediaModule
 
         async Task<IResult?> CheckAsync(ReadableEventContext row, Instant at)
         {
+            if (asCover == true && row.OwnerId != userId)
+                return PhotoProblem(403, "not-participant", "Only the organizer can choose the cover photo");
             if (row.OwnerId != userId && !await AttendanceAccess.IsAttendingAsync(db, eventId, userId, ct))
                 return PhotoProblem(403, "not-participant", "Only participants can add photos");
             if (!row.PhotosEnabled) return Problems.ContentDisabled("photos");
@@ -102,6 +113,26 @@ internal static class MediaModule
                 return PhotoProblem(409, "upload-window-closed", "The photo upload window has closed");
             return null;
         }
+    }
+
+    private static async Task<IResult> SetCover(Guid eventId, Guid photoId, ViewerContext viewer,
+        HappengoDbContext db, IClock clock, IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken ct)
+    {
+        if (viewer.Viewer.UserId is not Guid userId) return Problems.Unauthorized("Sign in to choose a cover photo.");
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await EventAccess.LockForUpdateAsync(db, eventId, ct);
+        var now = clock.GetCurrentInstant();
+        var item = await db.Events.SingleOrDefaultAsync(row => row.Id == eventId && row.OwnerId == userId &&
+            row.CancelledAt == null && row.PhotosEnabled, ct);
+        if (item is null || await UserDirectory.IsSuspendedForWritesAsync(db, userId, now, ct)) return Problems.NotFoundPhoto();
+        var photo = await db.EventPhotos.SingleOrDefaultAsync(row => row.Id == photoId && row.EventId == eventId &&
+            row.UploadedBy == userId && row.HiddenAt == null, ct);
+        if (photo is null) return Problems.NotFoundPhoto();
+
+        item.CoverBlobName = photo.BlobName;
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return TypedResults.Ok(await EventAccess.PhotoMutationResponseAsync(db, eventId, userId, now, storage, loggerFactory, ct));
     }
 
     private static async Task<IResult> Remove(Guid eventId, Guid photoId, string? shareToken, ViewerContext viewer,

@@ -10,12 +10,15 @@ import { photoLimit, type useEventPhotoUploads } from "./useEventPhotoUploads";
 
 type Uploads = ReturnType<typeof useEventPhotoUploads>;
 
-export function EventPhotoPicker({ remote, removed, onRemove, uploads, disabled }: {
+export function EventPhotoPicker({ remote, removed, onRemove, uploads, disabled, cover, onCover, occupied }: {
   remote: components["schemas"]["EventPhotoResponse"][];
   removed: ReadonlySet<string>;
   onRemove: (id: string) => void;
   uploads: Uploads;
   disabled: boolean;
+  occupied: number;
+  cover?: string | number;
+  onCover: (id: string | number) => void;
 }) {
   const { t } = useTranslation();
   const styles = useThemedStyles(createStyles);
@@ -28,11 +31,13 @@ export function EventPhotoPicker({ remote, removed, onRemove, uploads, disabled 
     ...uploads.photos.map((photo) => ({ key: photo.key, image: photo.uri, state: photo.state, remove: () => uploads.drop(photo.key) })),
   ];
   const count = tiles.length;
+  const coverKey = tiles.some((tile) => tile.key === cover) ? cover : tiles[0]?.key;
   const busy = disabled || uploads.picking || Boolean(uploads.progress);
   const tileSize = { width: `${100 / columns}%` as `${number}%` };
-  const full = count >= photoLimit;
+  const available = Math.max(0, photoLimit - occupied);
+  const full = count >= available;
   return <View style={styles.section}>
-    <Text style={styles.title}>{t("photos.title")} · {count}/{photoLimit}</Text>
+    <Text style={styles.title}>{t("photos.organizerPhotos")} · {count}/{available}</Text>
     <View testID="event-photo-grid" style={styles.grid}>
       {tiles.map((tile, index) => <View key={tile.key} style={[styles.cell, tileSize]}>
         <View testID="event-photo-tile" style={styles.tile}>
@@ -40,14 +45,19 @@ export function EventPhotoPicker({ remote, removed, onRemove, uploads, disabled 
           <Pressable accessibilityRole="button" accessibilityLabel={t("photos.remove")} disabled={busy}
             onPress={tile.remove} style={styles.remove}><Text style={styles.removeText}>×</Text></Pressable>
           {tile.state === "uploading" ? <ActivityIndicator style={styles.spinner} /> : null}
-          {tile.state === "failed" || tile.state === "under_review" || tile.state === "hidden" || index === 0
+          {tile.state === "failed" || tile.state === "under_review" || tile.state === "hidden" || tile.key === coverKey
             ? <Text style={styles.caption}>{tile.state === "failed" ? t("photos.retry")
               : tile.state === "under_review" || tile.state === "hidden" ? t(`moderation.itemState.${tile.state}`) : t("photos.cover")}</Text> : null}
         </View>
+        {tile.key !== coverKey && tile.state !== "under_review" && tile.state !== "hidden" ? (
+          <Pressable accessibilityRole="button" disabled={busy} onPress={() => onCover(tile.key)} style={styles.coverAction}>
+            <Text style={styles.addText}>{t("photos.setCover")}</Text>
+          </Pressable>
+        ) : null}
       </View>)}
       {!full ? <View style={[styles.cell, tileSize]}>
         <Pressable accessibilityRole="button" accessibilityLabel={t("photos.add")} accessibilityState={{ disabled: busy }}
-          disabled={busy} onPress={() => void uploads.pick(photoLimit - count)} style={[styles.tile, styles.add]}>
+          disabled={busy} onPress={() => void uploads.pick(available - count)} style={[styles.tile, styles.add]}>
           <Text style={styles.addText}>{t("photos.add")}</Text>
         </Pressable>
       </View> : null}
@@ -87,6 +97,7 @@ function createStyles(theme: Palette) {
     remove: { width: 44, height: 44, position: "absolute", right: 0, top: 0, backgroundColor: theme.surface, borderRadius: 10, alignItems: "center", justifyContent: "center" },
     removeText: { color: theme.ink, fontSize: 22 },
     caption: { position: "absolute", bottom: 0, left: 0, right: 0, backgroundColor: theme.surface, color: theme.ink, padding: 4, fontSize: 14 },
+    coverAction: { minHeight: 44, alignItems: "center", justifyContent: "center" },
     add: { alignItems: "center", justifyContent: "center", padding: 4 },
     addText: { color: theme.primaryText, fontSize: 14, fontWeight: "700", textAlign: "center" },
     spinner: { position: "absolute", left: 6, top: 6 },
