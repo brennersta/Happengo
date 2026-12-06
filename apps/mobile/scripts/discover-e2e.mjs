@@ -388,6 +388,20 @@ async function assertSamePlaceEvents(browser) {
     });
     assert(await pin.count() === 1, "The same-place events did not share one pin.");
     await page.locator('.maplibregl-marker[aria-label^="Elsewhere event"]').waitFor();
+    const stayedTappable = await pin.evaluate(async (marker) => {
+      const centerX = Math.round(innerWidth / 2);
+      const centerY = Math.round(innerHeight / 2);
+      const box = marker.getBoundingClientRect();
+      const originalTranslate = marker.style.translate;
+      marker.style.translate = `${centerX - box.x - box.width / 2}px ${centerY - box.y - box.height / 2}px`;
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 850));
+        return marker.contains(document.elementFromPoint(centerX, centerY));
+      } finally {
+        marker.style.translate = originalTranslate;
+      }
+    });
+    assert(stayedTappable, "A marker at the center became untappable after the map overlay check.");
     const originalPin = await pin.elementHandle();
     await pin.click();
     const card = page.getByTestId("tour-preview");
