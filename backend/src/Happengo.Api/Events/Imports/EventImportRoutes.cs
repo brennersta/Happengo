@@ -7,6 +7,7 @@ using Happengo.Api.Infrastructure;
 using Happengo.Api.Infrastructure.Auth;
 using Happengo.Api.Infrastructure.Persistence;
 using Happengo.Api.Moderation;
+using Happengo.Api.Media;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
 
@@ -14,7 +15,7 @@ namespace Happengo.Api.Events.Imports;
 
 public sealed record ImportEventRequest(string? Title, string? Description, DateTimeOffset? StartAt,
     DateTimeOffset? EndAt, string? TimeZoneId, string? Address, double? Longitude, double? Latitude,
-    EventTag[]? Tags, string? SourceName, string? SourceUrl, string? SourceLicense, string? OrganiserName, string[]? Languages = null);
+    EventTag[]? Tags, string? SourceName, string? SourceUrl, string? SourceLicense, string? OrganiserName, string[]? Languages = null, string? CoverPhotoUrl = null);
 
 public sealed record PublishEventImportsRequest(Guid[]? Ids);
 public sealed record PublishEventImportsResult(int Published, int Skipped);
@@ -29,7 +30,7 @@ public sealed record EventImportReport(IReadOnlyList<ImportEventOutcome> Created
 public sealed record ImportedEventReview(Guid Id, string Title, string? Description,
     DateTimeOffset StartAt, DateTimeOffset EndAt, string TimeZoneId, string Address,
     double Longitude, double Latitude, IReadOnlyList<EventTag> Tags,
-    string SourceName, string SourceUrl, string? SourceLicense, string? OrganiserName, string State, IReadOnlyList<string> Languages);
+    string SourceName, string SourceUrl, string? SourceLicense, string? OrganiserName, string State, IReadOnlyList<string> Languages, string? CoverPhotoUrl);
 
 internal static class EventImportRoutes
 {
@@ -62,7 +63,7 @@ internal static class EventImportRoutes
     }
 
     private static async Task<IResult> Import(HttpRequest request, HappengoDbContext db, ViewerContext viewer,
-        IClock clock, CancellationToken ct)
+        IClock clock, IServiceScopeFactory scopes, ILoggerFactory loggerFactory, CancellationToken ct)
     {
         var actor = viewer.Viewer.UserId;
         if (actor is null && !AllowsImportService.IsMachine(request.HttpContext.User))
@@ -83,6 +84,8 @@ internal static class EventImportRoutes
         var created = new List<ImportEventOutcome>();
         var skipped = new List<ImportEventOutcome>();
         var invalid = new List<ImportEventOutcome>();
+        const string coverOmitted = "Event imported without its cover photo.";
+        var covers = new List<(int ResultIndex, Guid EventId, Uri Url)>();
         var added = new List<Event>();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // Serialize import batches so both duplicate checks account for previously committed files.
@@ -90,7 +93,7 @@ internal static class EventImportRoutes
             "SELECT pg_advisory_xact_lock(hashtextextended('happengo:event-import', 0))", ct);
         for (var index = 0; index < items.Length; index++)
         {
-            if (!TryRead(items[index], now, out var row, out var reason))
+            if (!TryRead(items[index], now, out var row, out var coverUrl, out var coverRequested, out var reason))
             {
                 invalid.Add(new ImportEventOutcome(index, Reason: reason));
                 continue;
@@ -105,19 +108,45 @@ internal static class EventImportRoutes
 
             db.Events.Add(row!);
             added.Add(row!);
-            created.Add(new ImportEventOutcome(index, row!.Id));
+            if (coverUrl is not null) covers.Add((created.Count, row!.Id, coverUrl));
+            created.Add(new ImportEventOutcome(index, row!.Id, coverRequested ? coverOmitted : null));
             ModerationAudit.Record(db, actor, "event", row!.Id, "import_event",
                 actor is null ? "Imported for review by service" : "Imported for review", now);
         }
 
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
-        return TypedResults.Ok(new EventImportReport(created, skipped, invalid));
+        var results = created.ToArray();
+        if (covers.Count > 0)
+        {
+            var logger = loggerFactory.CreateLogger("Happengo.Api.Events.Imports");
+            using var coverBudget = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            coverBudget.CancelAfter(TimeSpan.FromSeconds(25));
+            try
+            {
+                await Parallel.ForEachAsync(covers, new ParallelOptions
+                {
+                    MaxDegreeOfParallelism = 4,
+                    CancellationToken = coverBudget.Token,
+                }, async (cover, token) =>
+                {
+                    if (await FientaCover.SaveAsync(cover.EventId, cover.Url, scopes, logger, token))
+                        results[cover.ResultIndex] = results[cover.ResultIndex] with { Reason = null };
+                });
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                // Rows already committed without a cover remain available for review.
+            }
+        }
+        return TypedResults.Ok(new EventImportReport(results, skipped, invalid));
     }
 
-    private static bool TryRead(JsonElement item, Instant now, out Event? row, out string reason)
+    private static bool TryRead(JsonElement item, Instant now, out Event? row, out Uri? coverUrl, out bool coverRequested, out string reason)
     {
         row = null;
+        coverUrl = null;
+        coverRequested = false;
         ImportEventRequest? request;
         try
         {
@@ -139,6 +168,8 @@ internal static class EventImportRoutes
             reason = "SourceUrl must be a public HTTPS URL.";
             return false;
         }
+        coverRequested = !string.IsNullOrWhiteSpace(request.CoverPhotoUrl);
+        if (coverRequested) FientaCover.TryGetUrl(sourceUrl, request.CoverPhotoUrl, out coverUrl);
         var license = request.SourceLicense?.Trim();
         var organiser = request.OrganiserName?.Trim();
         if (license?.Length > 240 || organiser?.Length > 160 || organiser?.Contains('@') == true
@@ -235,7 +266,8 @@ internal static class EventImportRoutes
         string.Join(' ', title.Normalize(NormalizationForm.FormKC).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
             .ToUpperInvariant();
 
-    private static async Task<IResult> List(string? state, HttpContext http, HappengoDbContext db, CancellationToken ct)
+    private static async Task<IResult> List(string? state, HttpContext http, HappengoDbContext db,
+        IEventPhotoStorage storage, IClock clock, ILoggerFactory loggerFactory, CancellationToken ct)
     {
         http.Response.Headers.CacheControl = "no-store";
         state ??= "pending";
@@ -243,10 +275,13 @@ internal static class EventImportRoutes
         var imported = await db.Events.IgnoreQueryFilters().AsNoTracking()
             .Where(item => item.Imported && item.PublishState == state)
             .OrderBy(item => item.StartAt).ThenBy(item => item.Id).ToListAsync(ct);
-        return TypedResults.Ok(imported.Select(item => new ImportedEventReview(item.Id, item.Title, item.Description,
+        var now = clock.GetCurrentInstant();
+        var logger = loggerFactory.CreateLogger("Happengo.Api.Events.Imports");
+        return TypedResults.Ok(await Task.WhenAll(imported.Select(async item => new ImportedEventReview(item.Id, item.Title, item.Description,
             item.StartAt.ToDateTimeOffset(), item.EndAt.ToDateTimeOffset(), item.TimeZoneId, item.Address,
             item.Location.X, item.Location.Y, item.Tags, item.SourceName!, item.SourceUrl!,
-            item.SourceLicense, item.OrganiserName, item.PublishState, item.Languages)).ToArray());
+            item.SourceLicense, item.OrganiserName, item.PublishState, item.Languages,
+            await ImportedCoverStorage.ReadUrlAsync(storage, item.CoverBlobName, now, logger, ct)))));
     }
 
     private static async Task<IResult> PublishAll(PublishEventImportsRequest request, HappengoDbContext db,
@@ -274,7 +309,7 @@ internal static class EventImportRoutes
     }
 
     private static async Task<IResult> ResetPending(ResetEventImportsRequest request, HappengoDbContext db,
-        ViewerContext viewer, IClock clock, CancellationToken ct)
+        ViewerContext viewer, IClock clock, IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken ct)
     {
         if (viewer.Viewer.UserId is not { } actor) return Problems.Unauthorized("A signed-in administrator is required.");
         if (request.Ids is not { Length: > 0 } ids) return Problems.InvalidEvent("Select pending event imports to reset.");
@@ -291,17 +326,22 @@ internal static class EventImportRoutes
         db.Events.RemoveRange(rows);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        var logger = loggerFactory.CreateLogger("Happengo.Api.Events.Imports");
+        await Task.WhenAll(rows.Select(row => row.CoverBlobName).OfType<string>()
+            .Select(name => ImportedCoverStorage.DeleteAsync(storage, name, logger)));
         return TypedResults.Ok(new ResetEventImportsResult(rows.Count, selected.Length - rows.Count));
     }
 
-    private static Task<IResult> Publish(Guid id, HappengoDbContext db, ViewerContext viewer, IClock clock, CancellationToken ct) =>
-        Review(id, "published", "publish_import", db, viewer, clock, ct);
+    private static Task<IResult> Publish(Guid id, HappengoDbContext db, ViewerContext viewer, IClock clock,
+        IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken ct) =>
+        Review(id, "published", "publish_import", db, viewer, clock, storage, loggerFactory, ct);
 
-    private static Task<IResult> Reject(Guid id, HappengoDbContext db, ViewerContext viewer, IClock clock, CancellationToken ct) =>
-        Review(id, "rejected", "reject_import", db, viewer, clock, ct);
+    private static Task<IResult> Reject(Guid id, HappengoDbContext db, ViewerContext viewer, IClock clock,
+        IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken ct) =>
+        Review(id, "rejected", "reject_import", db, viewer, clock, storage, loggerFactory, ct);
 
     private static async Task<IResult> Review(Guid id, string state, string action, HappengoDbContext db,
-        ViewerContext viewer, IClock clock, CancellationToken ct)
+        ViewerContext viewer, IClock clock, IEventPhotoStorage storage, ILoggerFactory loggerFactory, CancellationToken ct)
     {
         if (viewer.Viewer.UserId is not { } actor) return Problems.Unauthorized("A signed-in administrator is required.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
@@ -312,11 +352,15 @@ internal static class EventImportRoutes
         if (row.PublishState != "pending") return Problems.EventConflict("Only pending imports can be reviewed.");
         var now = clock.GetCurrentInstant();
         if (state == "published" && row.EndAt <= now) return Problems.EventConflict("An ended import cannot be published.");
+        var discardedCover = state == "rejected" ? row.CoverBlobName : null;
+        if (discardedCover is not null) row.CoverBlobName = null;
         row.PublishState = state;
         row.UpdatedAt = now;
         ModerationAudit.Record(db, actor, "event", id, action, "Reviewed imported event", now);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+        if (discardedCover is not null)
+            await ImportedCoverStorage.DeleteAsync(storage, discardedCover, loggerFactory.CreateLogger("Happengo.Api.Events.Imports"));
         return TypedResults.NoContent();
     }
 }

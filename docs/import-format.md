@@ -34,6 +34,12 @@ In Profile, open **Event imports**. Select **Choose JSON file** to load a `.json
 
 Replace the example date, coordinates and link with verified values. Use ISO 8601 timestamps with an offset and an IANA time zone. The start must be at most 120 days ahead and the end must follow the start. Use longitude between −180 and 180 and latitude between −90 and 90. Use Happengo's existing tags in order, with the primary tag first. The optional languages array accepts en, et, pt-BR, and ru. Use it for languages confirmed by the organizer. Omit it when the event language is unknown. Regular event title and description limits apply. Source and optional public organiser names are capped at 160 characters, and the optional license at 240.
 
+### Fienta cover photos
+
+For a Fienta listing, optionally include `coverPhotoUrl` with the image URL from the listing metadata or Fienta API. Use the Fienta image URL with an organisation file path, such as `https://fienta.com/cf/img/?width=1070&format=jpeg&gcs=true&file=/org/1234/cover.jpg`. Include only artwork the organiser or source permits Happengo to reuse.
+
+Happengo copies supported images up to 5 MB into its own storage. The cover appears in the review queue, then on the event after publication. If the image cannot be downloaded or decoded, the row is still created and its import result reports that the cover was omitted. Existing published imports keep their duplicate protection.
+
 ## Attribution checklist
 
 - Use open data or verify that the source terms permit reuse.

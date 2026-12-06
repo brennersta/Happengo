@@ -2,7 +2,7 @@ import { useState } from "react";
 import { getDocumentAsync } from "expo-document-picker";
 import { File } from "expo-file-system";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { fetchClient } from "@/api/client";
 import { useSignedIn } from "@/auth/useSignedIn";
@@ -181,6 +181,8 @@ export default function EventImportsScreen() {
           ? <Text accessibilityRole="alert" style={styles.error}>{t("eventImport.requestError")}</Text> : null}
         {pending.data?.length === 0 ? <Text style={styles.meta}>{t("eventImport.empty")}</Text> : null}
         {pending.data?.map((event) => <View key={event.id} style={styles.card}>
+          {event.coverPhotoUrl ? <Image source={{ uri: event.coverPhotoUrl }} style={styles.cover}
+            accessibilityLabel={t("coverPhoto.label")} /> : null}
           <Text style={styles.heading}>{event.title}</Text>
           <Text style={styles.meta}>{formatEventTime(event, t("localeCode"))}</Text>
           <Text style={styles.meta}>{event.address}</Text>
@@ -216,6 +218,7 @@ function createStyles(theme: Palette) {
     content: { padding: 18, gap: 12 },
     title: { color: theme.ink, fontSize: 24, fontWeight: "800" },
     heading: { color: theme.ink, fontSize: 16, fontWeight: "700" },
+    cover: { width: "100%", aspectRatio: 2.4, borderRadius: 10, backgroundColor: theme.surfaceMuted },
     card: { backgroundColor: theme.surface, borderRadius: 12, padding: 14, gap: 8 },
     meta: { color: theme.muted, fontSize: 14 },
     input: { minHeight: 112, padding: 12, textAlignVertical: "top", backgroundColor: theme.surface,

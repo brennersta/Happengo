@@ -1466,6 +1466,7 @@ export interface components {
             organiserName: null | string;
             state: string;
             languages: string[];
+            coverPhotoUrl: null | string;
         };
         ImportEventOutcome: {
             /** Format: int32 */
@@ -1493,6 +1494,7 @@ export interface components {
             sourceLicense: null | string;
             organiserName: null | string;
             languages?: null | string[];
+            coverPhotoUrl?: null | string;
         };
         /** @enum {string} */
         IncidentCategory: "fire" | "traffic_collision" | "other";
