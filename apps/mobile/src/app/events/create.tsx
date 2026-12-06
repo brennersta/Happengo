@@ -4,7 +4,7 @@ import { useTitleExample } from "@/events/titleSuggestions";
 import { parseEventExternalUrl } from "@/events/eventExternalUrl";
 import { FullscreenDialog } from "@/navigation/FullscreenDialog";
 import { useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -344,6 +344,18 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
   const blocker = validated.ok ? null : validated.error;
   const submitLabel = t(editing ? "createEvent.saveChanges" : "createEvent.submit");
   const blockerText = blocker ? t(`createEvent.errors.${blocker}`) : null;
+  const stagedCover = uploads.photos.find((photo) => photo.key === chosenCover);
+  const remoteCover = event?.photos?.find((photo) => chosenCover ? photo.id === chosenCover : photo.thumbUrl === event.coverPhotoUrl);
+  const coverUri = stagedCover?.uri ?? (remoteCover && !removedPhotos.has(remoteCover.id) ? remoteCover.thumbUrl : undefined);
+  const galleryCount = (event?.photos?.length ?? 0) - removedPhotos.size + uploads.photos.length;
+
+  async function pickCover() {
+    const [photo] = await uploads.pick(1);
+    if (!photo) return;
+    if (stagedCover) uploads.drop(stagedCover.key);
+    setChosenCover(photo.key);
+  }
+
 
   return (
     <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === "ios" ? "padding" : undefined}>
@@ -361,12 +373,21 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
             <Field required label={t("createEvent.titleLabel")} value={title} onChangeText={setTitle} maxLength={200}
               placeholder={t("createEvent.titleExample", { example: t(`createEvent.titleExamples.${titleExample}`) })}
               onFocus={() => setTitleFocused(true)} onBlur={() => setTitleFocused(false)} />
+            {!event?.imported && settings.photosEnabled ? <View style={styles.coverField}>
+              <Text style={styles.label}>{t("coverPhoto.label")}</Text>
+              {coverUri ? <Image source={{ uri: coverUri }} style={styles.coverPreview} accessibilityLabel={t("coverPhoto.label")} /> : null}
+              <GradientButton variant="tonal" label={t(coverUri ? "coverPhoto.replace" : "coverPhoto.upload")}
+                disabled={submitting || uploads.picking || Boolean(suspension) || (galleryCount >= photoLimit && !stagedCover)}
+                onPress={() => void pickCover()} />
+              {galleryCount >= photoLimit && !stagedCover ? <Text style={styles.label}>{t("photos.full")}</Text> : null}
+              {uploads.error === "pick" && !advancedOpen ? <Text accessibilityRole="alert" style={styles.error}>{t("coverPhoto.pickError")}</Text> : null}
+            </View> : null}
             <SuspendedBanner suspension={suspension} />
-            {wide ? <Text style={styles.label}>{t("createEvent.tags")} <Text style={styles.error}>*</Text></Text> : (
+            {wide ? <Text style={styles.label}>{t("createEvent.tags")} <Text style={styles.requiredMark}>*</Text></Text> : (
               <Pressable testID="event-create-tags" accessibilityRole="button"
                 accessibilityLabel={t("createEvent.tags")} accessibilityState={{ expanded: tagsOpen }} aria-expanded={tagsOpen}
                 onPress={() => setTagsOpen((open) => !open)} style={styles.disclosure}>
-                <Text style={[styles.label, styles.disclosureCopy]}>{t("createEvent.tags")} <Text style={styles.error}>*</Text></Text>
+                <Text style={[styles.label, styles.disclosureCopy]}>{t("createEvent.tags")} <Text style={styles.requiredMark}>*</Text></Text>
                 <Ionicons name={tagsOpen ? "chevron-up" : "chevron-down"} size={20} color={theme.ink} />
               </Pressable>
             )}
@@ -404,7 +425,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
           </View>
           <View testID="event-create-location" style={[styles.card, wide && styles.cardSide]}>
             <GradientHeader>
-              <Text style={styles.locationTitle}>{t("createEvent.locationTitle")} <Text style={styles.error}>*</Text></Text>
+              <Text style={styles.locationTitle}>{t("createEvent.locationTitle")} <Text style={styles.requiredMark}>*</Text></Text>
               <Text style={styles.locationHelp}>{t("createEvent.locationTap")}</Text>
             </GradientHeader>
             <View style={styles.locationBody}>
@@ -466,6 +487,7 @@ function CreateEventForm({ event }: { event: components["schemas"]["EventRespons
                 if (!next.photosEnabled) {
                   for (const photo of uploads.photos) uploads.drop(photo.key);
                   setRemovedPhotos(new Set());
+                  setChosenCover(undefined);
                 }
                 setSettings(next);
               }} confirm={editing} disabled={submitting || uploads.picking || Boolean(suspension)} />
@@ -545,7 +567,7 @@ function Field(props: { required?: boolean; label: string; value: string; onChan
   const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>{props.label}{props.required ? <Text style={styles.error}> *</Text> : null}</Text>
+      <Text style={styles.label}>{props.label}{props.required ? <Text style={styles.requiredMark}> *</Text> : null}</Text>
       <TextInput
         accessibilityLabel={props.label}
         {...(Platform.OS === "web" && props.required ? { "aria-required": true } : {})}
@@ -645,6 +667,9 @@ function createStyles(theme: Palette) {
     locationButtonText: { color: theme.primaryText, fontSize: 14, lineHeight: 20, fontWeight: "700" },
     locationNoticeError: { color: theme.danger, fontSize: 14, lineHeight: 20 },
     map: { height: 280, borderRadius: 14, overflow: "hidden" },
+    requiredMark: { color: theme.danger },
+    coverField: { gap: 8 },
+    coverPreview: { width: "100%", height: 100, borderRadius: 12, backgroundColor: theme.surfaceMuted },
     error: { color: theme.danger, backgroundColor: theme.dangerSubtle, borderRadius: 8, padding: 10, fontSize: 14, lineHeight: 20 },
   });
 }

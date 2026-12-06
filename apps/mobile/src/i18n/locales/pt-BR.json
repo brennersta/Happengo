@@ -305,6 +305,8 @@
     "when": "Quando",
     "whenNow": "Qualquer hora",
     "whenToday": "Hoje",
+    "whenCustom": "Data personalizada",
+    "whenDate": "Escolher data",
     "whenWeekend": "Neste fim de semana",
     "whenWeek": "Semana",
     "whenNext7days": "Próximos 7 dias",
@@ -505,13 +507,7 @@
     }
   },
   "eventDetail": {
-    "planningCount": "{count, plural, one {# pessoa pretende ir} other {# pessoas pretendem ir}}",
     "participation": "Participação",
-    "cancelPlan": "Remover intenção de ir",
-    "planToGo": "Pretendo ir",
-    "planningToGo": "Você pretende ir",
-    "externalParticipation": "Acesse o link da fonte para ingressos ou inscrição.",
-    "signInParticipation": "Entre para marcar seu interesse ou dizer que pretende ir.",
     "detailsHeading": "Detalhes do evento",
     "previousAtPlace": "Evento anterior",
     "nextAtPlace": "Próximo evento",
@@ -642,6 +638,7 @@
     "createPlus": "Tem um programa para compartilhar? Toque em + para começar a criar um evento. Pode ser uma partida de futebol, um churrasco ou um encontro com a galera!"
   },
   "coverPhoto": {
+    "upload": "Enviar foto de capa",
     "label": "Foto de capa (opcional)",
     "choose": "Escolher foto",
     "replace": "Trocar foto",

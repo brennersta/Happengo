@@ -305,6 +305,8 @@
     "when": "When",
     "whenNow": "Anytime",
     "whenToday": "Today",
+    "whenCustom": "Custom date",
+    "whenDate": "Choose date",
     "whenWeekend": "This weekend",
     "whenWeek": "Week",
     "whenNext7days": "Next 7 days",
@@ -505,13 +507,7 @@
     }
   },
   "eventDetail": {
-    "planningCount": "{count, plural, one {# person plans to go} other {# people plan to go}}",
     "participation": "Participation",
-    "cancelPlan": "Remove plan",
-    "planToGo": "I plan to go",
-    "planningToGo": "Planning to go",
-    "externalParticipation": "Use the source link for tickets or registration.",
-    "signInParticipation": "Sign in to mark your interest or plans.",
     "detailsHeading": "Event details",
     "previousAtPlace": "Previous event",
     "nextAtPlace": "Next event",
@@ -642,6 +638,7 @@
     "createPlus": "Got plans to share? Tap + to start creating an event. It could be a soccer game, a barbecue, or a get-together with friends!"
   },
   "coverPhoto": {
+    "upload": "Upload cover photo",
     "label": "Cover photo (optional)",
     "choose": "Choose a photo",
     "replace": "Replace photo",

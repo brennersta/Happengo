@@ -1,3 +1,4 @@
+import type { WhenFilter } from "@/events/discoverFilters";
 import { demoModerationUsers } from "./moderationUsers";
 import { demoPendingRequests, demoVerificationResponse } from "./verificationRequests";
 import { fileDemoReport } from "./demoReports";
@@ -260,7 +261,7 @@ export const handlers = [
       tags: params.getAll("tags"),
       languages: params.getAll("languages"),
       happeningNow: params.get("happeningNow") === "true",
-      when: when as "now" | "today" | "weekend" | "next7days",
+      when: when as WhenFilter,
       timeZoneId, sort,
     }));
   }),

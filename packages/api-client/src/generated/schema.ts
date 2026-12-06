@@ -385,7 +385,7 @@ export interface paths {
         };
         /**
          * Events in the map viewport that have not ended.
-         * @description bbox is minLng,minLat,maxLng,maxLat (SRID 4326). Uses location && ST_MakeEnvelope. Unlisted events are never returned. At most 500 events, happening-now first, then start time. truncated is true when more events matched. tags keeps events that have any of the named tags. languages keeps events with any of the selected languages. happeningNow keeps only events with start_at <= now < end_at. when is now (default), today, weekend, or next7days. timeZoneId is an IANA time zone used for local date boundaries (default Europe/Tallinn). sort is time (default) or popular.
+         * @description bbox is minLng,minLat,maxLng,maxLat (SRID 4326). Uses location && ST_MakeEnvelope. Unlisted events are never returned. At most 500 events, happening-now first, then start time. truncated is true when more events matched. tags keeps events that have any of the named tags. languages keeps events with any of the selected languages. happeningNow keeps only events with start_at <= now < end_at. when is now (default), today, weekend, next7days, or a date in YYYY-MM-DD format. timeZoneId is an IANA time zone used for local date boundaries (default Europe/Tallinn). sort is time (default) or popular.
          */
         get: operations["ListEventsInBounds"];
         put?: never;

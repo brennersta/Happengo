@@ -1,3 +1,4 @@
+import type { WhenFilter } from "@/events/discoverFilters";
 import { demoModerationUsers } from "./moderationUsers";
 import { demoPendingRequests, demoVerificationResponse } from "./verificationRequests";
 import { fileDemoReport } from "./demoReports";
@@ -293,7 +294,7 @@ export async function enableFetchMocks(): Promise<void> {
         tags: url.searchParams.getAll("tags"),
         languages: url.searchParams.getAll("languages"),
         happeningNow: url.searchParams.get("happeningNow") === "true",
-        when: when as "now" | "today" | "weekend" | "next7days",
+        when: when as WhenFilter,
         timeZoneId, sort,
       }));
     }

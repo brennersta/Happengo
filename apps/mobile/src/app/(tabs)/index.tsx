@@ -16,7 +16,8 @@ import { fetchClient } from "@/api/client";
 import { AddressSearch } from "@/geocoding/AddressSearch";
 import type { GeocodePlace } from "@/geocoding/photon";
 import { EventLanguageChoices } from "@/events/EventLanguageChoices";
-import { discoverDateWindow, discoverQuery, emptyDiscoverFilters, type DiscoverFilters, type DiscoverSort } from "@/events/discoverFilters";
+import { DateTimeField } from "@/events/DateTimeField";
+import { discoverDateWindow, isCalendarDate, discoverQuery, emptyDiscoverFilters, type DiscoverFilters, type DiscoverSort } from "@/events/discoverFilters";
 import { localTimeZone } from "@/events/createEventForm";
 import { attendanceCountsMessage, attendanceView } from "@/events/attendanceCopy";
 import { displayAddress } from "@/events/displayAddress";
@@ -964,6 +965,13 @@ function FilterDrawer({
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const currentTime = new Date(now);
+  const customDate = isCalendarDate(draft.when);
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: timeZoneId, year: "numeric", month: "2-digit", day: "2-digit" }).format(currentTime);
+  const whenCount = (when: DiscoverFilters["when"]) => {
+    const window = discoverDateWindow(currentTime, when, timeZoneId);
+    return window ? events.filter((event) =>
+      Date.parse(event.startAt) < window.end && Date.parse(event.endAt) > window.start).length : events.length;
+  };
   const liveCount = events.filter((event) => isHappeningNow(event.startAt, event.endAt, currentTime)).length;
   const liveLabel = t("discover.happeningNowOnly");
   return (
@@ -1005,19 +1013,21 @@ function FilterDrawer({
           </Pressable>
           <Text style={styles.section}>{t("discover.when")}</Text>
           <View style={styles.chips}>
-            {(["now", "today", "weekend", "next7days"] as const).map((when) => {
-              const window = discoverDateWindow(currentTime, when, timeZoneId);
-              const count = window ? events.filter((event) =>
-                Date.parse(event.startAt) < window.end && Date.parse(event.endAt) > window.start).length : events.length;
-              return <Chip
+            {(["now", "today", "weekend", "next7days"] as const).map((when) => (
+              <Chip
                 key={when}
                 label={t(`discover.when${when[0]!.toUpperCase()}${when.slice(1)}`)}
-                count={count}
+                count={whenCount(when)}
                 selected={draft.when === when}
                 onPress={() => onChange({ ...draft, when })}
-              />;
-            })}
+              />
+            ))}
+            <Chip label={t("discover.whenCustom")} selected={customDate}
+              count={customDate ? whenCount(draft.when) : undefined}
+              onPress={() => { if (!customDate && isCalendarDate(today)) onChange({ ...draft, when: today, happeningNow: false }); }} />
           </View>
+          {customDate ? <DateTimeField label={t("discover.whenDate")} mode="date" value={draft.when}
+            onChange={(date) => { if (isCalendarDate(date)) onChange({ ...draft, when: date, happeningNow: false }); }} /> : null}
           <Pressable accessibilityRole="button" accessibilityState={{ expanded: tagsOpen }}
             onPress={() => setTagsOpen(!tagsOpen)} style={styles.filterDisclosure}>
             <Text style={styles.section}>{t("discover.filterByTags")}{draft.tags.length ? ` · ${draft.tags.length}` : ""}</Text>

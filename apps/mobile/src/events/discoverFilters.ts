@@ -3,7 +3,14 @@ import { localDateTimeToIso, localTimeZone } from "./createEventForm";
 
 export type DiscoverSort = "time" | "popular";
 
-export type WhenFilter = "now" | "today" | "weekend" | "next7days";
+type CalendarDate = `${number}-${number}-${number}`;
+export type WhenFilter = "now" | "today" | "weekend" | "next7days" | CalendarDate;
+
+export function isCalendarDate(value: string): value is CalendarDate {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000") || value === "9999-12-31") return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
 
 export type DiscoverFilters = {
   tags: EventTag[];
@@ -64,8 +71,9 @@ export function discoverDateWindow(now: Date, when: WhenFilter, timeZoneId: stri
     return iso ? Date.parse(iso) : Number.NaN;
   };
 
-  if (when === "today") {
-    return { start: toInstant(date, "00:00"), end: toInstant(plusDays(date, 1), "00:00") };
+  if (when === "today" || isCalendarDate(when)) {
+    const day = when === "today" ? date : when;
+    return { start: toInstant(day, "00:00"), end: toInstant(plusDays(day, 1), "00:00") };
   }
   if (when === "weekend") {
     const offset = weekday === 0 ? -1 : (6 - weekday + 7) % 7;

@@ -17,8 +17,8 @@ jest.mock("@/mocks/config", () => ({ mocksEnabled: () => false }));
 jest.mock("@/auth/SignInButton", () => ({ SignInButton: () => null }));
 jest.mock("@/api/client", () => ({ fetchClient: { GET: jest.fn() } }));
 
-test.each([[false, "Join event"], [true, "I plan to go"]])(
-  "signs in and reveals participation without navigation (imported: %s)", async (imported, joinLabel) => {
+test.each([false, true])(
+  "signs in and reveals participation without navigation (imported: %s)", async (imported) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { gcTime: Infinity } } });
   const event = {
     id: "example", imported, title: "Test concert", tags: ["Music"], isOwner: false, approvalMode: "open",
@@ -40,13 +40,13 @@ test.each([[false, "Join event"], [true, "I plan to go"]])(
       renderer = create(<QueryClientProvider client={client}><EventDetailScreen /></QueryClientProvider>);
     });
     expect(renderer.root.findAllByType(SignInButton)).toHaveLength(1);
-    expect(renderer.root.findAllByType(GradientButton).some((button) => button.props.label === joinLabel)).toBe(false);
+    expect(renderer.root.findAllByType(GradientButton).some((button) => button.props.label === "Join event")).toBe(false);
     await act(async () => {
       renderer.root.findByType(SignInButton).props.onSignedIn();
       jest.advanceTimersByTime(0);
     });
     expect(renderer.root.findAllByType(SignInButton)).toHaveLength(0);
-    expect(renderer.root.findAllByType(GradientButton).some((button) => button.props.label === joinLabel)).toBe(true);
+    expect(renderer.root.findAllByType(GradientButton).some((button) => button.props.label === "Join event")).toBe(true);
     expect(mockNavigate).not.toHaveBeenCalled();
   } finally {
     await act(async () => renderer?.unmount());
