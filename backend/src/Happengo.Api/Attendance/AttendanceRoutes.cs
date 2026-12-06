@@ -130,7 +130,7 @@ internal static class AttendanceRoutes
         var mutation = await AttendanceAccess.RequestAsync(db, eventId, userId, next, now, cancellationToken);
         if (!mutation.Succeeded || mutation.Status is null)
         {
-            return Problems.InvalidAttendance("A rejected or cancelled request cannot be reopened under the current attendance policy.");
+            return Problems.InvalidAttendance("A rejected request cannot be reopened.");
         }
 
         return await CurrentResponse(db, eventId, mutation.Status.Value, cancellationToken);

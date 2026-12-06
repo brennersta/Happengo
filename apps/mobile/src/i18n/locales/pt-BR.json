@@ -558,8 +558,7 @@
     "reject": "Recusar",
     "actionError": "Não foi possível concluir esta ação. Tente novamente.",
     "attendance": {
-      "rejected": "Sua solicitação foi recusada.",
-      "cancelled": "Você cancelou sua participação. Fale com o organizador se precisar participar novamente."
+      "rejected": "Sua solicitação foi recusada."
     },
     "visibility": "Visibilidade",
     "public": "Público",

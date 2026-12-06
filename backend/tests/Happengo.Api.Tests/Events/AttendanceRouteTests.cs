@@ -59,6 +59,14 @@ public sealed class AttendanceRouteTests(ApiFactory factory) : IntegrationTest
         Assert.Equal(HttpStatusCode.OK, cancelledResponse.StatusCode);
         Assert.Equal(AttendanceStatus.Cancelled, cancelled!.Status);
         Assert.Equal(1, cancelled.AttendingCount);
+
+        using var guest = factory.CreateClient();
+        using var rejoin = await guest.SendAsync(ApiJson.Post(
+            $"/v1/events/{created.Id}/attendance", new { }, "guest"));
+        Assert.Equal(HttpStatusCode.OK, rejoin.StatusCode);
+        var renewed = (await rejoin.Content.Read<AttendanceResponse>())!;
+        Assert.Equal(AttendanceStatus.Requested, renewed.Status);
+        Assert.Equal(1, renewed.AttendingCount);
     }
 
     [Fact]
@@ -81,6 +89,14 @@ public sealed class AttendanceRouteTests(ApiFactory factory) : IntegrationTest
         Assert.Equal(HttpStatusCode.OK, second.StatusCode);
         Assert.Equal(AttendanceStatus.Attending, body!.Status);
         Assert.Equal(2, body.AttendingCount);
+        using var cancelled = await client.SendAsync(ApiJson.Delete($"/v1/events/{created.Id}/attendance", "guest"));
+        Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
+        using var rejoin = await client.SendAsync(ApiJson.Post(
+            $"/v1/events/{created.Id}/attendance", new JoinEventRequest(null), "guest"));
+        Assert.Equal(HttpStatusCode.OK, rejoin.StatusCode);
+        var renewed = (await rejoin.Content.Read<AttendanceResponse>())!;
+        Assert.Equal(AttendanceStatus.Attending, renewed.Status);
+        Assert.Equal(2, renewed.AttendingCount);
         Assert.Equal(2, await factory.WithDb(db => db.Attendances.CountAsync(row => row.EventId == created.Id)));
     }
 

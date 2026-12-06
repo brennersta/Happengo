@@ -44,14 +44,23 @@ public static class AttendanceAccess
         await EventAccess.LockForUpdateAsync(db, eventId, cancellationToken);
         var existing = await db.Attendances
             .FirstOrDefaultAsync(row => row.EventId == eventId && row.UserId == userId, cancellationToken);
-        if (existing is not null)
+        if (existing is not null && existing.Status != AttendanceStatus.Cancelled)
         {
             return existing.Status is AttendanceStatus.Requested or AttendanceStatus.Attending
                 ? new AttendanceMutationResult(true, existing.Status)
                 : new AttendanceMutationResult(false, existing.Status);
         }
 
-        Add(db, eventId, userId, requestedStatus, now);
+        if (existing is null)
+        {
+            Add(db, eventId, userId, requestedStatus, now);
+        }
+        else
+        {
+            existing.Status = requestedStatus;
+            existing.CreatedAt = now;
+        }
+
         if (requestedStatus == AttendanceStatus.Attending)
         {
             await InterestAccess.RemoveAsync(db, eventId, userId, cancellationToken);

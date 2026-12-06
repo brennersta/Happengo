@@ -399,7 +399,7 @@ export default function EventDetailScreen() {
                     </>
                   ) : attendanceQuery.data?.status === "requested" ? (
                     <Text style={styles.meta}>{t("eventDetail.requested")}</Text>
-                  ) : attendanceQuery.data?.status === "rejected" || attendanceQuery.data?.status === "cancelled" ? (
+                  ) : attendanceQuery.data?.status === "rejected" ? (
                     <Text style={styles.meta}>{t(`eventDetail.attendance.${attendanceQuery.data.status}`)}</Text>
                   ) : (
                     <GradientButton label={t(event.approvalMode === "open" ? "eventDetail.join" : "eventDetail.requestToJoin")} onPress={() => attendanceMutation.mutate({ type: "join" })} disabled={!attendanceQuery.isSuccess || attendanceMutation.isPending || interestMutation.isPending || Boolean(suspension)} />
