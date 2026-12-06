@@ -207,6 +207,9 @@ export default function EventDetailScreen() {
       ]);
     },
   });
+  const participationBusy = attendanceMutation.isPending || interestMutation.isPending;
+  const joinDisabled = participationBusy || Boolean(suspension);
+  const interestDisabled = participationBusy || Boolean(suspension && !event?.isInterested);
   const settingsMutation = useMutation({
     mutationFn: async (body: ContentSettings) => {
       const { data, error } = await fetchClient.PUT("/v1/events/{eventId}/settings", { params: { path: { eventId: id } }, body });
@@ -390,7 +393,7 @@ export default function EventDetailScreen() {
                 <View style={styles.participationActions}>
                   {attendanceQuery.data?.status === "attending" ? (
                     <>
-                      <View style={styles.attending}><Text style={styles.attendingText}>{t("eventDetail.attendingCheck")}</Text></View>
+                      <View style={[styles.participationPill, styles.attending]}><Text style={[styles.participationText, styles.attendingText]}>{t("eventDetail.attendingCheck")}</Text></View>
                       <Pressable accessibilityRole="button" disabled={attendanceMutation.isPending} onPress={() => attendanceMutation.mutate({ type: "cancel" })} style={styles.cancelAttendance}>
                         <Text style={styles.cancelAttendanceText}>{t("eventDetail.cancelAttendance")}</Text>
                       </Pressable>
@@ -399,16 +402,29 @@ export default function EventDetailScreen() {
                     <Text style={styles.meta}>{t("eventDetail.requested")}</Text>
                   ) : attendanceQuery.data?.status === "rejected" ? (
                     <Text style={styles.meta}>{t(`eventDetail.attendance.${attendanceQuery.data.status}`)}</Text>
-                  ) : (
-                    <GradientButton label={t(event.approvalMode === "open" ? "eventDetail.join" : "eventDetail.requestToJoin")} onPress={() => attendanceMutation.mutate({ type: "join" })} disabled={!attendanceQuery.isSuccess || attendanceMutation.isPending || interestMutation.isPending || Boolean(suspension)} />
-                  )}
-                  {!event.isOwner && !hasEnded(event.endAt, new Date()) && attendanceQuery.isSuccess
-                    && attendanceQuery.data.status !== "attending" ? (
-                    <Pressable accessibilityRole="button" accessibilityLabel={t(event.isInterested ? "eventDetail.unmarkInterest" : "eventDetail.markInterest")}
-                      accessibilityState={{ selected: event.isInterested }} style={[styles.interestAction, event.isInterested && styles.interestSelected]}
-                      disabled={interestMutation.isPending || attendanceMutation.isPending || Boolean(suspension && !event.isInterested)}
-                      onPress={() => interestMutation.mutate(!event.isInterested)}>
-                      <Text style={styles.link}>{t(event.isInterested ? "eventDetail.unmarkInterest" : "eventDetail.markInterest")}</Text>
+                  ) : attendanceQuery.isSuccess ? (
+                    <Pressable accessibilityRole="button"
+                      disabled={joinDisabled}
+                      onPress={() => attendanceMutation.mutate({ type: "join" })}
+                      style={({ pressed }) => [styles.participationAction, (pressed || joinDisabled) && styles.participationDimmed]}>
+                      <View style={[styles.participationPill, styles.joinPill]}>
+                        <Ionicons name="add" size={16} color={theme.ink} />
+                        <Text style={styles.participationText}>{t(event.approvalMode === "open" ? "eventDetail.join" : "eventDetail.requestToJoin")}</Text>
+                      </View>
+                    </Pressable>
+                  ) : null}
+                  {attendanceQuery.isSuccess && attendanceQuery.data.status !== "attending" ? (
+                    <Pressable accessibilityRole="button" accessibilityLabel={t("eventDetail.markInterest")}
+                      accessibilityHint={event.isInterested ? t("eventDetail.unmarkInterest") : undefined}
+                      accessibilityState={{ selected: event.isInterested }}
+                      disabled={interestDisabled}
+                      onPress={() => interestMutation.mutate(!event.isInterested)}
+                      style={({ pressed }) => [styles.participationAction, (pressed || interestDisabled) && styles.participationDimmed]}>
+                      <View style={[styles.participationPill, event.isInterested && styles.interestSelected]}>
+                        <Ionicons name={event.isInterested ? "bookmark" : "bookmark-outline"} size={15}
+                          color={event.isInterested ? styles.interestSelectedText.color : theme.muted} />
+                        <Text style={[styles.participationText, event.isInterested && styles.interestSelectedText]}>{t("eventDetail.markInterest")}</Text>
+                      </View>
                     </Pressable>
                   ) : null}
                 </View>
@@ -596,12 +612,18 @@ function createStyles(theme: Palette) {
     link: { color: theme.primaryText, fontWeight: "700" },
     attendance: { gap: 8 },
     participationActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 },
-    interestAction: { minHeight: 44, justifyContent: "center", borderWidth: 1, borderColor: theme.line, borderRadius: 12, paddingHorizontal: 12 },
-    interestSelected: { backgroundColor: theme.primarySubtle, borderColor: theme.primary },
-    attending: { backgroundColor: theme.surfaceMuted, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
-    attendingText: { color: theme.ink, fontWeight: "600", fontSize: 14 },
-    cancelAttendance: { minHeight: 44, justifyContent: "center", paddingHorizontal: 8 },
-    cancelAttendanceText: { color: theme.primaryText, fontWeight: "600", fontSize: 14 },
+    participationAction: { minHeight: 44, justifyContent: "center", maxWidth: "100%" },
+    participationDimmed: { opacity: 0.72 },
+    participationPill: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 18,
+      borderWidth: 1, borderColor: theme.line, paddingHorizontal: 10, paddingVertical: 6 },
+    participationText: { color: theme.ink, fontWeight: "600", fontSize: 14, lineHeight: 20, flexShrink: 1 },
+    joinPill: { backgroundColor: theme.surfaceMuted },
+    interestSelected: { backgroundColor: theme.scheme === "dark" ? "#1D3047" : "#E8F1FC", borderColor: "transparent" },
+    interestSelectedText: { color: theme.scheme === "dark" ? "#ACD0FF" : "#245688" },
+    attending: { backgroundColor: theme.successSubtle, borderColor: "transparent" },
+    attendingText: { color: theme.success },
+    cancelAttendance: { minHeight: 44, justifyContent: "center", paddingHorizontal: 6 },
+    cancelAttendanceText: { color: theme.muted, fontWeight: "600", fontSize: 14 },
     requests: { gap: 10, marginTop: 8 },
     sectionTitle: { color: theme.ink, fontSize: 16, fontWeight: "700" },
     requestRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
