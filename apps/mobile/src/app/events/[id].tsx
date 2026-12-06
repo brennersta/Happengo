@@ -11,8 +11,8 @@ import { EventViewCounts } from "@/events/EventViewCounts";
 import { useEventView } from "@/events/useEventView";
 import { ProfileAvatar, VerificationBadge } from "@/profiles/ProfileIdentity";
 import { demoRole } from "@/mocks/demoRole";
-import { useRef, useState, type ComponentProps, type ComponentRef } from "react";
-import { ActivityIndicator, Linking, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ComponentRef } from "react";
+import { ActivityIndicator, Animated, Easing, Linking, Modal, Platform, Pressable, ScrollView, Share, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useScreenActive } from "@/navigation/useScreenActive";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -30,6 +30,7 @@ import { hasEnded, isHappeningNow } from "@/events/liveState";
 import { formatEventTime } from "@/events/mapEvents";
 import { formatRelativeRequestTime } from "@/events/relativeRequestTime";
 import { useTheme, useThemedStyles } from "@/theme/ThemeProvider";
+import { useReduceMotion } from "@/theme/useReduceMotion";
 import { typography, type Palette } from "@/theme/theme";
 import { MapPopup, usePopupSheet } from "@/navigation/MapPopup";
 import { CoverPlaceholder, GradientButton } from "@/theme/ui";
@@ -45,6 +46,8 @@ import { Toast, useToast } from "@/theme/Toast";
 import { EventComments } from "@/events/EventComments";
 import { ReportAction } from "@/reports/ReportAction";
 
+const placeSlideDistance = 112;
+
 export default function EventDetailScreen() {
   const active = useScreenActive((path) => path.startsWith("/events/") && path !== "/events/create");
   const { t, i18n } = useTranslation();
@@ -54,7 +57,9 @@ export default function EventDetailScreen() {
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { id, coverError, shareToken, fromPlace } = useLocalSearchParams<{ id: string; coverError?: string; shareToken?: string; fromPlace?: string }>();
+  const { id, coverError, shareToken, fromPlace, placeSlide } = useLocalSearchParams<{
+    id: string; coverError?: string; shareToken?: string; fromPlace?: string; placeSlide?: "left" | "right";
+  }>();
   const signedIn = useSignedIn().data === true;
   const { toast, showToast } = useToast();
   const [sharing, setSharing] = useState(false);
@@ -82,29 +87,99 @@ export default function EventDetailScreen() {
   const paged = placeIndex >= 0 && placeIds.length > 1;
   const detailCardRef = useRef<ComponentRef<typeof View>>(null);
   const placeTouch = useRef<{ x: number; y: number } | null>(null);
+  const reduceMotion = useReduceMotion();
+  const [slide] = useState(() => new Animated.Value(0));
+  const placeAnimation = useRef<Animated.CompositeAnimation | null>(null);
+  const changingPlace = useRef(false);
+  const readyPlaceId = event?.id === id ? id : undefined;
+
+  useEffect(() => () => placeAnimation.current?.stop(), []);
+  useLayoutEffect(() => {
+    placeAnimation.current?.stop();
+    changingPlace.current = false;
+    if (!paged || !readyPlaceId || !placeSlide || reduceMotion) {
+      slide.setValue(0);
+      return;
+    }
+    slide.setValue(placeSlide === "right" ? placeSlideDistance : -placeSlideDistance);
+    changingPlace.current = true;
+    const animation = Animated.timing(slide, {
+      toValue: 0, duration: 225, easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== "web",
+    });
+    placeAnimation.current = animation;
+    animation.start(({ finished }) => { if (finished) changingPlace.current = false; });
+    return () => animation.stop();
+  }, [paged, placeSlide, readyPlaceId, reduceMotion, slide]);
+
   function openPlacePage(index: number) {
     const nextId = placeIds[index];
-    if (!nextId || nextId === id) return;
-    setActionsEventId(undefined);
-    router.replace({ pathname: "/events/[id]", params: { id: nextId, fromPlace: "1" } });
+    if (!nextId || nextId === id || changingPlace.current) return false;
+    const forward = index > placeIndex;
+    const navigate = () => {
+      setActionsEventId(undefined);
+      router.replace({ pathname: "/events/[id]", params: {
+        id: nextId, fromPlace: "1", ...(reduceMotion ? {} : { placeSlide: forward ? "right" : "left" }),
+      } });
+    };
+    if (reduceMotion) {
+      navigate();
+      return true;
+    }
+    placeAnimation.current?.stop();
+    changingPlace.current = true;
+    const animation = Animated.timing(slide, {
+      toValue: forward ? -placeSlideDistance : placeSlideDistance,
+      duration: 115, easing: Easing.in(Easing.quad), useNativeDriver: Platform.OS !== "web",
+    });
+    placeAnimation.current = animation;
+    animation.start(({ finished }) => { if (finished) navigate(); });
+    return true;
   }
   useSamePlaceWheel(detailCardRef, paged && Boolean(event) && !actionsOpen,
     (direction) => openPlacePage(placeIndex + direction), id);
-  const placeGestures: Pick<ComponentProps<typeof View>, "onTouchStart" | "onTouchEnd" | "onTouchCancel"> = paged && !actionsOpen ? {
+
+  function settlePlaceSlide() {
+    if (reduceMotion || changingPlace.current) return;
+    placeAnimation.current?.stop();
+    const animation = Animated.timing(slide, {
+      toValue: 0, duration: 130, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== "web",
+    });
+    placeAnimation.current = animation;
+    animation.start();
+  }
+
+  const placeGestures: Pick<ComponentProps<typeof View>, "onTouchStart" | "onTouchMove" | "onTouchEnd" | "onTouchCancel"> = paged && !actionsOpen ? {
     onTouchStart: ({ nativeEvent }) => {
       const touch = nativeEvent.touches.length === 1 ? nativeEvent.touches[0] : undefined;
       placeTouch.current = touch ? { x: touch.pageX, y: touch.pageY } : null;
+    },
+    onTouchMove: ({ nativeEvent }) => {
+      const start = placeTouch.current;
+      const touch = nativeEvent.touches.length === 1 ? nativeEvent.touches[0] : undefined;
+      if (!start || !touch || reduceMotion || changingPlace.current) return;
+      const x = touch.pageX - start.x;
+      if (Math.abs(x) > Math.abs(touch.pageY - start.y) && placeIds[placeIndex - Math.sign(x)]) {
+        placeAnimation.current?.stop();
+        slide.setValue(Math.max(-placeSlideDistance, Math.min(placeSlideDistance, x * 0.6)));
+      } else {
+        slide.setValue(0);
+      }
     },
     onTouchEnd: ({ nativeEvent }) => {
       const start = placeTouch.current;
       placeTouch.current = null;
       const touch = nativeEvent.changedTouches[0];
-      if (!start || !touch) return;
-      const x = touch.pageX - start.x;
-      if (Math.abs(x) >= 38 && Math.abs(x) > Math.abs(touch.pageY - start.y))
-        openPlacePage(placeIndex - Math.sign(x));
+      if (start && touch) {
+        const x = touch.pageX - start.x;
+        if (Math.abs(x) >= 38 && Math.abs(x) > Math.abs(touch.pageY - start.y)
+          && openPlacePage(placeIndex - Math.sign(x))) return;
+      }
+      settlePlaceSlide();
     },
-    onTouchCancel: () => { placeTouch.current = null; },
+    onTouchCancel: () => {
+      placeTouch.current = null;
+      settlePlaceSlide();
+    },
   } : {};
 
   const profile = useQuery({ ...myProfileQuery, enabled: active && signedIn && event?.imported === true });
@@ -323,7 +398,11 @@ export default function EventDetailScreen() {
           <GradientButton label={t("discover.retry")} onPress={() => void eventQuery.refetch()} />
         </View>
       ) : (
-        <ScrollView key={id} style={styles.screen} contentContainerStyle={[styles.content, paged && styles.pagedContent]}>
+        <Animated.View {...placeGestures} testID={paged ? "event-detail-slide" : undefined} style={[styles.screen, paged && {
+          transform: [{ translateX: slide }],
+          opacity: slide.interpolate({ inputRange: [-placeSlideDistance, 0, placeSlideDistance], outputRange: [0, 1, 0], extrapolate: "clamp" }),
+        }]}>
+        <ScrollView key={id} style={[styles.screen, paged && styles.pagedCard]} contentContainerStyle={[styles.content, paged && styles.pagedContent]}>
           {sheet ? null : (
             <Pressable accessibilityRole="button" onPress={() => router.back()} style={styles.back}>
               <Text style={styles.backText}>‹ {t("eventDetail.back")}</Text>
@@ -344,14 +423,14 @@ export default function EventDetailScreen() {
               <Text style={styles.cancelledBannerText}>{t("photos.batchFailed", { count: Number(coverError) })}</Text>
             </View>
           ) : null}
-          <View {...placeGestures} style={[styles.cover, height < 680 && styles.compactCover, paged && styles.pagedCard]}>
+          <View style={[styles.cover, height < 680 && styles.compactCover]}>
             <EventCoverImage uri={coverPhoto} onExpired={() => void eventQuery.refetch()} placeholder={<>
               <CoverPlaceholder tag={event.tags[0]} />
               <EventWaves />
             </>} />
           </View>
-          <View ref={detailCardRef} testID="event-detail-card" {...placeGestures}
-            style={[styles.card, sheet && styles.cardSheet, paged && styles.pagedCard]}>
+          <View ref={detailCardRef} testID="event-detail-card"
+            style={[styles.card, sheet && styles.cardSheet]}>
             <Text testID="event-detail-title" style={styles.eventTitle}>{event.title}</Text>
             <View style={[styles.categoryRow, actionsOpen && styles.actionsRaised]}>
               <View testID="event-detail-chips" style={styles.chips}>
@@ -547,6 +626,7 @@ export default function EventDetailScreen() {
             </View>
           ) : null}
         </ScrollView>
+        </Animated.View>
       )}
       {paged ? <SamePlaceDots pages={placeIds.map((id) => ({ id }))} current={placeIndex}
         onSelect={openPlacePage} testID="event-detail-place-navigation" /> : null}

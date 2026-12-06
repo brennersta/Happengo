@@ -554,14 +554,14 @@ export default function DiscoverScreen() {
         const checked = applied.when === when && applied.happeningNow === happeningNow;
         return (
           <Pressable key={label} accessibilityRole="radio" accessibilityState={{ checked }}
-            style={[styles.quickTimeOption, checked && styles.quickTimeOn]}
+            style={[styles.quickTimeOption, phone && styles.quickTimeOptionPhone, checked && styles.quickTimeOn]}
             onPress={() => {
               if (checked) return;
               clearSelectedMarker();
               setApplied((current) => ({ ...current, when, happeningNow }));
               setDraft((current) => ({ ...current, when, happeningNow }));
             }}>
-            <Text style={[styles.quickTimeLabel, checked && styles.quickTimeLabelOn]}>{t(label)}</Text>
+            <Text style={[styles.quickTimeLabel, phone && styles.quickTimeLabelPhone, checked && styles.quickTimeLabelOn]}>{t(label)}</Text>
           </Pressable>
         );
       })}
@@ -1171,13 +1171,19 @@ function createStyles(theme: Palette) {
     ...theme.shadow, shadowOpacity: (theme.shadow.shadowOpacity ?? 0) * 0.55, shadowRadius: 8,
     shadowOffset: { width: 0, height: 3 }, elevation: 3,
   },
-  quickTimePhone: { alignSelf: "center" },
+  quickTimePhone: {
+    alignSelf: "center", width: "98%", maxWidth: 360, gap: 0, paddingHorizontal: 1,
+    shadowOpacity: (theme.shadow.shadowOpacity ?? 0) * 0.4, shadowRadius: 5,
+    shadowOffset: { width: 0, height: 2 }, elevation: 2,
+  },
   quickTimeOption: {
     minHeight: 40, minWidth: 48, alignItems: "center", justifyContent: "center",
     borderRadius: 20, paddingHorizontal: 9, paddingVertical: 5,
   },
+  quickTimeOptionPhone: { flexGrow: 1, minHeight: 32, minWidth: 44, paddingHorizontal: 8, paddingVertical: 4 },
   quickTimeOn: { backgroundColor: theme.primary },
   quickTimeLabel: { color: theme.ink, fontSize: 14, fontWeight: "700", textAlign: "center" },
+  quickTimeLabelPhone: { fontSize: 12 },
   quickTimeLabelOn: { color: theme.onPrimary },
   phoneTopFloat: { position: "absolute", top: 0, left: 0, right: 0 },
   phoneTopInline: { position: "relative" },
