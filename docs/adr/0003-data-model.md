@@ -19,7 +19,7 @@ Every table has a uuid primary key. Instants are `timestamptz` in UTC. Event sta
 
 **Event.** `owner_id`, `title`, `description`, `start_at`, `end_at`, `time_zone_id` (IANA), `location geometry(Point,4326)`, `address`, `visibility` (`public`, `unlisted`, `friends_only`), `share_token` (128-bit), `approval_mode` (`open`, `approval`), optional cover, and tags from the fixed set: Music, Sports, Food, Art, Family, Tech, Nightlife, Outdoor, Culture, Education. `end_at` is after `start_at`, and the span is at most 7 days. The UI shows `address`. The point is for queries and pins.
 
-**Attendance.** Unique `(event_id, user_id)`. State: `attending`, `requested`, `rejected`, `cancelled`. `open` joins as `attending`. `approval` joins as `requested` until the owner approves or rejects.
+**Attendance.** Unique `(event_id, user_id)`. State: `attending`, `requested`, `rejected`, `cancelled`. `open` joins as `attending`. `approval` joins as `requested` until the owner approves or rejects. Before the event ends, a user who cancelled may join again under the current approval rules. An owner rejection prevents another request.
 
 **Interested.** Unique `(event_id, user_id)`, separate from Attendance. It grants nothing else.
 
@@ -64,5 +64,5 @@ erDiagram
 ## Open
 
 - Create-time strictness. `end_at` in the past is rejected. "Start now" sets `start_at` to save time. Whether any other past `start_at` is rejected is open.
-- After `cancelled`, may the user attend again before `end_at`? After `rejected`, may they request again? May anyone attend once the event has ended? If the owner retags friends later, do existing events gain new invites?
+- May anyone attend once the event has ended? If the owner retags friends later, do existing events gain new invites?
 - [ADR 0014](0014-moderation-auto-hide-dismiss-suspension.md) defines open reports, resolution, soft-hide for events, comments and photos, and account suspension. [ADR 0012](0012-incidents.md) still governs incidents.

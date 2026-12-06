@@ -558,8 +558,7 @@
     "reject": "Lükka tagasi",
     "actionError": "Toimingut ei õnnestunud teha. Proovi uuesti.",
     "attendance": {
-      "rejected": "Sinu taotlus lükati tagasi.",
-      "cancelled": "Tühistasid osalemise. Uuesti liitumiseks võta ühendust korraldajaga."
+      "rejected": "Sinu taotlus lükati tagasi."
     },
     "visibility": "Nähtavus",
     "public": "Avalik",

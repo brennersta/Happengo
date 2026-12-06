@@ -337,7 +337,7 @@ export function requestDemoAttendance(eventId: string, shareToken: string | null
   if (current === "attending" || current === "requested") {
     return { eventId, status: current, attendingCount: event.attendingCount };
   }
-  if (current === "rejected" || current === "cancelled") return null;
+  if (current === "rejected") return null;
 
   const status: AttendanceStatus = event.approvalMode === "open" ? "attending" : "requested";
   attendance.set(key, status);

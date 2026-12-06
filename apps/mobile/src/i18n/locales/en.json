@@ -558,8 +558,7 @@
     "reject": "Reject",
     "actionError": "This attendance action could not be completed. Try again.",
     "attendance": {
-      "rejected": "Your request was declined.",
-      "cancelled": "You cancelled your attendance. Contact the event owner if you need to rejoin."
+      "rejected": "Your request was declined."
     },
     "visibility": "Visibility",
     "public": "Public",
