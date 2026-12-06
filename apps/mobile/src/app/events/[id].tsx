@@ -404,6 +404,7 @@ export default function EventDetailScreen() {
                     <Text style={styles.meta}>{t(`eventDetail.attendance.${attendanceQuery.data.status}`)}</Text>
                   ) : attendanceQuery.isSuccess ? (
                     <Pressable accessibilityRole="button"
+                      accessibilityLabel={t(event.approvalMode === "open" ? "eventDetail.join" : "eventDetail.requestToJoin")}
                       disabled={joinDisabled}
                       onPress={() => attendanceMutation.mutate({ type: "join" })}
                       style={({ pressed }) => [styles.participationAction, (pressed || joinDisabled) && styles.participationDimmed]}>
