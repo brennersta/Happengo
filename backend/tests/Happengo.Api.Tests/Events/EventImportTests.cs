@@ -180,7 +180,7 @@ public sealed class EventImportTests(ApiFactory factory) : IntegrationTest
         using var cancelled = await client.SendAsync(ApiJson.Delete($"/v1/events/{published}/attendance", "reader"));
         Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
         using var rejoin = await client.SendAsync(ApiJson.Post($"/v1/events/{published}/attendance", new { }, "reader"));
-        Assert.Equal(HttpStatusCode.BadRequest, rejoin.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, rejoin.StatusCode);
         using var filed = await client.SendAsync(ApiJson.Post("/v1/reports",
             new { targetType = "event", targetId = published, reason = "spam_scam" }, "reader"));
         Assert.Equal(HttpStatusCode.Created, filed.StatusCode);
