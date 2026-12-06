@@ -1,3 +1,5 @@
+using System.Linq.Expressions;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Happengo.Api.Identity.Profile;
 using Happengo.Api.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +24,10 @@ public sealed record UserActivityStats(int Last5m, int Last15m, int Last24h, int
 
 public static class UserDirectory
 {
+    public static void ConfigureCascadeUserReference<TEntity>(EntityTypeBuilder<TEntity> builder,
+        Expression<Func<TEntity, object?>> foreignKey) where TEntity : class =>
+        builder.HasOne<User>().WithMany().HasForeignKey(foreignKey).OnDelete(DeleteBehavior.Cascade);
+
     public static async Task<(int TotalCount, DirectoryUser[] Items)> ModeratorDirectoryAsync(
         HappengoDbContext db, string query, int offset, int pageSize, Instant now, CancellationToken ct)
     {

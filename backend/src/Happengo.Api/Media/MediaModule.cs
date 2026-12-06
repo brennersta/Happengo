@@ -86,8 +86,7 @@ internal static class MediaModule
             });
             if (asCover == true)
             {
-                var item = await db.Events.SingleAsync(row => row.Id == eventId, ct);
-                item.CoverBlobName = name;
+                await EventAccess.SetUploadedCoverAsync(db, eventId, name, ct);
             }
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
@@ -122,14 +121,11 @@ internal static class MediaModule
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await EventAccess.LockForUpdateAsync(db, eventId, ct);
         var now = clock.GetCurrentInstant();
-        var item = await db.Events.SingleOrDefaultAsync(row => row.Id == eventId && row.OwnerId == userId &&
-            row.CancelledAt == null && row.PhotosEnabled, ct);
-        if (item is null || await UserDirectory.IsSuspendedForWritesAsync(db, userId, now, ct)) return Problems.NotFoundPhoto();
+        if (await UserDirectory.IsSuspendedForWritesAsync(db, userId, now, ct)) return Problems.NotFoundPhoto();
         var photo = await db.EventPhotos.SingleOrDefaultAsync(row => row.Id == photoId && row.EventId == eventId &&
             row.UploadedBy == userId && row.HiddenAt == null, ct);
-        if (photo is null) return Problems.NotFoundPhoto();
-
-        item.CoverBlobName = photo.BlobName;
+        if (photo is null || !await EventAccess.TrySetCoverAsync(db, eventId, userId, photo.BlobName, ct))
+            return Problems.NotFoundPhoto();
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return TypedResults.Ok(await EventAccess.PhotoMutationResponseAsync(db, eventId, userId, now, storage, loggerFactory, ct));

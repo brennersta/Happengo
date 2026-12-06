@@ -49,11 +49,12 @@ public static class EventPhotoAccess
         var privilegedEvents = visibleEvents.Values.Where(item => moderator || (viewerId != null && item.OwnerId == viewerId))
             .Select(item => item.EventId).ToArray();
         var photos = db.EventPhotos.AsNoTracking().Where(row => ids.Contains(row.EventId));
+        var owners = EventAccess.PhotoOwners(db);
         var candidates = photos.Select(row => new
         {
             Photo = row,
-            OwnerPhoto = db.Events.Any(item => item.Id == row.EventId && item.OwnerId == row.UploadedBy),
-            ChosenCover = db.Events.Any(item => item.Id == row.EventId && item.OwnerId == row.UploadedBy &&
+            OwnerPhoto = owners.Any(item => item.EventId == row.EventId && item.OwnerId == row.UploadedBy),
+            ChosenCover = owners.Any(item => item.EventId == row.EventId && item.OwnerId == row.UploadedBy &&
                 item.CoverBlobName == row.BlobName),
             Suspended = suspended.Contains(row.UploadedBy),
             Visible = privilegedEvents.Contains(row.EventId) || row.UploadedBy == viewerId

@@ -21,8 +21,33 @@ public sealed record EventModerationSummary(Guid Id, Guid? OwnerId, string Title
 
 public sealed record ReadableEventContext(Guid? OwnerId, Instant StartAt, Instant EndAt, Instant? CancelledAt, bool PhotosEnabled, bool CommentsEnabled);
 
+public sealed class EventPhotoOwner
+{
+    public Guid EventId { get; init; }
+    public Guid? OwnerId { get; init; }
+    public string? CoverBlobName { get; init; }
+}
+
 public static class EventAccess
 {
+    public static IQueryable<EventPhotoOwner> PhotoOwners(HappengoDbContext db) =>
+        db.Events.Select(row => new EventPhotoOwner { EventId = row.Id, OwnerId = row.OwnerId, CoverBlobName = row.CoverBlobName });
+
+    public static async Task SetUploadedCoverAsync(HappengoDbContext db, Guid eventId, string blobName, CancellationToken ct)
+    {
+        var item = await db.Events.SingleAsync(row => row.Id == eventId, ct);
+        item.CoverBlobName = blobName;
+    }
+
+    public static async Task<bool> TrySetCoverAsync(HappengoDbContext db, Guid eventId, Guid ownerId, string blobName, CancellationToken ct)
+    {
+        var item = await db.Events.SingleOrDefaultAsync(row => row.Id == eventId && row.OwnerId == ownerId &&
+            row.CancelledAt == null && row.PhotosEnabled, ct);
+        if (item is null) return false;
+        item.CoverBlobName = blobName;
+        return true;
+    }
+
     public static Task<Dictionary<Guid, int>> HostedCountsAsync(HappengoDbContext db, Guid[] owners, CancellationToken ct) =>
         db.Set<Event>().Where(e => e.OwnerId != null && owners.Contains(e.OwnerId.Value)).GroupBy(e => e.OwnerId!.Value)
             .Select(group => new { Owner = group.Key, Count = group.Count() })

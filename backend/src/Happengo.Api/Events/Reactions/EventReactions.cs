@@ -28,7 +28,7 @@ internal sealed class EventReactionConfiguration : IEntityTypeConfiguration<Even
         builder.HasKey(row => new { row.EventId, row.UserId });
         builder.Property(row => row.Reaction).HasMaxLength(16);
         builder.HasOne<Event>().WithMany().HasForeignKey(row => row.EventId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasOne<User>().WithMany().HasForeignKey(row => row.UserId).OnDelete(DeleteBehavior.Cascade);
+        UserDirectory.ConfigureCascadeUserReference(builder, row => row.UserId);
     }
 }
 

@@ -7,6 +7,9 @@ public static class InterestAccess
 {
     public static Task<int> CountAsync(HappengoDbContext db, CancellationToken ct) => db.EventInterests.CountAsync(ct);
 
+    public static IQueryable<Guid> InterestedEventIds(HappengoDbContext db) =>
+        db.EventInterests.Select(row => row.EventId);
+
     public static async Task<IReadOnlyDictionary<Guid, int>> CountsAsync(
         HappengoDbContext db, Guid[] eventIds, CancellationToken ct) =>
         eventIds.Length == 0 ? new Dictionary<Guid, int>() :

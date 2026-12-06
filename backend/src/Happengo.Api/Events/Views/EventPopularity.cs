@@ -1,5 +1,6 @@
 using Happengo.Api.Attendance;
 using Happengo.Api.Infrastructure.Persistence;
+using Happengo.Api.Interest;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
 
@@ -24,7 +25,7 @@ internal static class EventPopularity
         var attendanceScores = AttendanceAccess.AttendingEventIds(db)
             .GroupBy(id => id)
             .Select(group => new { EventId = group.Key, Score = group.Count() * 3 });
-        var interestScores = db.EventInterests.GroupBy(item => item.EventId)
+        var interestScores = InterestAccess.InterestedEventIds(db).GroupBy(id => id)
             .Select(group => new { EventId = group.Key, Score = group.Count() * 2 });
         var scores = viewerScores.Concat(attendanceScores).Concat(interestScores).GroupBy(score => score.EventId)
             .Select(group => new { EventId = group.Key, Score = group.Sum(score => score.Score) });
