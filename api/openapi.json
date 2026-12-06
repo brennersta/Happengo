@@ -5290,7 +5290,8 @@
         "required": [
           "created",
           "skipped",
-          "invalid"
+          "invalid",
+          "updated"
         ],
         "type": "object",
         "properties": {
@@ -5307,6 +5308,12 @@
             }
           },
           "invalid": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportEventOutcome"
+            }
+          },
+          "updated": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ImportEventOutcome"

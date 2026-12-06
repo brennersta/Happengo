@@ -1307,6 +1307,7 @@ export interface components {
             created: components["schemas"]["ImportEventOutcome"][];
             skipped: components["schemas"]["ImportEventOutcome"][];
             invalid: components["schemas"]["ImportEventOutcome"][];
+            updated: components["schemas"]["ImportEventOutcome"][];
         };
         EventMapResponse: {
             items: components["schemas"]["EventResponse"][];

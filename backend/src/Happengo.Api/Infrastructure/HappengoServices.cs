@@ -49,6 +49,8 @@ public static class HappengoServices
         ProductionConfiguration.Ensure(environment, configuration, forwardedHeaders);
         var storageAccount = configuration["Storage:AccountName"]?.Trim();
         var photosContainer = configuration["Storage:PhotosContainer"]?.Trim();
+        services.AddHttpClient(Events.Imports.FientaCover.ClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
         services.AddSingleton<IEventPhotoStorage>(_ => string.IsNullOrEmpty(storageAccount)
             ? new InMemoryEventPhotoStorage()
             : new AzureEventPhotoStorage(

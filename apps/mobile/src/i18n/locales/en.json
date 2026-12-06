@@ -12,6 +12,7 @@
     "add": "Import for review",
     "result": "Import result",
     "created": "Created",
+    "updated": "Covers added",
     "skipped": "Skipped",
     "invalid": "Invalid",
     "pending": "Awaiting review",

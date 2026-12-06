@@ -25,7 +25,8 @@ public sealed record ResetEventImportsResult(int Removed, int Skipped);
 public sealed record ImportEventOutcome(int Index, Guid? Id = null, string? Reason = null);
 
 public sealed record EventImportReport(IReadOnlyList<ImportEventOutcome> Created,
-    IReadOnlyList<ImportEventOutcome> Skipped, IReadOnlyList<ImportEventOutcome> Invalid);
+    IReadOnlyList<ImportEventOutcome> Skipped, IReadOnlyList<ImportEventOutcome> Invalid,
+    IReadOnlyList<ImportEventOutcome> Updated);
 
 public sealed record ImportedEventReview(Guid Id, string Title, string? Description,
     DateTimeOffset StartAt, DateTimeOffset EndAt, string TimeZoneId, string Address,
@@ -63,7 +64,7 @@ internal static class EventImportRoutes
     }
 
     private static async Task<IResult> Import(HttpRequest request, HappengoDbContext db, ViewerContext viewer,
-        IClock clock, IServiceScopeFactory scopes, ILoggerFactory loggerFactory, CancellationToken ct)
+        IClock clock, IServiceScopeFactory scopes, IHttpClientFactory clients, ILoggerFactory loggerFactory, CancellationToken ct)
     {
         var actor = viewer.Viewer.UserId;
         if (actor is null && !AllowsImportService.IsMachine(request.HttpContext.User))
@@ -85,7 +86,8 @@ internal static class EventImportRoutes
         var skipped = new List<ImportEventOutcome>();
         var invalid = new List<ImportEventOutcome>();
         const string coverOmitted = "Event imported without its cover photo.";
-        var covers = new List<(int ResultIndex, Guid EventId, Uri Url)>();
+        var covers = new List<(ImportEventOutcome Outcome, Uri Url, int? CreatedIndex, bool Published)>();
+        var scheduledCovers = new HashSet<Guid>();
         var added = new List<Event>();
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         // Serialize import batches so both duplicate checks account for previously committed files.
@@ -93,7 +95,41 @@ internal static class EventImportRoutes
             "SELECT pg_advisory_xact_lock(hashtextextended('happengo:event-import', 0))", ct);
         for (var index = 0; index < items.Length; index++)
         {
-            if (!TryRead(items[index], now, out var row, out var coverUrl, out var coverRequested, out var reason))
+            ImportEventRequest? input;
+            try
+            {
+                input = items[index].Deserialize<ImportEventRequest>(ImportJson);
+            }
+            catch (JsonException exception)
+            {
+                invalid.Add(new ImportEventOutcome(index, Reason: $"Invalid or unsupported field: {exception.Path ?? "$"}."));
+                continue;
+            }
+
+            var coverRequested = !string.IsNullOrWhiteSpace(input?.CoverPhotoUrl);
+            Uri? coverUrl = null;
+            if (coverRequested && PublicHttpsUrl.TryNormalize(input?.SourceUrl, out var sourceUrl)
+                && FientaCover.TryGetUrl(sourceUrl, input!.CoverPhotoUrl, out coverUrl))
+            {
+                var existing = await db.Events.IgnoreQueryFilters().SingleOrDefaultAsync(item => item.SourceUrl == sourceUrl, ct);
+                if (existing is not null)
+                {
+                    if (existing.Imported && existing.CoverBlobName is null
+                        && (existing.PublishState == "pending" || (existing.PublishState == "published" && actor is not null))
+                        && scheduledCovers.Add(existing.Id))
+                    {
+                        covers.Add((new ImportEventOutcome(index, existing.Id, "Existing event cover could not be added."),
+                            coverUrl!, null, existing.PublishState == "published"));
+                    }
+                    else
+                    {
+                        skipped.Add(new ImportEventOutcome(index, Reason: "Source URL already exists."));
+                    }
+                    continue;
+                }
+            }
+
+            if (!TryRead(input, now, out var row, out var reason))
             {
                 invalid.Add(new ImportEventOutcome(index, Reason: reason));
                 continue;
@@ -108,7 +144,7 @@ internal static class EventImportRoutes
 
             db.Events.Add(row!);
             added.Add(row!);
-            if (coverUrl is not null) covers.Add((created.Count, row!.Id, coverUrl));
+            if (coverUrl is not null) covers.Add((new ImportEventOutcome(index, row!.Id), coverUrl, created.Count, false));
             created.Add(new ImportEventOutcome(index, row!.Id, coverRequested ? coverOmitted : null));
             ModerationAudit.Record(db, actor, "event", row!.Id, "import_event",
                 actor is null ? "Imported for review by service" : "Imported for review", now);
@@ -117,11 +153,13 @@ internal static class EventImportRoutes
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         var results = created.ToArray();
+        var savedCovers = new bool[items.Length];
         if (covers.Count > 0)
         {
             var logger = loggerFactory.CreateLogger("Happengo.Api.Events.Imports");
             using var coverBudget = CancellationTokenSource.CreateLinkedTokenSource(ct);
             coverBudget.CancelAfter(TimeSpan.FromSeconds(25));
+            using var client = clients.CreateClient(FientaCover.ClientName);
             try
             {
                 await Parallel.ForEachAsync(covers, new ParallelOptions
@@ -130,8 +168,8 @@ internal static class EventImportRoutes
                     CancellationToken = coverBudget.Token,
                 }, async (cover, token) =>
                 {
-                    if (await FientaCover.SaveAsync(cover.EventId, cover.Url, scopes, logger, token))
-                        results[cover.ResultIndex] = results[cover.ResultIndex] with { Reason = null };
+                    savedCovers[cover.Outcome.Index] = await FientaCover.SaveAsync(
+                        cover.Outcome.Id!.Value, cover.Url, cover.Published, client, scopes, logger, token);
                 });
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
@@ -139,24 +177,25 @@ internal static class EventImportRoutes
                 // Rows already committed without a cover remain available for review.
             }
         }
-        return TypedResults.Ok(new EventImportReport(results, skipped, invalid));
+        var updated = new List<ImportEventOutcome>();
+        foreach (var cover in covers)
+        {
+            if (savedCovers[cover.Outcome.Index])
+            {
+                if (cover.CreatedIndex is int index)
+                    results[index] = results[index] with { Reason = null };
+                else
+                    updated.Add(cover.Outcome with { Reason = null });
+            }
+            else if (cover.CreatedIndex is null)
+                skipped.Add(cover.Outcome);
+        }
+        return TypedResults.Ok(new EventImportReport(results, skipped.OrderBy(item => item.Index).ToArray(), invalid, updated));
     }
 
-    private static bool TryRead(JsonElement item, Instant now, out Event? row, out Uri? coverUrl, out bool coverRequested, out string reason)
+    private static bool TryRead(ImportEventRequest? request, Instant now, out Event? row, out string reason)
     {
         row = null;
-        coverUrl = null;
-        coverRequested = false;
-        ImportEventRequest? request;
-        try
-        {
-            request = item.Deserialize<ImportEventRequest>(ImportJson);
-        }
-        catch (JsonException exception)
-        {
-            reason = $"Invalid or unsupported field: {exception.Path ?? "$"}.";
-            return false;
-        }
         var sourceName = request?.SourceName?.Trim();
         if (request is null || sourceName is not { Length: > 0 and <= 160 } || sourceName.Any(char.IsControl))
         {
@@ -168,8 +207,6 @@ internal static class EventImportRoutes
             reason = "SourceUrl must be a public HTTPS URL.";
             return false;
         }
-        coverRequested = !string.IsNullOrWhiteSpace(request.CoverPhotoUrl);
-        if (coverRequested) FientaCover.TryGetUrl(sourceUrl, request.CoverPhotoUrl, out coverUrl);
         var license = request.SourceLicense?.Trim();
         var organiser = request.OrganiserName?.Trim();
         if (license?.Length > 240 || organiser?.Length > 160 || organiser?.Contains('@') == true
