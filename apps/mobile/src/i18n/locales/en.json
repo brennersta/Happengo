@@ -505,13 +505,7 @@
     }
   },
   "eventDetail": {
-    "planningCount": "{count, plural, one {# person plans to go} other {# people plan to go}}",
     "participation": "Participation",
-    "cancelPlan": "Remove plan",
-    "planToGo": "I plan to go",
-    "planningToGo": "Planning to go",
-    "externalParticipation": "Use the source link for tickets or registration.",
-    "signInParticipation": "Sign in to mark your interest or plans.",
     "detailsHeading": "Event details",
     "previousAtPlace": "Previous event",
     "nextAtPlace": "Next event",

@@ -505,13 +505,7 @@
     }
   },
   "eventDetail": {
-    "planningCount": "{count, plural, one {# pessoa pretende ir} other {# pessoas pretendem ir}}",
     "participation": "Participação",
-    "cancelPlan": "Remover intenção de ir",
-    "planToGo": "Pretendo ir",
-    "planningToGo": "Você pretende ir",
-    "externalParticipation": "Acesse o link da fonte para ingressos ou inscrição.",
-    "signInParticipation": "Entre para marcar seu interesse ou dizer que pretende ir.",
     "detailsHeading": "Detalhes do evento",
     "previousAtPlace": "Evento anterior",
     "nextAtPlace": "Próximo evento",

@@ -27,9 +27,9 @@ export function attendanceView(input: {
 
 export function attendanceCountsMessage(
   translate: (key: string, options: { count: number }) => string,
-  event: Parameters<typeof attendanceView>[0] & { interestedCount?: number; imported?: boolean | null },
+  event: Parameters<typeof attendanceView>[0] & { interestedCount?: number },
 ): string {
-  const attending = translate(event.imported ? "eventDetail.planningCount" : "eventDetail.attendingCount", { count: attendanceView(event).attendingCount });
+  const attending = translate("eventDetail.attendingCount", { count: attendanceView(event).attendingCount });
   const interested = translate("eventDetail.interestedCount", { count: whole(event.interestedCount ?? 0) });
   return `${attending} · ${interested}`;
 }

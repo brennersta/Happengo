@@ -21,14 +21,9 @@ internal static class EventPopularity
                 Score = group.Count(view => view.ViewerKey.StartsWith("u:"))
                     + Math.Min(10, group.Count(view => view.ViewerKey.StartsWith("a:"))),
             });
-        var attendanceScores = from id in AttendanceAccess.AttendingEventIds(db)
-                               join row in events on id equals row.Id
-                               group row by new { row.Id, row.Imported } into attendees
-                               select new
-                               {
-                                   EventId = attendees.Key.Id,
-                                   Score = attendees.Count() * (attendees.Key.Imported ? 2 : 3),
-                               };
+        var attendanceScores = AttendanceAccess.AttendingEventIds(db)
+            .GroupBy(id => id)
+            .Select(group => new { EventId = group.Key, Score = group.Count() * 3 });
         var interestScores = db.EventInterests.GroupBy(item => item.EventId)
             .Select(group => new { EventId = group.Key, Score = group.Count() * 2 });
         var scores = viewerScores.Concat(attendanceScores).Concat(interestScores).GroupBy(score => score.EventId)

@@ -197,7 +197,7 @@ export default function EventDetailScreen() {
       return data;
     },
     onSuccess: async (result, action) => {
-      if (action.type === "join" && result.status === "attending") showToast(t(event?.imported ? "eventDetail.planningToGo" : "eventDetail.attendanceConfirmed"));
+      if (action.type === "join" && result.status === "attending") showToast(t("eventDetail.attendanceConfirmed"));
       if (action.type === "cancel") showToast(t("eventDetail.attendanceCancelled"));
       await Promise.all([
         refreshParticipation(),
@@ -238,7 +238,7 @@ export default function EventDetailScreen() {
   });
 
   const address = displayAddress(event?.address);
-  const sourceLicense = event?.imported ? event.sourceLicense : null;
+  const sourceLicense = event?.sourceLicense;
   const licenseCharacters = sourceLicense ? Array.from(sourceLicense) : [];
   const licensePreview = licenseCharacters.length > 80 ? `${licenseCharacters.slice(0, 79).join("")}…` : sourceLicense;
   const attendance = event ? attendanceView(event) : null;
@@ -386,23 +386,22 @@ export default function EventDetailScreen() {
             {!event.isOwner && !event.cancelledAt && !hasEnded(event.endAt, new Date()) ? ((signedIn || isDemo) ? (
               <View style={styles.attendance}>
                 <Text accessibilityRole="header" style={styles.sectionTitle}>{t("eventDetail.participation")}</Text>
-                {event.imported ? <Text style={styles.meta}>{t("eventDetail.externalParticipation")}</Text> : null}
                 {attendanceQuery.isLoading ? <ActivityIndicator /> : null}
                 {attendanceQuery.isError || attendanceMutation.isError || interestMutation.isError ? <Text accessibilityRole="alert" style={styles.error}>{t(problemMessageKey(attendanceMutation.error?.message ?? interestMutation.error?.message, "eventDetail.actionError"))}</Text> : null}
                 <View style={styles.participationActions}>
                   {attendanceQuery.data?.status === "attending" ? (
                     <>
-                      <View style={styles.attending}><Text style={styles.attendingText}>{t(event.imported ? "eventDetail.planningToGo" : "eventDetail.attendingCheck")}</Text></View>
+                      <View style={styles.attending}><Text style={styles.attendingText}>{t("eventDetail.attendingCheck")}</Text></View>
                       <Pressable accessibilityRole="button" disabled={attendanceMutation.isPending} onPress={() => attendanceMutation.mutate({ type: "cancel" })}>
-                        <Text style={styles.link}>{t(event.imported ? "eventDetail.cancelPlan" : "eventDetail.cancelAttendance")}</Text>
+                        <Text style={styles.link}>{t("eventDetail.cancelAttendance")}</Text>
                       </Pressable>
                     </>
                   ) : attendanceQuery.data?.status === "requested" ? (
                     <Text style={styles.meta}>{t("eventDetail.requested")}</Text>
-                  ) : attendanceQuery.data?.status === "rejected" || (!event.imported && attendanceQuery.data?.status === "cancelled") ? (
+                  ) : attendanceQuery.data?.status === "rejected" || attendanceQuery.data?.status === "cancelled" ? (
                     <Text style={styles.meta}>{t(`eventDetail.attendance.${attendanceQuery.data.status}`)}</Text>
                   ) : (
-                    <GradientButton label={t(event.imported ? "eventDetail.planToGo" : event.approvalMode === "open" ? "eventDetail.join" : "eventDetail.requestToJoin")} onPress={() => attendanceMutation.mutate({ type: "join" })} disabled={attendanceMutation.isPending || interestMutation.isPending || Boolean(suspension)} />
+                    <GradientButton label={t(event.approvalMode === "open" ? "eventDetail.join" : "eventDetail.requestToJoin")} onPress={() => attendanceMutation.mutate({ type: "join" })} disabled={attendanceMutation.isPending || interestMutation.isPending || Boolean(suspension)} />
                   )}
                   {!event.isOwner && !hasEnded(event.endAt, new Date()) && attendanceQuery.isSuccess
                     && attendanceQuery.data.status !== "attending" ? (
@@ -416,13 +415,12 @@ export default function EventDetailScreen() {
                 </View>
               </View>
             ) : (
-              <InlineSignIn message={t(event.imported ? "eventDetail.signInParticipation" : "auth.joinAndComment")} queryKeys={[["event", id], ["event-attendance", id], ["event-attendance-requests", id], ["event-comments", id]]} />
+              <InlineSignIn message={t("auth.joinAndComment")} queryKeys={[["event", id], ["event-attendance", id], ["event-attendance-requests", id], ["event-comments", id]]} />
             )) : null}
-            {event.imported ? <EventExternalLink externalUrl={event.externalUrl}
-              label={event.sourceName ? t("eventImport.source", { name: event.sourceName }) : undefined} /> : null}
-            {event.imported && event.organiserName ? <Text style={styles.meta}>{event.organiserName}</Text> : null}
+            {event.organiserName ? <Text style={styles.meta}>{event.organiserName}</Text> : null}
             {event.description ? <Text style={styles.description}>{event.description}</Text> : null}
-            {!event.imported ? <EventExternalLink externalUrl={event.externalUrl} /> : null}
+            <EventExternalLink externalUrl={event.externalUrl}
+              label={event.sourceName ? t("eventImport.source", { name: event.sourceName }) : undefined} />
             <View testID="event-detail-facts" style={styles.facts}>
               <Text accessibilityRole="header" style={styles.sectionTitle}>{t("eventDetail.detailsHeading")}</Text>
               {event.languages?.length ? <EventFactRow icon="globe-outline" label={t("eventLanguage.label")}
@@ -509,14 +507,14 @@ export default function EventDetailScreen() {
                 )) : <Text style={styles.meta}>{t("eventDetail.noRequests")}</Text>}
               </View>
             ) : null}
-            {event.imported && sourceLicense && licensePreview ? (
+            {sourceLicense && licensePreview ? (
                 <Text accessibilityLabel={sourceLicense} numberOfLines={1} ellipsizeMode="tail" style={styles.meta}>
                   {licensePreview}
                 </Text>
             ) : null}
-            {!event.imported ? <EventComments key={event.id} eventId={event.id} shareToken={shareToken}
+            <EventComments key={event.id} eventId={event.id} shareToken={shareToken}
               signedIn={signedIn || isDemo} participating={event.isOwner || attendanceQuery.data?.status === "attending"}
-              cancelled={Boolean(event.cancelledAt)} enabled={event.commentsEnabled !== false} isHost={event.isOwner} suspended={Boolean(suspension)} /> : null}
+              cancelled={Boolean(event.cancelledAt)} enabled={event.commentsEnabled !== false} isHost={event.isOwner} suspended={Boolean(suspension)} />
           </View>
         </ScrollView>
       )}

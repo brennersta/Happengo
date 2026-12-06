@@ -505,13 +505,7 @@
     }
   },
   "eventDetail": {
-    "planningCount": "{count, plural, one {# человек планирует пойти} few {# человека планируют пойти} many {# человек планируют пойти} other {# человека планируют пойти}}",
     "participation": "Участие",
-    "cancelPlan": "Убрать из планов",
-    "planToGo": "Планирую пойти",
-    "planningToGo": "Вы планируете пойти",
-    "externalParticipation": "Билеты и регистрация доступны по ссылке на источник.",
-    "signInParticipation": "Войдите, чтобы отметить интерес или планы.",
     "detailsHeading": "Подробности события",
     "previousAtPlace": "Предыдущее событие",
     "nextAtPlace": "Следующее событие",

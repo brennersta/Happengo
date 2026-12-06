@@ -606,7 +606,7 @@ export function listEvents(bbox: string | null, now = new Date(), filters: DemoL
       keys.add(row.viewer);
       viewers.set(row.eventId, keys);
     }
-    const score = (item: EventResponse) => item.attendingCount * (item.imported ? 2 : 3) + item.interestedCount * 2 + (viewers.get(item.id)?.size ?? 0);
+    const score = (item: EventResponse) => item.attendingCount * 3 + item.interestedCount * 2 + (viewers.get(item.id)?.size ?? 0);
     items.sort((a, b) => score(b) - score(a) || Date.parse(a.startAt) - Date.parse(b.startAt) || a.id.localeCompare(b.id));
   }
   return { items: items.slice(0, mapResultLimit), limit: mapResultLimit, truncated: items.length > mapResultLimit };
